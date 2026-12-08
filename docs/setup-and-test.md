@@ -1,6 +1,6 @@
 # Cài đặt Local, Kiểm thử & Đóng gói ZIP (`setup-and-test.md`)
 
-Hướng dẫn chạy test toàn bộ 6 hàm Lambda ở máy cá nhân (không cần tài khoản AWS), đóng gói file `.zip` chuẩn upload và bộ lệnh kiểm tra nhanh sau khi deploy lên AWS.
+Hướng dẫn chạy test mã repo ở máy cá nhân (5 hàm lõi + AI tùy chọn, không cần tài khoản AWS), lưu ý đóng gói theo [HoaiNam.md](./HoaiNam.md)/[Duy.md](./Duy.md) và kiểm tra sau triển khai thủ công. Quy trình manual → CDK môi trường riêng theo [GuideTeam.md](./GuideTeam.md).
 
 ---
 
@@ -13,17 +13,19 @@ npm.cmd install          # Cài @aws-sdk/* vào devDependencies để chạy uni
 npm.cmd run verify       # Kiểm tra cú pháp ESM, import tự chứa, không lộ secret/model EOL
 npm.cmd test             # Chạy toàn bộ 54 unit test bằng node:test
 npm.cmd run check        # Chạy liên hoàn cả verify và test (luôn chạy trước khi push PR)
-npm.cmd run package:core # Đóng gói 5 Lambda lõi -> dist/core/*.zip
-npm.cmd run package      # Đóng gói đủ 6 Lambda (gồm AI Pha 2) -> dist/all/*.zip
+npm.cmd run package:core # Gói mã repo hiện có -> dist/core/*.zip; đọc lưu ý bên dưới
+npm.cmd run package      # Gói cả AI -> dist/all/*.zip; chưa xác nhận khớp guide mới
 ```
 
-> Ghi chú đóng gói: Script [package-lambdas.mjs](../scripts/package-lambdas.mjs) tự nén file `index.mjs` đặt ở **gốc file `.zip`** với quyền POSIX `0644` (`0o100644 << 16`), tránh tình trạng Windows nén mất quyền thực thi hoặc lồng thêm thư mục con khi upload lên AWS Lambda.
+> Script [package-lambdas.mjs](../scripts/package-lambdas.mjs) hiện chỉ nén `index.mjs` ở **gốc ZIP** với quyền POSIX `0644`; verifier hiện cũng chưa cho import helper cục bộ. Đây là công cụ cho mã repo hiện có, chưa tạo đầy đủ gói theo guide mới. Không dùng kết quả test/đóng gói này để khẳng định origin guard đã được triển khai.
+
+Khi đóng gói bản thủ công, Hoài Nam/Duy dùng đúng code version đã thống nhất: ingest/API/outbound và AI nếu bật có `index.mjs`, `origin-guard.mjs` cạnh nhau, SDK cùng các dependency được đóng gói theo guide; handler `index.handler`. Kiểm tra ZIP không lồng thêm thư mục cha, đủ helper/SDK, rồi cấu hình `ORIGIN_VERIFY_PARAM` và IAM theo [Vi.md](./Vi.md). Normalizer/WS không gắn origin guard. Nếu dùng pipeline repo để phát hành gói này, cần đồng bộ mã, verifier, packager và test trước; cập nhật tài liệu không tự thay đổi các script đó.
 
 ---
 
 ## 2. Danh sách 8 bộ Unit Test & Fixtures
 
-Các bài test dùng `createHandler(deps)` để mock DynamoDB, SQS, SSM, WebSocket và `fetch` (riêng 2 bộ cuối kiểm tra script đóng gói ZIP và mẫu SAM):
+Các bài test dùng `createHandler(deps)` để mock DynamoDB, SQS, SSM, WebSocket và `fetch` (riêng 2 bộ cuối kiểm tra script đóng gói ZIP và mẫu SAM). Bảng này mô tả test của mã repo hiện có, gồm một số mở rộng ngoài baseline guide; không kiểm thử trực tiếp code mẫu trong guide, CloudFront/WAF hoặc AWS thật. SAM chỉ là tham chiếu hiện có, không phải bước triển khai v3.
 
 | File test | Hàm / thành phần kiểm thử | Số lượng test |
 | :--- | :--- | :---: |
@@ -42,7 +44,7 @@ Dữ liệu mẫu đầu vào đặt tại [fixtures/telegramUpdate.json](../fix
 
 ## 3. Lệnh kiểm thử nhanh sau khi deploy lên AWS
 
-Thay `<REST_URL>` (`https://<REST_API_ID>.execute-api.ap-southeast-1.amazonaws.com/prod`), `<WS_URL>` (`wss://<WS_API_ID>.execute-api.ap-southeast-1.amazonaws.com/prod`) và `<ID_TOKEN>` bằng giá trị thật trên môi trường nhóm. Không dán token hay secret thật vào báo cáo.
+Trong các lệnh bên dưới, `<REST_URL>` là **`PUBLIC_API_BASE_URL=https://<CLOUDFRONT_DOMAIN>/prod`**. Thay `<WS_URL>` (`wss://<WS_API_ID>.execute-api.ap-southeast-1.amazonaws.com/prod`) và `<ID_TOKEN>` theo môi trường nhóm. REST Invoke URL chỉ dùng riêng cho test origin bypass E04; không gửi origin secret từ client. Không dán token hay secret thật vào báo cáo. Các ví dụ nhiều dòng dùng cú pháp Bash/CloudShell.
 
 ### 3.1. Kiểm tra chặn truy cập chưa đăng nhập & webhook sai secret
 ```bash
@@ -75,5 +77,19 @@ curl -s -X POST "<REST_URL>/webhook/shopee" \
      -H "Content-Type: application/json" \
      -d '{"customerId":"fault_user_01","externalMessageId":"fault_01","text":"boom","forceError":true}'
    ```
-4. Đợi tin rơi sang `omni-inbound-dlq` (khoảng 2–3 phút với SQS visibility `30s`, hoặc ~5 phút với `60s`) và kiểm tra log `[NORMALIZER_FAILURE]` + email SNS.
-5. **Xong bước test nhớ tắt ngay `ENABLE_FAULT_INJECTION="false"`**, Purge DLQ và chờ Alarm về `OK`.
+4. Đợi tin rơi sang `omni-inbound-dlq` (khoảng 2–3 phút với baseline visibility `30s`, `maxReceiveCount=5`) và lưu log `[NORMALIZER_FAILURE]` + email SNS.
+5. **Tắt `ENABLE_FAULT_INJECTION="false"`**, xác nhận nguyên nhân lỗi đã được xử lý rồi redrive tin về inbound queue. Kiểm tra tin được xử lý đúng một lần, DLQ hết tin và Alarm về `OK`; không purge trước khi lưu bằng chứng và chứng minh khôi phục. Ghi kết quả thực tế theo [TrungNam.md](./TrungNam.md).
+
+### 3.4. Kiểm thử kiến trúc mới E01–E05
+
+Chạy thêm bộ bắt buộc theo [TrungNam.md](./TrungNam.md), cùng Vi/Hoài Nam/Duy/Nhật Anh; ghi cấu hình, request ID, kết quả và ảnh đã che bí mật:
+
+| Mã | Kiểm tra | Kết quả cần xác nhận |
+| --- | --- | --- |
+| E01 | S3 riêng tư + OAC | Truy cập S3 trực tiếp bị chặn; web qua CloudFront tải được |
+| E02 | Behavior `/prod/*` tới REST | Đúng stage, không `/prod/prod`; lỗi API giữ status/JSON, không trả HTML |
+| E03 | WAF Global gắn distribution | Request hợp lệ đi qua; request thử khớp rule bị Block, có metric/sampled request |
+| E04 | Gọi thẳng REST origin | Có JWT hoặc Telegram secret hợp lệ nhưng thiếu/sai origin header vẫn bị từ chối, không xử lý nghiệp vụ; cùng đầu vào qua CloudFront hoạt động |
+| E05 | API không cache | Đổi user, cập nhật rồi đọc lại không nhận response cũ; API Gateway nhận request, webhook không cache |
+
+Chỉ thử E03 trong môi trường nhóm với payload kiểm tra nhỏ; không cần tạo tải lớn. Sau baseline chức năng/bảo mật, lưu mẫu thô và cấu hình để đo p50/p95, so tối ưu cùng workload. Ở bước CDK riêng, dùng outputs/bot/data riêng và lặp lại bộ test; không dùng bằng chứng manual thay cho kết quả CDK.
