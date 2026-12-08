@@ -1,27 +1,29 @@
 # Hướng dẫn Triển khai AWS, IAM Policies & Vận hành (`aws-deploy.md`)
 
-Tài liệu tham chiếu thông số chuẩn khi tạo tài nguyên và gắn code backend lên AWS (`ap-southeast-1`). Nhóm có thể đối chiếu hoặc triển khai bằng mẫu AWS SAM tại [infra/template.yaml](../infra/template.yaml) (`sam validate` / `sam deploy --guided`, không lưu sẵn secret SSM).
+Tài liệu tham chiếu thông số chuẩn khi tạo tài nguyên và gắn code backend lên AWS (`ap-southeast-1`), theo [GuideTeam.md](./GuideTeam.md) và các guide cá nhân. Làm thủ công trên Console trước; ghi tài nguyên/ảnh trong lúc làm, kiểm thử và đo baseline, hoàn thiện hướng dẫn clean-up rồi mới thử CDK ở môi trường riêng. [infra/template.yaml](../infra/template.yaml) là mẫu SAM hiện có để tham khảo mã repo, không phải cấu hình chuẩn hay bước triển khai của quy trình v3.
 
 ---
 
-## 1. Thông số 6 Hàm AWS Lambda
+## 1. Thông số 5 Hàm AWS Lambda lõi + 1 AI tùy chọn
 
 | Tên hàm | Runtime / Arch | Memory | Timeout | IAM Role | Người deploy |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| `omni-webhook-ingest` | `nodejs22.x` · `arm64` | `128 MB` | `5 s` | `omni-ingest-role` | Hoài Nam |
-| `omni-message-normalizer` | `nodejs22.x` · `arm64` | `256 MB` | `10 s` *(hoặc `5 s`)* | `omni-normalizer-role` | Hoài Nam |
-| `omni-api-handler` | `nodejs22.x` · `arm64` | `128 MB` | `10 s` | `omni-api-role` | Hoài Nam |
-| `omni-ws-handler` | `nodejs22.x` · `arm64` | `128 MB` | `10 s` | `omni-ws-role` | Duy |
+| `omni-webhook-ingest` | `nodejs22.x` · `arm64` | `256 MB` | `5 s` | `omni-ingest-role` | Hoài Nam |
+| `omni-message-normalizer` | `nodejs22.x` · `arm64` | `256 MB` | `5 s` | `omni-normalizer-role` | Hoài Nam |
+| `omni-api-handler` | `nodejs22.x` · `arm64` | `256 MB` | `10 s` | `omni-api-role` | Hoài Nam |
+| `omni-ws-handler` | `nodejs22.x` · `arm64` | `256 MB` | `10 s` | `omni-ws-role` | Duy |
 | `omni-outbound-sender` | `nodejs22.x` · `arm64` | `256 MB` | `15 s` | `omni-outbound-role` | Duy |
-| `omni-ai-suggester` *(Pha 2)* | `nodejs22.x` · `arm64` | `256 MB` | `15 s` | `omni-ai-role` | Duy *(nếu Go Ngày 9)* |
+| `omni-ai-suggester` *(Pha 2)* | `nodejs22.x` · `arm64` | `256 MB` | `15 s` | `omni-ai-role` | Duy *(nếu bật sau baseline lõi)* |
 
-> **Lưu ý đồng bộ `omni-message-normalizer` & SQS:** Code khóa chống trùng dùng `STALE_LOCK_MS = 20_000` (20 giây), bắt buộc giữ đúng thứ tự **`Timeout Lambda < 20s < SQS Visibility Timeout`**. Nhóm chọn thống nhất **1 trong 2 cặp**: `10s / 60s` (khuyến nghị ổn định khi cold start/batch 5 tin) hoặc `5s / 30s` (test DLQ nhanh ~2–3 phút). SQS đặt `Maximum receives = 5`.
+> **Đồng bộ `omni-message-normalizer` & SQS:** Theo [HoaiNam.md](./HoaiNam.md), normalizer timeout `5s`, SQS visibility `30s`, `Maximum receives = 5`, batch size `5` và bật partial batch response. Code mẫu guide dùng `STALE_LOCK_MS = 40_000`; ghi code version và kiểm thử retry/DLQ, không trộn với mốc `20_000` của mã repo hiện có.
+
+Baseline chi phí theo [Vi.md](./Vi.md): dự toán lõi **8.50 USD/tháng**, Budget **10 USD/tháng**, 2 nhân viên/6.000 tin. Đo cấu hình xuất phát trước khi thử tối ưu; chi phí CDK test ghi riêng.
 
 ---
 
 ## 2. Bảng Biến môi trường theo từng Lambda
 
-Mẫu đầy đủ lưu tại [.env.example](../.env.example). **Lưu ý quan trọng:** `WS_ENDPOINT` dùng `https://` (API Management endpoint để Lambda đẩy tin xuống WebSocket), **không** nhập `wss://`.
+Mẫu repo lưu tại [.env.example](../.env.example); khi triển khai theo guide mới phải bổ sung cấu hình origin guard trong bảng dưới. **Lưu ý quan trọng:** `WS_ENDPOINT` dùng `https://` (API Management endpoint để Lambda đẩy tin xuống WebSocket), **không** nhập `wss://`.
 
 | Biến môi trường | `ingest` | `normalizer` | `api` | `ws` | `outbound` | `ai` | Giá trị chuẩn |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -32,30 +34,32 @@ Mẫu đầy đủ lưu tại [.env.example](../.env.example). **Lưu ý quan tr
 | `INBOUND_QUEUE_URL` | ✓ | | | | | | `https://sqs.ap-southeast-1.amazonaws.com/<ACCOUNT_ID>/omni-inbound-queue` |
 | `WEBHOOK_SECRET_SSM_PATH` | ✓ | | | | | | `/omniinbox/prod/webhook_secret` |
 | `TELEGRAM_TOKEN_SSM_PATH` | | | | | ✓ | | `/omniinbox/prod/telegram_bot_token` |
+| `ORIGIN_VERIFY_PARAM` | ✓ | | ✓ | | ✓ | ✓ | `/omniinbox/prod/origin_verify_secret`; AI chỉ khi bật |
 | `WS_ENDPOINT` | | ✓ | ✓ | | ✓ | | `https://<WS_API_ID>.execute-api.ap-southeast-1.amazonaws.com/prod` |
-| `ALLOWED_ORIGIN` | ✓ | | ✓ | | ✓ | ✓ | `*` lúc dev; đổi thành `https://<CLOUDFRONT_DOMAIN>` khi lên S3/CloudFront *(không có dấu `/` ở cuối)* |
+| `ALLOWED_ORIGIN` | ✓ | | ✓ | | ✓ | ✓ | `https://<CLOUDFRONT_DOMAIN>`; local dev chỉ thêm origin cụ thể đang dùng *(không có dấu `/` ở cuối)* |
 | `ALLOW_SIMULATOR` | ✓ | | | | | | `"true"` khi demo Simulator; `"false"` khi tắt mô phỏng |
-| `REQUIRE_SIMULATOR_AUTH` | ✓ | | | | | | `"false"` mặc định; đặt `"true"` nếu gắn Cognito cho `/simulator/webhook/{channel}` |
 | `ENABLE_FAULT_INJECTION` | | ✓ | | | | | `"false"` mặc định; chỉ bật `"true"` lúc test DLQ rồi tắt lại ngay |
 | `BEDROCK_MODEL_ID` | | | | | | ✓ | Model hoặc Inference Profile đang `ACTIVE` trên `ap-southeast-1` |
 | `BEDROCK_REGION` | | | | | | ✓ | `ap-southeast-1` *(hoặc region của inference profile)* |
+
+Ingest, API, outbound và AI nếu bật phải có `origin-guard.mjs`, SDK và quyền đọc origin secret; không gắn guard vào normalizer/WS handler. CloudFront thêm `X-Omni-Origin-Verify`; Lambda kiểm tra trước nghiệp vụ, thiếu/sai header trả `403`, lỗi cấu hình/đọc secret trả `503`. Không gửi origin secret cho frontend. `REQUIRE_SIMULATOR_AUTH` và route simulator riêng là mở rộng của mã repo, không thuộc baseline public webhook trong guide mới. Kiểm tra cách đóng gói tại [setup-and-test.md](./setup-and-test.md).
 
 ---
 
 ## 3. Thứ tự phối hợp triển khai trên AWS
 
-1. **Vi (Member 2):** Tạo trước 2 tham số SSM (`Standard`, `SecureString`), cấp quyền `ssm:GetParameter` trên `/omniinbox/prod/webhook_secret` cho Duy để chạy `setWebhook`, tạo AWS Budgets ($5/tháng), Cognito User Pool `omniinbox-agent-pool` (tắt self-registration, tạo 2 tài khoản bằng CLI với `--permanent`), và bộ 6+1 IAM Role.
-2. **Trung Nam (Member 5):** Tạo sẵn 6 CloudWatch Log Group `/aws/lambda/omni-*` với **retention `7 days` trước khi deploy Lambda** (nếu để Lambda tự tạo mặc định sẽ thành `Never expire`).
-3. **Hoài Nam (Member 3):** Tạo 4 bảng DynamoDB (kèm GSI `gsi-all-by-time` và bật TTL thuộc tính `ttl`), SQS + DLQ, deploy 3 Lambda (`ingest`, `normalizer`, `api`), dựng `OmniInbox-REST-API` stage `prod`, gắn **Cognito Authorizer bắt buộc cho cả 6 route nhân viên** (chỉ để public `POST /webhook/{channel}`), bật Gateway Responses `Default 4XX / 5XX` kèm CORS headers và throttling `20 rps / burst 40`.
-   - *Bảo vệ hai lớp:* Ngoài Cognito Authorizer trên API Gateway, code `omni-api-handler` cũng tự kiểm tra JWT claims và trả `401` nếu route bị cấu hình thiếu Authorizer.
-4. **Duy (Member 4):** Tạo Telegram Bot và tự nạp token vào SSM, deploy `omni-ws-handler` + `OmniInbox-WebSocket-API` (nhớ bật Route Response `$default` nếu muốn test `{"action":"ping"}` thấy `PONG` trên `wscat`), deploy `omni-outbound-sender`, chạy `setWebhook` kèm `secret_token`, dựng S3 Private + CloudFront OAC (custom error `403/404 -> /index.html`). Cập nhật `<WS_API_ID>` cho Vi sửa lại 3 IAM Role và cập nhật `ALLOWED_ORIGIN` sang domain CloudFront cho các HTTP Lambda.
-5. **Trung Nam & Cả nhóm (Ngày 8–9):** Bật access/execution log API Gateway, tạo Metric Filter `"[NORMALIZER_FAILURE]"` trên `/aws/lambda/omni-message-normalizer`, tạo 2 CloudWatch Alarm (`OmniInbox-DLQ-Messages-Alarm` và `OmniInbox-Normalizer-Failures-Alarm`) trỏ về SNS `omni-alert-topic` (`Missing data = notBreaching`), rồi họp chốt **Go/No-Go** phần AI Pha 2.
+1. **Vi (Member 2):** Tạo 3 tham số SSM (`Standard`, `SecureString`), gồm `telegram_bot_token`, `webhook_secret`, `origin_verify_secret`; Duy tự nhập bot token và được cấp quyền cần thiết để đọc secret khi cấu hình webhook/CloudFront. Tạo AWS Budgets **10 USD/tháng** (cảnh báo 80%/100%), Cognito Lite `omniinbox-agent-pool` (tắt self-registration, public app client không secret, 2 tài khoản `--permanent`), 5 role Lambda lõi + role AI nếu bật + role logging theo [Vi.md](./Vi.md). Kiểm tra CloudTrail dùng chung hay tạo riêng, ghi đích S3/lifecycle; lấy sự kiện quản trị làm bằng chứng, chưa bật data events trả phí.
+2. **Trung Nam (Member 5):** Tạo sẵn 5 CloudWatch Log Group lõi `/aws/lambda/omni-*` với **retention `7 days` trước khi deploy Lambda**; nhóm AI chỉ thêm khi bật. Mở bảng tài nguyên/minh chứng, tạo SNS và phối hợp Vi ghi bằng chứng CloudTrail.
+3. **Hoài Nam (Member 3):** Tạo 4 bảng DynamoDB (GSI `gsi-all-by-time`, TTL `ttl` cho idempotency/WS connections), SQS + DLQ, deploy 3 Lambda (`ingest`, `normalizer`, `api`), dựng `OmniInbox-REST-API` loại **Regional**, stage `prod`; gắn **Cognito Authorizer cho 5 route nhân viên và AI nếu bật**, chỉ để public `POST /webhook/{channel}`. Bật Gateway Responses `Default 4XX / 5XX` kèm CORS và throttling `20 rps / burst 40`. Bàn giao Invoke URL dưới tên `REST_ORIGIN_URL` cho Duy; ingest/API có origin guard.
+   - *Kiểm tra bảo mật:* Cognito Authorizer bắt buộc trên các route nhân viên; origin guard chỉ kiểm tra đường qua CloudFront, không thay xác thực Cognito. Test thiếu/sai JWT phải bị chặn tại API Gateway; không dựa vào code mẫu để bù cho route cấu hình thiếu Authorizer.
+4. **Duy (Member 4):** Chuẩn bị bot/WS song song phần data; deploy `omni-ws-handler` + `OmniInbox-WebSocket-API` (bật Route Response `$default` để nhận `PONG`), deploy outbound có origin guard. Khi REST origin sẵn sàng, dựng S3 Private + OAC và CloudFront **2 origins**: default tới S3, `/prod/*` tới REST, Origin path trống, HTTPS, `CachingDisabled` + `AllViewerExceptHostHeader`, cho phép POST/PATCH/OPTIONS. **Không** cấu hình global error response `403/404 -> index.html/200`; frontend dùng hash navigation. Vi gắn WAF Global scope `CLOUDFRONT` tại `us-east-1` (Common Rule Set + rate-based rule). Cập nhật `<WS_API_ID>` cho Vi sửa 3 role và khóa `ALLOWED_ORIGIN` theo domain web; chạy E01–E05 trước bàn giao `PUBLIC_API_BASE_URL=https://<distribution>.cloudfront.net/prod`. Nhật Anh build thật, Duy upload và đăng ký `setWebhook` qua URL CloudFront kèm `secret_token`.
+5. **Trung Nam & Cả nhóm:** Bật access/execution log API Gateway, tạo Metric Filter `"[NORMALIZER_FAILURE]"` trên `/aws/lambda/omni-message-normalizer`, tạo 2 CloudWatch Alarm (`OmniInbox-DLQ-Messages-Alarm` và `OmniInbox-Normalizer-Failures-Alarm`) trỏ về SNS `omni-alert-topic` (`Missing data = notBreaching`). Hoàn tất test chức năng, bảo mật, retry, baseline hiệu năng/chi phí rồi mới thử tối ưu. AI chỉ Go khi luồng lõi và bảo mật đã đạt, không cố định ngày. Mỗi owner ghi cấu hình/ảnh khi thao tác; hoàn thiện clean-up trước bước CDK riêng theo GuideTeam.
 
 ---
 
-## 4. Inline IAM Policies cho 6 Lambda
+## 4. Tham chiếu IAM Policies cho 5 Lambda lõi + AI tùy chọn
 
-Cả 6 Role đều dùng Trusted Entity `Lambda` + managed policy `AWSLambdaBasicExecutionRole`, kèm Inline Policy riêng bên dưới *(thay `<ACCOUNT_ID>` và `<WS_API_ID>`; nếu dùng KMS mặc định `alias/aws/ssm` thường không cần thêm `kms:Decrypt`)*.
+**Vi tạo role trên Console rồi chọn Create inline policy → JSON theo [Vi.md](./Vi.md).** Dán policy tương ứng bên dưới sau khi thay placeholder; các quyền giống mục 3.5 của guide Vi. Mỗi role Lambda dùng Trusted Entity `Lambda` + `AWSLambdaBasicExecutionRole`; thay ARN theo tài nguyên thật, chỉ tạo role AI khi bật. Với SecureString, kiểm tra key thực dùng; nếu dùng customer managed KMS key thì bổ sung `kms:Decrypt` trên đúng key ARN và kiểm tra key policy theo guide Vi.
 
 ### `omni-ingest-role`
 ```json
@@ -69,10 +73,13 @@ Cả 6 Role đều dùng Trusted Entity `Lambda` + managed policy `AWSLambdaBasi
       "Resource": "arn:aws:sqs:ap-southeast-1:<ACCOUNT_ID>:omni-inbound-queue"
     },
     {
-      "Sid": "ReadWebhookSecret",
+      "Sid": "ReadWebhookAndOriginSecrets",
       "Effect": "Allow",
       "Action": ["ssm:GetParameter"],
-      "Resource": "arn:aws:ssm:ap-southeast-1:<ACCOUNT_ID>:parameter/omniinbox/prod/webhook_secret"
+      "Resource": [
+        "arn:aws:ssm:ap-southeast-1:<ACCOUNT_ID>:parameter/omniinbox/prod/webhook_secret",
+        "arn:aws:ssm:ap-southeast-1:<ACCOUNT_ID>:parameter/omniinbox/prod/origin_verify_secret"
+      ]
     }
   ]
 }
@@ -121,13 +128,22 @@ Cả 6 Role đều dùng Trusted Entity `Lambda` + managed policy `AWSLambdaBasi
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "ConversationsAndIndex",
+      "Sid": "ConversationsReadUpdateQuery",
       "Effect": "Allow",
       "Action": ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:Query"],
-      "Resource": [
-        "arn:aws:dynamodb:ap-southeast-1:<ACCOUNT_ID>:table/OmniConversations",
-        "arn:aws:dynamodb:ap-southeast-1:<ACCOUNT_ID>:table/OmniConversations/index/*"
-      ]
+      "Resource": "arn:aws:dynamodb:ap-southeast-1:<ACCOUNT_ID>:table/OmniConversations"
+    },
+    {
+      "Sid": "QueryConversationIndex",
+      "Effect": "Allow",
+      "Action": ["dynamodb:Query"],
+      "Resource": "arn:aws:dynamodb:ap-southeast-1:<ACCOUNT_ID>:table/OmniConversations/index/gsi-all-by-time"
+    },
+    {
+      "Sid": "ReadOriginSecret",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter"],
+      "Resource": "arn:aws:ssm:ap-southeast-1:<ACCOUNT_ID>:parameter/omniinbox/prod/origin_verify_secret"
     },
     {
       "Sid": "ReadMessageHistory",
@@ -184,10 +200,13 @@ Cả 6 Role đều dùng Trusted Entity `Lambda` + managed policy `AWSLambdaBasi
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "ReadTelegramToken",
+      "Sid": "ReadTelegramAndOriginSecrets",
       "Effect": "Allow",
       "Action": ["ssm:GetParameter"],
-      "Resource": "arn:aws:ssm:ap-southeast-1:<ACCOUNT_ID>:parameter/omniinbox/prod/telegram_bot_token"
+      "Resource": [
+        "arn:aws:ssm:ap-southeast-1:<ACCOUNT_ID>:parameter/omniinbox/prod/telegram_bot_token",
+        "arn:aws:ssm:ap-southeast-1:<ACCOUNT_ID>:parameter/omniinbox/prod/origin_verify_secret"
+      ]
     },
     {
       "Sid": "ConversationsReadUpdate",
@@ -229,11 +248,17 @@ Cả 6 Role đều dùng Trusted Entity `Lambda` + managed policy `AWSLambdaBasi
       "Resource": "arn:aws:dynamodb:ap-southeast-1:<ACCOUNT_ID>:table/OmniMessages"
     },
     {
+      "Sid": "ReadOriginSecret",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter"],
+      "Resource": "arn:aws:ssm:ap-southeast-1:<ACCOUNT_ID>:parameter/omniinbox/prod/origin_verify_secret"
+    },
+    {
       "Sid": "InvokeSelectedModelOnly",
       "Effect": "Allow",
       "Action": ["bedrock:InvokeModel"],
       "Resource": [
-        "arn:aws:bedrock:*::foundation-model/<MODEL_ID>",
+        "arn:aws:bedrock:<MODEL_REGION>::foundation-model/<MODEL_ID>",
         "arn:aws:bedrock:ap-southeast-1:<ACCOUNT_ID>:inference-profile/<INFERENCE_PROFILE_ID>"
       ]
     }
@@ -241,18 +266,18 @@ Cả 6 Role đều dùng Trusted Entity `Lambda` + managed policy `AWSLambdaBasi
 }
 ```
 
-> Ngoài ra cần `omni-apigw-cloudwatch-role` (`AmazonAPIGatewayPushToCloudWatchLogs`) để API Gateway đẩy log. Nếu tài khoản lab không cho tạo Role tùy chỉnh, ghi trung thực tên role thực tế đang dùng vào báo cáo cuối kỳ.
+> Với AI, Duy bàn giao ARN model/profile thực dùng; chỉ giữ ARN áp dụng và bổ sung đúng các Region mà profile định tuyến tới theo guide Vi. Ngoài ra cần `omni-apigw-cloudwatch-role` (`AmazonAPIGatewayPushToCloudWatchLogs`) để API Gateway đẩy log; kiểm tra role đang dùng chung trước khi sửa. Nếu tài khoản lab không cho tạo Role tùy chỉnh, ghi trung thực tên role thực tế đang dùng vào báo cáo cuối kỳ.
 
 ---
 
-## 5. Thứ tự Clean-up sau khi hoàn tất chấm điểm
+## 5. Hướng dẫn Clean-up và thời điểm thực hiện
 
-> Chỉ thực hiện clean-up trên tài nguyên thật **sau khi** đã chấm điểm xong và xuất đủ ảnh/log/video minh chứng.
+> Viết và review hướng dẫn clean-up ở bước 4 theo [TrungNam.md](./TrungNam.md), trước khi thử CDK. Giữ manual-demo đến hết nhu cầu nộp/chấm và lưu đủ minh chứng rồi mới xóa. CDK test có bot, dữ liệu, secrets, endpoints riêng; destroy môi trường đó không được tác động manual hoặc tài nguyên dùng chung.
 
-1. Telegram `deleteWebhook` và `/revoke` token trên `@BotFather`.
-2. Disable & Delete CloudFront → xóa OAC → Empty & Delete S3 bucket.
-3. Xóa API Gateway (`REST` và `WebSocket`) + gỡ CloudWatch log role ARN trong Settings.
-4. Xóa 5 (+1) Lambda Functions → xóa 2 queue SQS → xóa 4 bảng DynamoDB.
-5. Xóa CloudWatch Alarms, Metric Filter, mọi Log Group `/aws/lambda/omni-*` và `/aws/apigateway/omni-*`, SNS topic `omni-alert-topic`.
-6. Xóa Cognito User Pool, 2 tham số SSM, 6+1 IAM Roles và AWS Budget `OmniInbox-Monthly-Cost-Budget`.
-7. Sau 24–48 giờ kiểm tra lại Cost Explorer & Resource Tag Editor (cả `ap-southeast-1` và `us-east-1`).
+1. Đối chiếu bảng tài nguyên: owner, môi trường, dependency, dữ liệu/bằng chứng cần lưu, quyết định xóa/giữ và tài nguyên dùng chung. Ngừng Simulator/producer, `deleteWebhook` đúng bot; chỉ revoke token nếu bot không còn dùng.
+2. Lưu hoặc xử lý queue/DLQ trước xóa; tắt event source mapping khi phù hợp. Lưu dữ liệu, cấu hình và log cần giữ.
+3. Gỡ association WAF của distribution cần dọn; disable/delete CloudFront, rồi xóa OAC và Web ACL riêng khi không còn dependency. Empty/delete S3 frontend, gồm versions/delete markers; không xóa bucket hoặc Web ACL dùng chung.
+4. Xóa REST/WebSocket API, 5 Lambda lõi (+ AI nếu có), mapping, 2 queue, 4 bảng; kiểm tra backups/exports/PITR theo quyết định lưu dữ liệu. Chỉ gỡ CloudWatch log role trong API Gateway Settings khi xác nhận không còn API khác sử dụng.
+5. Xử lý CloudTrail riêng và log bucket theo quyết định lưu bằng chứng; kiểm tra versions/lifecycle. Xóa alarms, metric filters, log groups và SNS thuộc đúng môi trường; giữ tài nguyên dùng chung.
+6. Xóa Cognito, 3 SSM parameters, các role riêng và Budget nếu thuộc phạm vi dọn; không xóa shared IAM/log role. Với CDK test, kiểm tra retained resources và bootstrap riêng, không mặc định destroy đã xóa hết.
+7. Kiểm tra tài nguyên còn lại ở `ap-southeast-1` và `us-east-1`; sau khi Billing cập nhật (thường kiểm tra lại sau 24–48 giờ), đối chiếu phí mới và tài nguyên đã giữ. Không yêu cầu tổng phí tháng về 0.
