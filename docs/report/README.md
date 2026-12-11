@@ -1,6 +1,6 @@
-# Báo cáo chung — Phần 5: Workshop OmniInbox
+# Báo cáo OmniInbox — Proposal và Workshop
 
-Đây là nơi cả nhóm cùng viết **riêng phần 5**, theo cấu trúc rút gọn 22 trang (5.1–5.7) đã chốt. Mỗi người viết VI + EN và chụp ảnh khi làm; Trung Nam biên tập, Vi đối chiếu kiến trúc/cấu hình. Các file hiện là khung nháp (riêng phần mở đầu mục `5` đã có bản tổng quan), chưa có kết quả triển khai hay số đo thực tế.
+Thư mục này lưu [Proposal tiếng Việt](content/2-Proposal/_index.vi.md), [Proposal tiếng Anh](content/2-Proposal/_index.md) và nguồn Workshop của nhóm. Các mục Workshop **5, 5.1, 5.2, 5.3 và 5.3.1** đã có nội dung ở cả hai ngôn ngữ. Các mục tiếp theo là bản nháp. Trung Nam biên tập phần Workshop, Vi đối chiếu kiến trúc và cấu hình.
 
 ## Bắt đầu tại đây
 
@@ -16,6 +16,7 @@
 report/
 ├── README.md                      # Mục lục, người phụ trách và quy ước chung
 ├── content/
+│   ├── 2-Proposal/                 # Bản đề xuất tiếng Việt và tiếng Anh
 │   └── 5-Workshop/
 │       ├── _index.md              # Trang mở đầu phần 5 (EN)
 │       ├── _index.vi.md
@@ -26,7 +27,11 @@ report/
 │       ├── 5-cost-optimization/ # 5.5. Chi phí & tối ưu (1 trang gộp) — Vi
 │       ├── 6-manual-cleanup/ # 5.6. Dọn dẹp (1 trang gộp) — Trung Nam
 │       └── 7-cdk-recreation/ # 5.7. Tái tạo bằng CDK (5.7.1–5.7.3) — Vi
-├── static/images/5-Workshop/       # Ảnh theo mã mục: 5-1, 5-2, 5-3-1..5-7-3
+├── layouts/shortcodes/             # Hiển thị ảnh ngay trong bước hướng dẫn
+├── static/
+│   ├── images/                    # Sơ đồ Proposal và ảnh theo mục Workshop
+│   ├── css/                       # Giao diện Workshop
+│   └── js/                        # Nút sao chép trong hướng dẫn
 └── evidence/                       # Nguồn số liệu/log/export đã làm sạch
 ```
 
@@ -82,7 +87,9 @@ Ví dụ chèn ảnh **sau khi đã lưu file thật** (đường dẫn web):
 
 ## Ghép vào website báo cáo
 
-Đây là **nguồn nội dung**, chưa phải một website Hugo độc lập. Cấu trúc `content/5-Workshop/` (gồm `_index.md` + `_index.vi.md`, cùng `title`/`weight`/`pre`/`chapter`) và `static/images/5-Workshop/` hiện đã khớp trực tiếp với template Hugo (`hugo-theme-learn`) trong repo báo cáo cá nhân `fcaj-workshop-report`. Khi ghép vào website cá nhân, hãy xóa/thay thế hai thư mục mẫu `content/5-Workshop/` và `static/images/5-Workshop/` bằng hai thư mục tương ứng tại đây; dùng `hugo server -D` để xem trước các bản `draft: true` ở local và chuyển `draft: false` trước khi publish. Giữ cặp file ngôn ngữ theo cấu hình website, kiểm tra menu/weight và đường dẫn ảnh với `baseURL` thực tế trước khi publish. Nếu website nằm dưới một đường dẫn con, chỉnh đường dẫn ảnh cho phù hợp. Không copy README nội bộ hoặc evidence thô lên web; chỉ công bố minh chứng đã chọn và làm sạch.
+Trong website Hugo dùng `hugo-theme-learn` và giao diện `workshop`, chép các trang cần xuất bản từ `content/2-Proposal/` và `content/5-Workshop/` vào đúng đường dẫn tương ứng. Ghép các tệp trong `static/` và `layouts/` vào cùng vị trí để giữ sơ đồ, ảnh minh họa và nút sao chép. Giữ cả hai tệp ngôn ngữ của mỗi trang.
+
+Chạy `hugo server` tại website để kiểm tra liên kết và ảnh như khi xuất bản. Dùng `hugo server -D` khi cần xem thêm bản nháp. README nội bộ và thư mục `evidence/` phục vụ việc biên tập của nhóm.
 
 ## Tài liệu đối chiếu
 

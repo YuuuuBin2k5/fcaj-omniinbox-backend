@@ -1,0 +1,13 @@
+{{- $src := .Get "src" -}}
+{{- if fileExists (printf "static/%s" $src) -}}
+<img src="{{ $src | relURL }}{{ with .Page.Params.screenshot_revision }}?v={{ . }}{{ end }}" alt="{{ .Get "alt" }}" loading="lazy">
+{{- else -}}
+<span class="workshop-shot-placeholder">
+  <span class="fas fa-image" aria-hidden="true"></span>
+  <span>
+    <strong>{{ if eq .Page.Language.Lang "vi" }}Ảnh {{ printf "%02d" (add .Ordinal 1) }} (chờ bổ sung){{ else }}Screenshot {{ printf "%02d" (add .Ordinal 1) }} (pending){{ end }}</strong>
+    <span>{{ .Get "alt" }}</span>
+    <code>{{ path.Base $src }}</code>
+  </span>
+</span>
+{{- end -}}
