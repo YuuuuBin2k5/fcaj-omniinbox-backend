@@ -87,6 +87,7 @@ function makeOutboundHarness({
   };
 
   const handler = createHandler({
+    verifyOrigin: async () => null,
     env: { WS_ENDPOINT: "https://ws.example.com/prod" },
     now: () => 1732264205000,
     randomUUID: () => "abcdef12-0000-0000-0000-000000000000",
@@ -123,6 +124,51 @@ function makeOutboundHarness({
     getConvState: () => convState,
   };
 }
+
+test("origin guard denies missing, duplicate, or incorrect headers before outbound and preserves JWT checks", async () => {
+  const parameter = "/omniinbox/prod/origin_verify_secret";
+  let denySsm = false;
+  let now = 0;
+  let ssmCalls = 0;
+  const handler = createHandler({
+    env: { ORIGIN_VERIFY_PARAM: parameter },
+    now: () => now,
+    ssmClient: {
+      async send(command) {
+        ssmCalls += 1;
+        assert.deepEqual(command.input, { Name: parameter, WithDecryption: true });
+        if (denySsm) throw new Error("SSM denied");
+        return { Parameter: { Value: "test-origin-secret" } };
+      },
+    },
+    ddbClient: { send: () => assert.fail("Origin or JWT check must run before DynamoDB") },
+    fetch: () => assert.fail("Origin or JWT check must run before Telegram"),
+  });
+  const post = { httpMethod: "POST" };
+  assert.equal((await handler(post)).statusCode, 403);
+  assert.equal((await handler({
+    ...post,
+    multiValueHeaders: { "x-omni-origin-verify": ["test-origin-secret", "other"] },
+  })).statusCode, 403);
+  assert.equal(ssmCalls, 0);
+  assert.equal((await handler({
+    ...post,
+    headers: { "x-omni-origin-verify": "wrong" },
+    requestContext: { authorizer: { claims: { email: "agent@example.test" } } },
+  })).statusCode, 403);
+  const trusted = { ...post, headers: { "X-Omni-Origin-Verify": "test-origin-secret" } };
+  assert.equal((await handler(trusted)).statusCode, 401);
+  assert.equal(ssmCalls, 1);
+  now += 60_000;
+  denySsm = true;
+  const failure = await handler(trusted);
+  assert.equal(failure.statusCode, 503);
+  assert.equal(failure.headers["Cache-Control"], "no-store");
+  assert.doesNotMatch(failure.body, /SSM denied|test-origin-secret/);
+
+  const unconfigured = createHandler({ env: {} });
+  assert.equal((await unconfigured(trusted)).statusCode, 503);
+});
 
 test("rejects missing JWT claims with 401 and resolves UUID username to email", async () => {
   const { handler, getFetchUrl } = makeOutboundHarness();
@@ -420,6 +466,7 @@ test("in-flight customer message arriving AFTER startedMs keeps customer preview
   let convFallbackUpdateAttempted = false;
 
   const handler = createHandler({
+    verifyOrigin: async () => null,
     now: () => timestamps[Math.min(tick++, timestamps.length - 1)],
     randomUUID: () => "11111111-1111-1111-1111-111111111111",
     ddbClient: {
@@ -486,6 +533,7 @@ test("supports base64 body, conversation without lastMessageAt, and skips expire
   const nowSec = Math.floor(nowMs / 1000);
 
   const handler = createHandler({
+    verifyOrigin: async () => null,
     env: { WS_ENDPOINT: "https://ws.example.com/prod" },
     now: () => nowMs,
     randomUUID: () => "22222222-2222-2222-2222-222222222222",
