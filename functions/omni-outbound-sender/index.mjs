@@ -13,6 +13,7 @@ import {
   ApiGatewayManagementApiClient,
   PostToConnectionCommand,
 } from "@aws-sdk/client-apigatewaymanagementapi";
+import { createOriginGuard } from "./origin-guard.mjs";
 
 const MAX_CONTENT = 4000;
 const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -50,6 +51,11 @@ export function createHandler(deps = {}) {
   const ssm = deps.ssmClient || new SSMClient({});
   const fetchImpl = deps.fetch || globalThis.fetch;
   const now = deps.now || Date.now;
+  const verifyOrigin = deps.verifyOrigin || createOriginGuard({
+    ssm,
+    parameterName: env.ORIGIN_VERIFY_PARAM?.trim(),
+    now,
+  });
   const uuid = deps.randomUUID || randomUUID;
   const createWsClient =
     deps.createWsClient ||
@@ -182,6 +188,14 @@ export function createHandler(deps = {}) {
   }
 
   return async (event = {}) => {
+    const originStatus = await verifyOrigin(event);
+    if (originStatus !== null) {
+      const response = respond(originStatus, {
+        error: originStatus === 403 ? "Forbidden" : "Service unavailable",
+      });
+      response.headers = { ...response.headers, "Cache-Control": "no-store" };
+      return response;
+    }
     const method = (event.httpMethod || event.requestContext?.http?.method || "").toUpperCase();
     if (method === "OPTIONS") return { statusCode: 200, headers: corsHeaders, body: "" };
 

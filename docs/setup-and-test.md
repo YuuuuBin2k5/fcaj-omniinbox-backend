@@ -9,17 +9,19 @@ Hướng dẫn chạy test mã repo ở máy cá nhân (5 hàm lõi + AI tùy ch
 Trên Windows PowerShell, dùng `npm.cmd`:
 
 ```powershell
-npm.cmd install          # Cài @aws-sdk/* vào devDependencies để chạy unit test
-npm.cmd run verify       # Kiểm tra cú pháp ESM, import tự chứa, không lộ secret/model EOL
-npm.cmd test             # Chạy toàn bộ 54 unit test bằng node:test
+npm.cmd ci               # Cài AWS SDK và các dependency theo package-lock.json
+npm.cmd run verify       # Kiểm tra cú pháp, import được đóng gói và mẫu secret/model EOL
+npm.cmd test             # Chạy unit test bằng node:test
 npm.cmd run check        # Chạy liên hoàn cả verify và test (luôn chạy trước khi push PR)
 npm.cmd run package:core # Gói mã repo hiện có -> dist/core/*.zip; đọc lưu ý bên dưới
 npm.cmd run package      # Gói cả AI -> dist/all/*.zip; chưa xác nhận khớp guide mới
 ```
 
-> Script [package-lambdas.mjs](../scripts/package-lambdas.mjs) hiện chỉ nén `index.mjs` ở **gốc ZIP** với quyền POSIX `0644`; verifier hiện cũng chưa cho import helper cục bộ. Đây là công cụ cho mã repo hiện có, chưa tạo đầy đủ gói theo guide mới. Không dùng kết quả test/đóng gói này để khẳng định origin guard đã được triển khai.
+> Script [package-lambdas.mjs](../scripts/package-lambdas.mjs) đóng gói `omni-outbound-sender.zip` với `index.mjs`, `origin-guard.mjs` và các dependency AWS SDK ở gốc ZIP. Các hàm khác hiện vẫn dùng gói một file `index.mjs` với quyền POSIX `0644`.
 
-Khi đóng gói bản thủ công, Hoài Nam/Duy dùng đúng code version đã thống nhất: ingest/API/outbound và AI nếu bật có `index.mjs`, `origin-guard.mjs` cạnh nhau, SDK cùng các dependency được đóng gói theo guide; handler `index.handler`. Kiểm tra ZIP không lồng thêm thư mục cha, đủ helper/SDK, rồi cấu hình `ORIGIN_VERIFY_PARAM` và IAM theo [Vi.md](./Vi.md). Normalizer/WS không gắn origin guard. Nếu dùng pipeline repo để phát hành gói này, cần đồng bộ mã, verifier, packager và test trước; cập nhật tài liệu không tự thay đổi các script đó.
+Với outbound, upload `dist/core/omni-outbound-sender.zip`, giữ handler `index.handler`, đặt `ORIGIN_VERIFY_PARAM=/omniinbox/prod/origin_verify_secret` và cấp quyền đọc parameter cho role Lambda theo [Vi.md](./Vi.md). CloudFront đặt `X-Omni-Origin-Verify` làm custom header của REST origin với cùng giá trị trong SSM. Không đưa header bí mật vào frontend. Lambda cache giá trị băm trong 60 giây, nên tính đến thời gian này khi đổi secret.
+
+Trong **Lambda → Test**, gọi outbound bằng sự kiện `{"httpMethod":"POST"}`. Mong đợi `statusCode: 403` và không gửi tin. Sau đó kiểm thử từ portal đã đăng nhập qua CloudFront để xác nhận header, quyền SSM/Cognito và luồng gửi Telegram cùng hoạt động. Ingest, core API và AI nếu bật cần tích hợp guard riêng theo guide. Normalizer và WebSocket handler không cần guard.
 
 ---
 
@@ -33,9 +35,9 @@ Các bài test dùng `createHandler(deps)` để mock DynamoDB, SQS, SSM, WebSoc
 | [tests/message-normalizer.test.mjs](../tests/message-normalizer.test.mjs) | `omni-message-normalizer` (media Telegram, idempotency 2 pha, reopen `OPEN`, CAS, DLQ fault) | 11 |
 | [tests/api-handler.test.mjs](../tests/api-handler.test.mjs) | `omni-api-handler` (chặn `401` khi thiếu JWT claims, HTTP v2 `routeKey`, UUID-safe agent, query GSI, filter paging, `PATCH` `409`, `ws-ticket`) | 11 |
 | [tests/ws-handler.test.mjs](../tests/ws-handler.test.mjs) | `omni-ws-handler` (`$connect` ticket 1 lần, epoch s/ms, `clientType`, `$disconnect`, `PONG`) | 4 |
-| [tests/outbound-sender.test.mjs](../tests/outbound-sender.test.mjs) | `omni-outbound-sender` (khóa phân công `409`, `requestId` replay, retry `FAILED`, lọc kết nối WS hết hạn TTL, giữ `lastMessageAt` khi đang gửi, token refresh `401`, giữ `unreadCount`) | 12 |
+| [tests/outbound-sender.test.mjs](../tests/outbound-sender.test.mjs) | `omni-outbound-sender` (origin guard, khóa phân công `409`, `requestId` replay, retry `FAILED`, lọc kết nối WS hết hạn TTL, giữ `lastMessageAt` khi đang gửi, token refresh `401`, giữ `unreadCount`) | 13 |
 | [tests/ai-suggester.test.mjs](../tests/ai-suggester.test.mjs) | `omni-ai-suggester` (chặn XML injection `<>`, đọc 5 tin từ DB, giải mã `isBase64Encoded`, fallback trung thực) | 4 |
-| [tests/package-lambdas.test.mjs](../tests/package-lambdas.test.mjs) | `scripts/package-lambdas.mjs` (nén `index.mjs` ở gốc `.zip`, quyền POSIX `0644`, gói `core`/`all`) | 2 |
+| [tests/package-lambdas.test.mjs](../tests/package-lambdas.test.mjs) | `scripts/package-lambdas.mjs` (file ở gốc ZIP, quyền POSIX `0644`, helper và SDK trong gói outbound) | 2 |
 | [tests/infra-template.test.mjs](../tests/infra-template.test.mjs) | `infra/template.yaml` (kiểm tra cấu trúc SAM: 4 bảng DynamoDB, SQS/DLQ, 6 IAM Role, 5+1 Lambda, 2 Alarm, không lộ secret) | 1 |
 
 Dữ liệu mẫu đầu vào đặt tại [fixtures/telegramUpdate.json](../fixtures/telegramUpdate.json) và [fixtures/simulatorPayload.json](../fixtures/simulatorPayload.json).

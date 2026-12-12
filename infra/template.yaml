@@ -449,11 +449,13 @@ Resources:
           PolicyDocument:
             Version: '2012-10-17'
             Statement:
-              - Sid: ReadTelegramToken
+              - Sid: ReadOutboundSecrets
                 Effect: Allow
                 Action:
                   - ssm:GetParameter
-                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/omniinbox/prod/telegram_bot_token"
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/omniinbox/prod/telegram_bot_token"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/omniinbox/prod/origin_verify_secret"
               - Sid: ConversationsReadUpdate
                 Effect: Allow
                 Action:
@@ -649,6 +651,7 @@ Resources:
           WS_CONNECTIONS_TABLE: !Ref WsConnectionsTable
           WS_ENDPOINT: !Sub "https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/prod"
           TELEGRAM_TOKEN_SSM_PATH: /omniinbox/prod/telegram_bot_token
+          ORIGIN_VERIFY_PARAM: /omniinbox/prod/origin_verify_secret
           ALLOWED_ORIGIN: !Ref AllowedOrigin
       Events:
         ReplyMessage:
