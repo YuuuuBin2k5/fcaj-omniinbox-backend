@@ -19,7 +19,7 @@ docs/
 ├── api-spec.md          # 6 REST API lõi + 1 AI tùy chọn, WebSocket và 3 sự kiện
 ├── setup-and-test.md    # Chạy local, unit test, đóng gói ZIP và test curl/wscat
 ├── aws-deploy.md        # Thông số Lambda, biến môi trường, IAM Policy, Alarm và Clean-up
-└── report/              # Khung báo cáo chung phần 5, VI/EN, phân công và ảnh minh chứng
+└── report/              # Proposal và Workshop, bản VI/EN và ảnh minh họa
 ```
 
 ## Tra cứu nhanh theo việc cần làm
@@ -27,7 +27,7 @@ docs/
 | Khi bạn cần... | Mở file |
 | :--- | :--- |
 | Xem kế hoạch chuẩn và đầu việc của từng người | [GuideTeam.md](./GuideTeam.md) và các guide cá nhân phía trên |
-| Viết báo cáo phần 5, tìm mục của mình và lưu minh chứng | [report/README.md](./report/README.md) |
+| Đọc Proposal, tìm mục Workshop của mình và lưu minh chứng | [report/README.md](./report/README.md) |
 | Xem quy tắc Git, PR, viết code Lambda và ai giữ phần nào | [team-conventions.md](./team-conventions.md) |
 | Hiểu luồng nhận tin, WebSocket và lý do chọn kiến trúc | [architecture.md](./architecture.md) |
 | Tạo bảng DynamoDB, xem khóa chính, GSI và TTL | [database-schema.md](./database-schema.md) |

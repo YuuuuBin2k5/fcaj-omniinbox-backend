@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 5
 chapter: false
 pre: " <b> 5. </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: ["Vi","Hoài Nam","Duy","Nhật Anh"]
@@ -18,6 +18,8 @@ params:
 Các cửa hàng trực tuyến vừa và nhỏ thường tiếp nhận tin nhắn khách hàng rải rác trên nhiều nền tảng khác nhau. Khi nhân sự ít, việc phải chuyển qua lại giữa nhiều ứng dụng dễ dẫn đến bỏ sót tin, phản hồi chậm và hai nhân viên cùng xử lý một khách. Ngoài ra, quản lý cũng khó theo dõi tiến độ và phân công hội thoại rõ ràng.
 
 **OmniInbox** giải quyết bài toán này bằng một hộp thư hợp nhất chạy trên kiến trúc **AWS Serverless**, cho phép nhân viên đọc, phân công và trả lời tin nhắn theo thời gian thực ngay trên một giao diện web. Phiên bản workshop kết nối **Telegram** làm kênh thật cùng ba kênh mô phỏng (**Shopee, Zalo, WebChat**) để minh họa xử lý đa kênh. Trong phần này, nhóm trình bày toàn bộ quá trình từ triển khai thủ công, kiểm thử, tối ưu chi phí, dọn dẹp cho đến tái tạo hệ thống bằng **AWS CDK**.
+
+Workshop triển khai các tài nguyên theo vùng tại **Asia Pacific (Sydney)** (ap-southeast-2).
 
 #### Nội dung
 
