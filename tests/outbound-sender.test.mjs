@@ -1,3 +1,4 @@
+import { matches, updated } from "../fixtures/hn19-ddb.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHandler } from "../functions/omni-outbound-sender/index.mjs";
@@ -35,6 +36,24 @@ function makeOutboundHarness({
   const ddbClient = {
     async send(cmd) {
       const name = cmd.constructor.name;
+      if (name === "TransactWriteCommand") {
+        if (cmd.input.TransactItems.length === 1) {
+          const msg = cmd.input.TransactItems[0].Update;
+          assert.ok(matches(msg, messages.get(msg.Key.messageId)));
+          messages.set(msg.Key.messageId, updated(msg, messages.get(msg.Key.messageId)));
+          return {};
+        }
+        // Exercise the existing race hooks before staging the atomic pair.
+        const [msg, conv] = cmd.input.TransactItems.map(x => x.Update);
+        assert.ok(matches(msg, messages.get(msg.Key.messageId)));
+        try { await this.send({ constructor: { name: "UpdateCommand" }, input: conv }); }
+        catch (e) { if (e.name !== "ConditionalCheckFailedException") throw e;
+          throw Object.assign(new Error("Transaction conflict"), { name: "TransactionCanceledException",
+            CancellationReasons: [{Code:"None"},{Code:"ConditionalCheckFailed"}] }); }
+        assert.ok(matches(msg, messages.get(msg.Key.messageId)));
+        messages.set(msg.Key.messageId, updated(msg, messages.get(msg.Key.messageId)));
+        return {};
+      }
       if (name === "GetCommand") {
         if (cmd.input.TableName === "OmniConversations") return { Item: { ...convState } };
         if (cmd.input.TableName === "OmniMessages") return { Item: messages.get(cmd.input.Key.messageId) };
@@ -55,7 +74,8 @@ function makeOutboundHarness({
           messages.set(msg.messageId, { ...msg, status: vals[":st"] || vals[":sending"] });
           return {};
         }
-        if (failConditionalUnreadOnce && cond.includes("lastMessageAt = :prevLma")) {
+        if (failConditionalUnreadOnce && cond.includes("#ver") && !cond.includes("assignedAgent = :unassigned")) {
+          failConditionalUnreadOnce = false;
           const err = new Error("Newer inbound arrived");
           err.name = "ConditionalCheckFailedException";
           convState = {
@@ -63,6 +83,7 @@ function makeOutboundHarness({
             lastMessage: "Tin nhắn mới xen giữa",
             lastMessageAt: "2024-11-22T08:30:04.000Z",
             unreadCount: 3,
+            version: (convState.version ?? 0) + 1,
           };
           throw err;
         }
@@ -72,13 +93,8 @@ function makeOutboundHarness({
           convState = { ...convState, assignedAgent: "agent.lan@omniinbox.local" };
           throw err;
         }
-        const vals = cmd.input.ExpressionAttributeValues || {};
-        if (vals[":zero"] === 0) convState.unreadCount = 0;
-        if (vals[":lm"]) convState.lastMessage = vals[":lm"];
-        if (vals[":lma"]) convState.lastMessageAt = vals[":lma"];
-        if (vals[":dir"]) convState.lastMessageDirection = vals[":dir"];
-        if (vals[":ag"] && cmd.input.TableName === "OmniConversations") convState.assignedAgent = vals[":ag"];
-        if (vals[":inProgress"]) convState.status = vals[":inProgress"];
+        if (!matches(cmd.input, convState)) throw conflict();
+        Object.assign(convState, updated(cmd.input, convState));
         return { Attributes: { ...convState } };
       }
       if (name === "ScanCommand") return { Items: connections };
@@ -171,7 +187,7 @@ test("origin guard denies missing, duplicate, or incorrect headers before outbou
 });
 
 test("rejects missing JWT claims with 401 and resolves UUID username to email", async () => {
-  const { handler, getFetchUrl } = makeOutboundHarness();
+  const { handler, getFetchUrl, broadcasts } = makeOutboundHarness();
   const unauth = await handler({
     httpMethod: "POST",
     body: JSON.stringify({ conversationId: "CONV#telegram#678901234", content: "Hi" }),
@@ -204,6 +220,8 @@ test("rejects missing JWT claims with 401 and resolves UUID username to email", 
   assert.equal(body.message.deliveredVia, "telegram");
   assert.equal(body.conversation.lastMessageDirection, "OUTBOUND");
   assert.equal(body.conversation.gsi1pk, undefined);
+  assert.equal(body.conversation.version, 2);
+  assert.equal(broadcasts[0].conversation.version, body.conversation.version);
   assert.match(getFetchUrl(), /secret-bot-token-1\/sendMessage$/);
 });
 
@@ -228,7 +246,7 @@ test("Unknown Telegram result preserves conversation unread/preview and redacts 
   // Only the initial unassigned->agent claim may update OmniConversations; unread/preview MUST stay untouched
   const convUpdates = updates.filter((update) => update.TableName === "OmniConversations");
   assert.equal(convUpdates.length, 1);
-  assert.equal(convUpdates[0].UpdateExpression, "SET assignedAgent = :ag");
+  assert.match(convUpdates[0].UpdateExpression, /assignedAgent = :ag.*#ver = if_not_exists/);
   assert.equal(getConvState().unreadCount, 2);
   assert.equal(getConvState().lastMessage, "Khách hỏi");
   assert.equal(broadcasts[0].conversation.gsi1pk, undefined);
@@ -472,9 +490,17 @@ test("in-flight customer message arriving AFTER startedMs keeps customer preview
     ddbClient: {
       async send(cmd) {
         const name = cmd.constructor.name;
+        if (name === "TransactWriteCommand") {
+          const conv = cmd.input.TransactItems[1].Update;
+          try { await this.send({ constructor: { name: "UpdateCommand" }, input: conv }); }
+          catch (e) { if (e.name !== "ConditionalCheckFailedException") throw e;
+            throw Object.assign(new Error("Conflict"), { name: "TransactionCanceledException",
+              CancellationReasons: [{Code:"None"},{Code:"ConditionalCheckFailed"}] }); }
+          return {};
+        }
         if (name === "GetCommand") {
           if (cmd.input.TableName === "OmniConversations") return { Item: { ...convState } };
-          return {};
+          return { Item: { status: "SENDING" } };
         }
         if (name === "PutCommand") return {};
         if (name === "UpdateCommand") {
@@ -482,17 +508,19 @@ test("in-flight customer message arriving AFTER startedMs keeps customer preview
             return { Attributes: { messageId: cmd.input.Key.messageId, status: "SENT", channel: "telegram" } };
           }
           const cond = cmd.input.ConditionExpression || "";
-          if (cond.includes("lastMessageAt = :prevLma")) {
+          if (convState.version === undefined) {
             // Simulate customer sending a newer message at 08:30:06.000Z while Telegram was in flight
             convState.lastMessage = "Khách hỏi thêm sau 1 giây";
             convState.lastMessageAt = "2024-11-22T08:30:06.000Z";
             convState.lastMessageDirection = "INBOUND";
             convState.unreadCount = 2;
+            convState.version = 1;
             const err = new Error("Conditional check failed");
             err.name = "ConditionalCheckFailedException";
             throw err;
           }
-          convFallbackUpdateAttempted = true;
+          convFallbackUpdateAttempted = cmd.input.ExpressionAttributeValues[":lm"] !== undefined;
+          Object.assign(convState, updated(cmd.input, convState));
           return { Attributes: { ...convState } };
         }
         return {};
@@ -540,21 +568,24 @@ test("supports base64 body, conversation without lastMessageAt, and skips expire
     ddbClient: {
       async send(cmd) {
         const name = cmd.constructor.name;
+        if (name === "TransactWriteCommand") {
+          const conv = cmd.input.TransactItems[1].Update;
+          try { await this.send({ constructor: { name: "UpdateCommand" }, input: conv }); }
+          catch (e) { if (e.name !== "ConditionalCheckFailedException") throw e;
+            throw Object.assign(new Error("Conflict"), { name: "TransactionCanceledException",
+              CancellationReasons: [{Code:"None"},{Code:"ConditionalCheckFailed"}] }); }
+          return {};
+        }
         if (name === "GetCommand") {
           if (cmd.input.TableName === "OmniConversations") return { Item: { ...convState } };
-          return {};
+          return { Item: { status: "SENDING" } };
         }
         if (name === "PutCommand") return {};
         if (name === "UpdateCommand") {
           if (cmd.input.TableName === "OmniMessages") {
             return { Attributes: { messageId: cmd.input.Key.messageId, status: "SENT", channel: "shopee" } };
           }
-          const vals = cmd.input.ExpressionAttributeValues || {};
-          if (vals[":zero"] === 0) convState.unreadCount = 0;
-          if (vals[":lm"]) convState.lastMessage = vals[":lm"];
-          if (vals[":lma"]) convState.lastMessageAt = vals[":lma"];
-          if (vals[":dir"]) convState.lastMessageDirection = vals[":dir"];
-          if (vals[":inProgress"]) convState.status = vals[":inProgress"];
+          Object.assign(convState, updated(cmd.input, convState));
           return { Attributes: { ...convState } };
         }
         if (name === "ScanCommand") {
@@ -588,4 +619,15 @@ test("supports base64 body, conversation without lastMessageAt, and skips expire
   assert.equal(body.conversation.status, "IN_PROGRESS");
   assert.equal(body.conversation.unreadCount, 0);
   assert.deepEqual(sentTargets, ["conn-live"]);
+});
+
+for (const status of ["SENDING", "UNKNOWN"]) test(`explicit retry of ${status} never sends again`, async () => {
+  const conversationId = "CONV#telegram#678901234";
+  const { handler, getFetchCalls } = makeOutboundHarness({
+    msgToRetry: { conversationId, messageId: "MSG#pending", direction: "OUTBOUND", status, content: "test" },
+  });
+  const result = await handler({ httpMethod: "POST", requestContext: { authorizer: { claims: { email: "agent" } } },
+    body: JSON.stringify({ conversationId, retryOfMessageId: "MSG#pending" }) });
+  assert.equal(result.statusCode, 409);
+  assert.equal(getFetchCalls(), 0);
 });
