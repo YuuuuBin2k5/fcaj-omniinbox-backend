@@ -48,6 +48,7 @@ const packages = fs.existsSync(path.join(root, 'dist/core')) ? fs.readdirSync(pa
 }) : [];
 fs.writeFileSync(path.join(out, '37c-08-deployment-manifest.json'), JSON.stringify({ createdUtc: new Date().toISOString(),
   sourceCommit: revision, sourceDirty: Boolean(dirty), awsDeployment: 'NOT DEPLOYED', artifacts: packages,
+  frontendSourceReviewed: 'b78bcf0093ec99c0cc5ad37f6a129c0936d81925',
   deploymentBaseline: 'UNKNOWN: deployed AWS code revision was not supplied or queried',
   candidatesAgainstNamBaseline: ['omni-outbound-sender'],
   coordinatedCandidatesAgainstPreHN19Source: ['omni-api-handler', 'omni-message-normalizer', 'omni-webhook-ingest', 'omni-outbound-sender'],
@@ -55,7 +56,7 @@ fs.writeFileSync(path.join(out, '37c-08-deployment-manifest.json'), JSON.stringi
   permissionChangesRequiredByTransaction: false,
   permissionReference: 'https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis-iam.html',
   prerequisites: ['Confirm actual deployed baseline and candidate code hashes', 'Existing origin parameter/SSM access must already be configured; do not modify during code upload',
-    'Confirm merged frontend revision and contract', 'Retain SENDING/UNKNOWN quarantine and manual reconciliation; never auto resend'],
+    'Run coordinated frontend/backend AWS E2E after deployment approval', 'Retain SENDING/UNKNOWN quarantine and manual reconciliation; never auto resend'],
 }, null, 2));
 const passed = results.every(r => r.exitCode === 0) && /# pass 60\b/.test(nam) && /# pass 5\b/.test(cross) && packages.length === 5;
 fs.writeFileSync(path.join(out, 'acceptance.json'), JSON.stringify({ revision, sourceDirty: Boolean(dirty), cleanAfter: !git('status', '--porcelain=v1'),
