@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 5
 chapter: false
 pre: " <b> 5. </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: ["Vi","Hoài Nam","Duy","Nhật Anh"]
@@ -18,6 +18,8 @@ params:
 Small and medium online stores often receive customer messages scattered across multiple platforms. With a small team, switching between apps leads to missed inquiries, slow responses, and duplicate replies to the same customer. Managers also lack a clear way to track conversation status and agent ownership.
 
 **OmniInbox** addresses this with a unified inbox built on **AWS Serverless**, enabling agents to read, assign, and reply in real time from a single web interface. This workshop integrates **Telegram** as a live channel alongside three simulated channels (**Shopee, Zalo, WebChat**) to demonstrate omnichannel handling. Throughout this section, you will manually deploy, test, measure and optimize costs, clean up resources, and recreate the stack with **AWS CDK**.
+
+The workshop deploys regional resources in **Asia Pacific (Sydney)** (ap-southeast-2).
 
 #### Contents
 
