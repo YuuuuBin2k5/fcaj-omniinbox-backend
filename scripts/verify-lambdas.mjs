@@ -16,6 +16,8 @@ export const FUNCTIONS = [
 ];
 export const NAM_GUARDED = FUNCTIONS.filter((fn) => fn.owner === "nam" && fn.originGuard).map((fn) => fn.name);
 
+const SHARED_EXPORT = 'export { createOriginGuard } from "../../shared/security/origin-guard.mjs";';
+
 const IMPORT_RE = /^\s*import\s+(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/gm;
 const SECRET_PATTERNS = [
   { name: "Telegram bot token", re: /\b\d{8,10}:[A-Za-z0-9_-]{30,}\b/ },
@@ -34,6 +36,7 @@ export function inspectFunction(fn, {
   const errors = [];
   const warnings = [];
   const sources = [];
+  const sourceText = new Map();
   const declared = { ...packageConfig.dependencies, ...packageConfig.devDependencies };
   const dir = path.join(functionsDir, fn.name);
   const entry = path.join(dir, "index.mjs");
@@ -74,14 +77,28 @@ export function inspectFunction(fn, {
       if (rule.re.test(text)) fail(`${filename}: matched forbidden pattern (${rule.name}).`);
     }
     sources.push(filename);
+    sourceText.set(filename, text);
   }
 
   inspectSource("index.mjs", entry, src, fn.originGuard);
   if (hasHelper && fn.originGuard) {
     if (!fs.lstatSync(helper).isFile()) fail("origin-guard.mjs must be a regular file.");
     else {
-      const guardSrc = fs.readFileSync(helper, "utf8");
-      inspectSource("origin-guard.mjs", helper, guardSrc, false);
+      let implementation = helper;
+      if (fn.core) {
+        const adapter = fs.readFileSync(helper, "utf8");
+        if (adapter.trim() !== SHARED_EXPORT) {
+          fail("Expected only the shared Origin Guard re-export.");
+          inspectSource("origin-guard.mjs", helper, adapter, false);
+        }
+        implementation = path.resolve(functionsDir, "../shared/security/origin-guard.mjs");
+      }
+      if (!fs.existsSync(implementation) || !fs.lstatSync(implementation).isFile()) {
+        fail("Missing or non-regular Origin Guard implementation.");
+        return { errors, warnings, sources };
+      }
+      const guardSrc = fs.readFileSync(implementation, "utf8");
+      inspectSource("origin-guard.mjs", implementation, guardSrc, false);
       if (!/export\s+(?:async\s+)?(?:const|function)\s+(?:createOriginGuard|verifyOrigin)\b/.test(guardSrc)) {
         fail("Origin Guard must export createOriginGuard or verifyOrigin.");
       }
@@ -89,7 +106,7 @@ export function inspectFunction(fn, {
   }
   if (!/export\s+(?:const|function)\s+createHandler\b/.test(src)) fail("Must export createHandler(deps) for unit testability.");
   if (!/export\s+const\s+handler\b/.test(src)) fail('Must export AWS Lambda entrypoint "export const handler".');
-  return { errors, warnings, sources };
+  return { errors, warnings, sources, sourceText };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {

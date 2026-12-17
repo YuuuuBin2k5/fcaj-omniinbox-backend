@@ -167,6 +167,22 @@ function withDirectories(files) {
     ...files.sort((a, b) => compareNames(a.name, b.name))];
 }
 
+// Normalize first-party files from Windows checkouts to Git's LF representation.
+function canonicalText(text) {
+  return text.replaceAll("\r\n", "\n");
+}
+
+// Duy's outbound ZIP ships without standalone line comments. Only apply this
+// profile to simple, single-line lexical forms. Reject ambiguous input.
+function sourceBytes(fn, name, text) {
+  const src = canonicalText(text);
+  if (fn.name !== "omni-outbound-sender" || name !== "origin-guard.mjs") return Buffer.from(src);
+  if (src.includes("`") || src.includes("/*") || src.includes("\\\n") || /[\r\u2028\u2029]/u.test(src)) {
+    throw new Error("Outbound guard requires review before stripping comments from multiline syntax.");
+  }
+  return Buffer.from(src.split("\n").filter(line => !line.trimStart().startsWith("//")).join("\n"));
+}
+
 export function packageLambdas({
   coreOnly = CORE_ONLY,
   namOnly = NAM_ONLY,
@@ -183,11 +199,11 @@ export function packageLambdas({
   const validated = targets.map((fn) => ({ fn, ...inspectFunction(fn, { functionsDir, packageConfig, strictGuard: true }) }));
   const errors = validated.flatMap((r) => r.errors);
   if (errors.length) throw new Error("Packaging blocked:\n - " + errors.join("\n - "));
-  const common = ["package.json", "package-lock.json"].map((name) => ({ name, content: fs.readFileSync(path.join(packageRoot, name)) }));
+  const common = ["package.json", "package-lock.json"].map((name) => ({ name, content: Buffer.from(canonicalText(fs.readFileSync(path.join(packageRoot, name), "utf8"))) }));
   common.push(...lockedDependencies(packageRoot, packageConfig));
   // Complete all preflight/build work before writing any target ZIPs.
-  const built = validated.map(({ fn, sources }) => {
-    const files = [...common, ...sources.map((name) => ({ name, content: fs.readFileSync(path.join(functionsDir, fn.name, name)) }))];
+  const built = validated.map(({ fn, sources, sourceText }) => {
+    const files = [...common, ...sources.map((name) => ({ name, content: sourceBytes(fn, name, sourceText.get(name)) }))];
     const entries = withDirectories(files);
     const zipBuf = buildZip(entries);
     if (zipBuf.length > MAX_DIRECT_ZIP) throw new Error(`${fn.name}: ZIP exceeds 50 MiB direct-upload limit.`);

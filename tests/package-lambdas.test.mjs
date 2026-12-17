@@ -24,11 +24,15 @@ function fixture(t) {
   fs.mkdirSync(sdk, { recursive: true });
   fs.writeFileSync(path.join(sdk, "package.json"), JSON.stringify({ name: "@aws-sdk/client-ssm", version: "1.0.0", type: "module", main: "index.mjs" }));
   fs.writeFileSync(path.join(sdk, "index.mjs"), "export const fixture = true;\n");
+  const security = path.join(root, "shared", "security");
+  fs.mkdirSync(security, { recursive: true });
+  fs.writeFileSync(path.join(security, "origin-guard.mjs"), guard);
   for (const fn of FUNCTIONS) {
     const dir = path.join(functionsDir, fn.name);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "index.mjs"), (fn.originGuard ? 'import { createOriginGuard } from "./origin-guard.mjs";\n' : "") + source);
-    if (fn.originGuard) fs.writeFileSync(path.join(dir, "origin-guard.mjs"), guard);
+    if (fn.originGuard) fs.writeFileSync(path.join(dir, "origin-guard.mjs"),
+      fn.core ? 'export { createOriginGuard } from "../../shared/security/origin-guard.mjs";\n' : guard);
   }
   return { root, functionsDir, packageRoot: root, distDir: path.join(root, "dist"), pkg, sdk };
 }
@@ -58,6 +62,7 @@ test("packageLambdas --core-only builds five complete core ZIPs from a synchroni
     const entries = inspectZip(zip);
     assert.deepEqual(entries.get("index.mjs").raw, fs.readFileSync(path.join(f.functionsDir, item.name, "index.mjs")));
     assert.equal(entries.has("origin-guard.mjs"), FUNCTIONS.find((fn) => fn.name === item.name).originGuard);
+    if (entries.has("origin-guard.mjs")) assert.equal(entries.get("origin-guard.mjs").raw.toString(), guard);
     assert.ok(entries.has("node_modules/@aws-sdk/client-ssm/package.json"));
     assert.ok(entries.has("package.json") && entries.has("package-lock.json"));
   }
@@ -98,11 +103,11 @@ test("package:nam ships the actual two handlers, matching helpers and lock-pinne
   assert.deepEqual(built.map((item) => item.name).sort(), [...NAM_GUARDED].sort());
   for (const item of built) {
     const entries = inspectZip(fs.readFileSync(item.zipPath));
-    for (const name of ["index.mjs", "origin-guard.mjs"]) {
-      assert.deepEqual(entries.get(name).raw, fs.readFileSync(path.join(ROOT, "functions", item.name, name)));
-    }
+    const canonical = (...parts) => Buffer.from(fs.readFileSync(path.join(ROOT, ...parts), "utf8").replaceAll("\r\n", "\n"));
+    assert.deepEqual(entries.get("index.mjs").raw, canonical("functions", item.name, "index.mjs"));
+    assert.deepEqual(entries.get("origin-guard.mjs").raw, canonical("shared", "security", "origin-guard.mjs"));
     for (const name of ["package.json", "package-lock.json"]) {
-      assert.deepEqual(entries.get(name).raw, fs.readFileSync(path.join(ROOT, name)));
+      assert.deepEqual(entries.get(name).raw, canonical(name));
     }
     const lock = JSON.parse(entries.get("package-lock.json").raw.toString("utf8"));
     for (const [key, meta] of Object.entries(lock.packages)) {
@@ -126,4 +131,32 @@ test("package:nam ships the actual two handlers, matching helpers and lock-pinne
     });
     assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error));
   }
+});
+
+test("core packaging rejects local guard forks even when syntactically valid", (t) => {
+  const f = fixture(t);
+  fs.writeFileSync(path.join(f.functionsDir, "omni-api-handler", "origin-guard.mjs"), guard);
+  assert.throws(() => packageLambdas({ ...f, coreOnly: true }), /shared Origin Guard re-export/);
+  assert.ok(!fs.existsSync(f.distDir));
+});
+
+test("missing shared implementation blocks all core output", (t) => {
+  const f = fixture(t);
+  fs.unlinkSync(path.join(f.root, "shared/security/origin-guard.mjs"));
+  assert.throws(() => packageLambdas({ ...f, coreOnly: true }), /non-regular Origin Guard implementation/);
+  assert.ok(!fs.existsSync(f.distDir));
+});
+
+test("shared guard imports are verified before packaging", (t) => {
+  const f = fixture(t);
+  fs.appendFileSync(path.join(f.root, "shared/security/origin-guard.mjs"), 'import "./unexpected.mjs";\n');
+  assert.throws(() => packageLambdas({ ...f, coreOnly: true }), /Disallowed or undeclared import.*unexpected/);
+  assert.ok(!fs.existsSync(f.distDir));
+});
+
+test("outbound comment removal rejects ambiguous multiline syntax before writing", (t) => {
+  const f = fixture(t);
+  fs.appendFileSync(path.join(f.root, "shared/security/origin-guard.mjs"), "/*\n// keep\n*/\n");
+  assert.throws(() => packageLambdas({ ...f, coreOnly: true }), /multiline syntax/);
+  assert.ok(!fs.existsSync(f.distDir));
 });
