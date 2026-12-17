@@ -3,6 +3,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHandler } from "../functions/omni-outbound-sender/index.mjs";
 
+function simulateDeliveryCommand(client, cmd, conversation) {
+  switch (cmd.constructor.name) {
+    case "TransactWriteCommand":
+      return simulateCommit(client, cmd.input);
+    case "GetCommand":
+      if (cmd.input.TableName === "OmniConversations") return { Item: { ...conversation } };
+      return { Item: { status: "SENDING" } };
+    case "PutCommand":
+      return {};
+    default:
+      return undefined;
+  }
+}
+
 async function simulateCommit(client, input) {
   try {
     await client.send({ constructor: { name: "UpdateCommand" }, input: input.TransactItems[1].Update });
@@ -503,12 +517,8 @@ test("in-flight customer message arriving AFTER startedMs keeps customer preview
     ddbClient: {
       async send(cmd) {
         const name = cmd.constructor.name;
-        if (name === "TransactWriteCommand") return simulateCommit(this, cmd.input);
-        if (name === "GetCommand") {
-          if (cmd.input.TableName === "OmniConversations") return { Item: { ...convState } };
-          return { Item: { status: "SENDING" } };
-        }
-        if (name === "PutCommand") return {};
+        const result = simulateDeliveryCommand(this, cmd, convState);
+        if (result) return result;
         if (name === "UpdateCommand") {
           if (cmd.input.TableName === "OmniMessages") {
             return { Attributes: { messageId: cmd.input.Key.messageId, status: "SENT", channel: "telegram" } };
@@ -574,12 +584,8 @@ test("supports base64 body, conversation without lastMessageAt, and skips expire
     ddbClient: {
       async send(cmd) {
         const name = cmd.constructor.name;
-        if (name === "TransactWriteCommand") return simulateCommit(this, cmd.input);
-        if (name === "GetCommand") {
-          if (cmd.input.TableName === "OmniConversations") return { Item: { ...convState } };
-          return { Item: { status: "SENDING" } };
-        }
-        if (name === "PutCommand") return {};
+        const result = simulateDeliveryCommand(this, cmd, convState);
+        if (result) return result;
         if (name === "UpdateCommand") {
           if (cmd.input.TableName === "OmniMessages") {
             return { Attributes: { messageId: cmd.input.Key.messageId, status: "SENT", channel: "shopee" } };
