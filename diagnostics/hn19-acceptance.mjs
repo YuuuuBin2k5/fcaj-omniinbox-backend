@@ -5,11 +5,18 @@ import { spawnSync } from 'node:child_process';
 
 // Local acceptance only: no AWS CLI, deployment, Telegram or live data access.
 const root = path.resolve(import.meta.dirname, '..');
-const out = path.resolve(process.argv[2] || path.join(root, 'dist', `hn19-acceptance-${Date.now()}`));
+if (process.argv.length > 2) throw new Error('No output path arguments allowed');
 if (Number(process.versions.node.split('.')[0]) !== 22) throw new Error('Use Node 22.x');
-fs.mkdirSync(out, { recursive: true });
+const dist = path.join(root, 'dist');
+fs.mkdirSync(dist, { recursive: true });
+if (!fs.lstatSync(dist).isDirectory()) throw new Error('Expected a real dist directory');
+const out = fs.mkdtempSync(path.join(dist, 'hn19-acceptance-'));
+console.log('Local acceptance directory:', out);
 const git = (...args) => {
-  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  const options = { cwd: root, encoding: 'utf8' };
+  const r = process.platform === 'win32'
+    ? spawnSync('C:\\Program Files\\Git\\cmd\\git.exe', args, options)
+    : spawnSync('/usr/bin/git', args, options);
   if (r.status !== 0) throw new Error(r.stderr || String(r.error));
   return r.stdout.trim();
 };

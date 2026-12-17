@@ -35,10 +35,10 @@ The new transaction uses only Update actions on OmniMessages and OmniConversatio
 Use Node v22.24.0 and lockfile dependencies (`npm ci --ignore-scripts --no-audit --no-fund`), then:
 
 ```powershell
-& 'D:\FCAJ\tools\node-v22.24.0-win-x64\node.exe' diagnostics/hn19-acceptance.mjs <new-evidence-directory>
+& 'D:\FCAJ\tools\node-v22.24.0-win-x64\node.exe' diagnostics/hn19-acceptance.mjs
 ```
 
-The runner records exact revision, dirty state, Node path/version, commands, timestamps, exit codes and TAP summaries. It runs the exact historical six-file Nam regression, all unit tests, unchanged cross-writer reproduction, official verifier, official full-core packaging and ZIP CRC/source/dependency/isolated entrypoint checks for all five core Lambdas. Optional AI guard remains pending outside the core release scope; no verifier bypass was added.
+The runner requires Git at `C:\Program Files\Git\cmd\git.exe` or `/usr/bin/git`. It creates a private local output directory under `dist/hn19-acceptance-*` and prints its path. The runner records exact revision, dirty state, Node path/version, commands, timestamps, exit codes and TAP summaries. It runs the exact historical six-file Nam regression, all unit tests, cross-writer reproduction using the shared DynamoDB fixture, official verifier, official full-core packaging and ZIP CRC/source/dependency/isolated entrypoint checks for all five core Lambdas. Optional AI guard remains pending outside the core release scope; no verifier bypass was added.
 
 Candidates relative to Nam's verified baseline: outbound sender only. Coordinated candidates relative to pre-HN19 backend source: API handler, normalizer, webhook ingest and outbound sender. WS handler is packaged but unchanged. The exact deployed AWS baseline is unknown; compare deployed hashes before selecting updates. Deployment manifest records each core ZIP SHA256 in hex/Base64, byte size, handler and source commit. It authorizes no upload.
 

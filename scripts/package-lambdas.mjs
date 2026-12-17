@@ -101,6 +101,12 @@ export function buildSingleFileZip(entryName, rawContent) {
   return buildZip([{ name: entryName, content: rawContent }]);
 }
 
+// Preserve deterministic UTF-16 code unit ordering independent of the host locale.
+function compareNames(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 // The current root lock contains only the shared JS SDK dependency set.
 // Include the complete lock-pinned tree (rather than pruning per function)
 // so the included root package.json and package-lock.json remain consistent.
@@ -122,7 +128,7 @@ function lockedDependencies(packageRoot, packageConfig) {
     files.push({ name, content: fs.readFileSync(file) });
   };
   function walk(dir, prefix) {
-    for (const item of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+    for (const item of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => compareNames(a.name, b.name))) {
       // Nested dependency roots are visited separately from the lock map.
       if (item.name === "node_modules" && item.isDirectory()) continue;
       if (item.name === ".git" || item.name === ".npmrc" || /^\.env(?:\.|$)/i.test(item.name)) throw new Error(`Unexpected sensitive path in dependency: ${prefix}/${item.name}`);
@@ -135,7 +141,7 @@ function lockedDependencies(packageRoot, packageConfig) {
       } else throw new Error(`Unsupported dependency entry: ${name}`);
     }
   }
-  for (const key of Object.keys(lock.packages).filter(Boolean).sort()) {
+  for (const key of Object.keys(lock.packages).filter(Boolean).sort(compareNames)) {
     validateEntryName(key);
     const meta = lock.packages[key];
     if (!key.startsWith("node_modules/") || meta.link || !meta.version) throw new Error(`Unsupported locked package: ${key}`);
@@ -157,8 +163,8 @@ function withDirectories(files) {
       dir = path.posix.dirname(dir);
     }
   }
-  return [...[...dirs].sort().map((name) => ({ name, content: Buffer.alloc(0), directory: true })),
-    ...files.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)];
+  return [...[...dirs].sort(compareNames).map((name) => ({ name, content: Buffer.alloc(0), directory: true })),
+    ...files.sort((a, b) => compareNames(a.name, b.name))];
 }
 
 export function packageLambdas({

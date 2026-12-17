@@ -3,6 +3,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHandler } from "../functions/omni-outbound-sender/index.mjs";
 
+async function simulateCommit(client, input) {
+  try {
+    await client.send({ constructor: { name: "UpdateCommand" }, input: input.TransactItems[1].Update });
+    return {};
+  } catch (error) {
+    if (error.name !== "ConditionalCheckFailedException") throw error;
+    throw Object.assign(new Error("Conflict"), {
+      name: "TransactionCanceledException",
+      CancellationReasons: [{ Code: "None" }, { Code: "ConditionalCheckFailed" }],
+    });
+  }
+}
+
 function makeOutboundHarness({
   conv = {
     conversationId: "CONV#telegram#678901234",
@@ -490,14 +503,7 @@ test("in-flight customer message arriving AFTER startedMs keeps customer preview
     ddbClient: {
       async send(cmd) {
         const name = cmd.constructor.name;
-        if (name === "TransactWriteCommand") {
-          const conv = cmd.input.TransactItems[1].Update;
-          try { await this.send({ constructor: { name: "UpdateCommand" }, input: conv }); }
-          catch (e) { if (e.name !== "ConditionalCheckFailedException") throw e;
-            throw Object.assign(new Error("Conflict"), { name: "TransactionCanceledException",
-              CancellationReasons: [{Code:"None"},{Code:"ConditionalCheckFailed"}] }); }
-          return {};
-        }
+        if (name === "TransactWriteCommand") return simulateCommit(this, cmd.input);
         if (name === "GetCommand") {
           if (cmd.input.TableName === "OmniConversations") return { Item: { ...convState } };
           return { Item: { status: "SENDING" } };
@@ -568,14 +574,7 @@ test("supports base64 body, conversation without lastMessageAt, and skips expire
     ddbClient: {
       async send(cmd) {
         const name = cmd.constructor.name;
-        if (name === "TransactWriteCommand") {
-          const conv = cmd.input.TransactItems[1].Update;
-          try { await this.send({ constructor: { name: "UpdateCommand" }, input: conv }); }
-          catch (e) { if (e.name !== "ConditionalCheckFailedException") throw e;
-            throw Object.assign(new Error("Conflict"), { name: "TransactionCanceledException",
-              CancellationReasons: [{Code:"None"},{Code:"ConditionalCheckFailed"}] }); }
-          return {};
-        }
+        if (name === "TransactWriteCommand") return simulateCommit(this, cmd.input);
         if (name === "GetCommand") {
           if (cmd.input.TableName === "OmniConversations") return { Item: { ...convState } };
           return { Item: { status: "SENDING" } };
