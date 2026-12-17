@@ -19,12 +19,32 @@ Serve the frontend over HTTPS through CloudFront and keep the S3 bucket private.
 
 In the team account, open **S3 → General purpose buckets → Create bucket**. Create `omniinbox-frontend-sydney-k7m2` in Sydney (`ap-southeast-2`). Under **Permissions**, confirm **Block all public access** is **On**. Leave S3 website hosting disabled so CloudFront can use the regular bucket endpoint with Origin Access Control (OAC).
 
+![Select Sydney when creating the frontend bucket](/images/5-Workshop/5-3-6/29-s3-create-frontend-bucket-sydney.png)
+
+![Enable Block all public access when creating the bucket](/images/5-Workshop/5-3-6/30-s3-create-bucket-ownership-and-block-public-access.png)
+
 ## Steps once the REST origin is ready
 
 1. Obtain the Regional API Gateway `REST_ORIGIN_URL` from Hoài Nam. Create a CloudFront distribution with S3 as the default behavior's origin. Use OAC to sign requests and a bucket policy scoped to the distribution. Set `index.html` as the default root object.
+
+   ![Select the pay-as-you-go plan](/images/5-Workshop/5-3-6/33-cloudfront-create-select-pay-as-you-go.png)
+
+   ![Name the CloudFront distribution](/images/5-Workshop/5-3-6/34-cloudfront-create-distribution-details.png)
+
+   ![Select the S3 origin and grant CloudFront private bucket access](/images/5-Workshop/5-3-6/35-cloudfront-create-private-s3-origin.png)
+
+   ![Review CloudFront settings before creation](/images/5-Workshop/5-3-6/37-cloudfront-review-before-creation.png)
 2. Add the REST API as the second origin. For the `/prod/*` behavior, leave the origin path empty because the URL already includes the `/prod` stage. Use HTTPS to the origin, the `CachingDisabled` cache policy, and the `AllViewerExceptHostHeader` origin request policy. Select the full method group to support `POST`, `PATCH`, and `OPTIONS`.
+
+   ![Select the HTTP methods for the API behavior](/images/5-Workshop/5-3-6/47-cloudfront-prod-behavior-allowed-http-methods.png)
+
+   ![Select the cache and origin request policies for the API](/images/5-Workshop/5-3-6/48-cloudfront-prod-behavior-cache-and-origin-request-policies.png)
 3. Coordinate with Vi to associate a global WAF Web ACL with CloudFront. Duy configures the origin verification header agreed by the team. Verify that the relevant Lambda functions validate the header before processing requests. Cognito and WebSocket connections use their own endpoints.
 4. Hand over `PUBLIC_API_BASE_URL=https://<cloudfront-domain>/prod` to Nhật Anh, update `ALLOWED_ORIGIN` with the website origin, and upload the cloud build to S3. The frontend uses hash navigation. Preserve API error statuses and bodies by avoiding a distribution-wide rule that rewrites `403/404` to `index.html` with HTTP `200`.
+
+   ![S3 confirms the build upload](/images/5-Workshop/5-3-6/54-s3-frontend-upload-succeeded.png)
+
+   ![Verify index.html and assets at the bucket root](/images/5-Workshop/5-3-6/55-s3-frontend-root-index-html-and-assets.png)
 
 <!-- VI-WAF-BEGIN | Vi owns WAF. Duy owns S3, CloudFront and the custom header. Hoài Nam and Duy verify the origin guard. VI/EN share static/images/5-Workshop/5-3-6/. -->
 
@@ -463,12 +483,16 @@ Verify that the site loads over HTTPS and that direct public access to an S3 obj
 
 ## Evidence and conclusion
 
-The two screenshots from 9 December 2026 show the bucket in Sydney with Block all public access enabled. At sign-off, compare the CloudFront, OAC and WAF configuration screenshots with the E01–E05 results in section 5.4.2.
+The screenshots confirm the Sydney bucket with Block all public access enabled, the frontend build uploaded to S3, and the sign-in form loading over CloudFront HTTPS. AWS WAF configuration and the E03 check are documented above; compare them with demo sign-in and the remaining E01–E05 results in section 5.4.2 at sign-off.
 
 ![Frontend S3 bucket in Sydney](/images/5-Workshop/5-3-6/01-s3-bucket-sydney.png)
 
 ![S3 bucket with Block all public access enabled](/images/5-Workshop/5-3-6/02-s3-block-public-access.png)
 
+![The landing page loads over CloudFront HTTPS](/images/5-Workshop/5-3-6/56-frontend-cloudfront-index-html-https.png)
+
+![The sign-in form loads when opening /#login directly over CloudFront HTTPS](/images/5-Workshop/5-3-6/57-frontend-cloudfront-login-form-https.png)
+
 ## Actual issues and resolutions
 
-No issues were recorded during the initial setup.
+AWS initially required account verification to create the CloudFront distribution. The distribution was created after contacting AWS Support. After the frontend upload, opening /#login directly returned AccessDenied. After addressing the default page configuration, /#login loaded the sign-in form.

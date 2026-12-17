@@ -19,12 +19,32 @@ Phục vụ frontend qua HTTPS bằng CloudFront và giữ bucket S3 riêng tư.
 
 Trên tài khoản nhóm, vào **S3 → General purpose buckets → Create bucket**. Tạo bucket `omniinbox-frontend-sydney-k7m2` tại Sydney (`ap-southeast-2`). Trong **Permissions**, kiểm tra **Block all public access** ở trạng thái **On**. Giữ chế độ website hosting tắt để CloudFront dùng endpoint bucket thông thường với Origin Access Control (OAC).
 
+![Chọn Sydney khi tạo bucket frontend](/images/5-Workshop/5-3-6/29-s3-create-frontend-bucket-sydney.png)
+
+![Bật Block all public access khi tạo bucket](/images/5-Workshop/5-3-6/30-s3-create-bucket-ownership-and-block-public-access.png)
+
 ## Các bước khi REST origin sẵn sàng
 
 1. Nhận `REST_ORIGIN_URL` của API Gateway Regional từ Hoài Nam. Tạo CloudFront distribution và đặt default behavior trỏ tới S3. Dùng OAC ký yêu cầu và bucket policy giới hạn quyền đọc theo distribution. Đặt default root object là `index.html`.
+
+   ![Chọn gói Pay as you go](/images/5-Workshop/5-3-6/33-cloudfront-create-select-pay-as-you-go.png)
+
+   ![Đặt tên CloudFront distribution](/images/5-Workshop/5-3-6/34-cloudfront-create-distribution-details.png)
+
+   ![Chọn S3 origin và cấp CloudFront quyền truy cập bucket riêng tư](/images/5-Workshop/5-3-6/35-cloudfront-create-private-s3-origin.png)
+
+   ![Rà soát cấu hình CloudFront trước khi tạo](/images/5-Workshop/5-3-6/37-cloudfront-review-before-creation.png)
 2. Thêm REST API làm origin thứ hai. Với behavior `/prod/*`, giữ Origin path trống vì URL đã chứa stage `/prod`. Dùng HTTPS tới origin, cache policy `CachingDisabled` và origin request policy `AllViewerExceptHostHeader`. Chọn nhóm phương thức đầy đủ để hỗ trợ cả `POST`, `PATCH` và `OPTIONS`.
+
+   ![Chọn nhóm phương thức HTTP cho API behavior](/images/5-Workshop/5-3-6/47-cloudfront-prod-behavior-allowed-http-methods.png)
+
+   ![Chọn cache policy và origin request policy cho API](/images/5-Workshop/5-3-6/48-cloudfront-prod-behavior-cache-and-origin-request-policies.png)
 3. Phối hợp Vi gắn WAF Global Web ACL cho CloudFront. Duy cấu hình header xác minh origin theo thỏa thuận của nhóm. Kiểm tra Lambda tương ứng xác minh header trước khi xử lý nghiệp vụ. Cognito và kết nối WebSocket đi trực tiếp theo thiết kế.
 4. Bàn giao `PUBLIC_API_BASE_URL=https://<cloudfront-domain>/prod` cho Nhật Anh, cập nhật `ALLOWED_ORIGIN` theo domain web và tải bản build thật lên S3. Frontend dùng hash navigation. Giữ mã lỗi và nội dung lỗi API, tránh quy tắc chung đổi `403/404` thành `index.html` với HTTP `200`.
+
+   ![S3 báo tải bản build thành công](/images/5-Workshop/5-3-6/54-s3-frontend-upload-succeeded.png)
+
+   ![Kiểm tra index.html và assets ở gốc bucket](/images/5-Workshop/5-3-6/55-s3-frontend-root-index-html-and-assets.png)
 
 <!-- VI-WAF-BEGIN | Vĩ phụ trách WAF. Duy giữ S3, CloudFront và custom header. Hoài Nam và Duy kiểm tra origin guard. Dùng chung ảnh VI/EN trong static/images/5-Workshop/5-3-6/. -->
 
@@ -463,12 +483,16 @@ Kiểm chứng giao diện tải qua HTTPS và file S3 bị từ chối khi truy
 
 ## Minh chứng và kết luận
 
-Hai ảnh ngày 09/12/2026 xác nhận bucket nằm ở Sydney và đã bật Block all public access. Đối chiếu ảnh cấu hình CloudFront, OAC và WAF với kết quả E01–E05 trong mục 5.4.2 khi nghiệm thu.
+Ảnh cấu hình xác nhận bucket ở Sydney, Block all public access đang bật, bản build đã tải lên S3 và trang đăng nhập mở được qua CloudFront HTTPS. Phần cấu hình AWS WAF và phép thử E03 đã được bổ sung ở trên; đối chiếu cùng kết quả đăng nhập tài khoản demo và E01–E05 trong mục 5.4.2 khi nghiệm thu.
 
 ![Bucket S3 của frontend tại Sydney](/images/5-Workshop/5-3-6/01-s3-bucket-sydney.png)
 
 ![Bucket S3 đã bật Block all public access](/images/5-Workshop/5-3-6/02-s3-block-public-access.png)
 
+![Trang chủ tải qua CloudFront HTTPS](/images/5-Workshop/5-3-6/56-frontend-cloudfront-index-html-https.png)
+
+![Form đăng nhập hiển thị khi mở trực tiếp /#login qua CloudFront HTTPS](/images/5-Workshop/5-3-6/57-frontend-cloudfront-login-form-https.png)
+
 ## Lỗi thực tế và cách xử lý
 
-Chưa ghi nhận lỗi phát sinh ở bước dựng ban đầu.
+AWS ban đầu yêu cầu xác minh tài khoản khi tạo CloudFront distribution. Sau khi liên hệ AWS Support, nhóm đã tạo được distribution. Sau khi tải frontend, truy cập trực tiếp /#login từng trả AccessDenied. Sau khi xử lý cấu hình trang mặc định, mở lại /#login đã hiển thị form đăng nhập.

@@ -18,10 +18,28 @@ Connect Telegram to OmniInbox in both directions and update conversations in the
 ## Completed steps
 
 1. **Prepare the bot.** Create the bot in BotFather and verify receiving and sending through the Telegram Bot API before integrating it with AWS. In the team account, store the token at `/omniinbox/prod/telegram_bot_token` as a Standard `SecureString`. The screenshot prepared for section 5.3.1 shows version 3 with the value hidden.
+
+   ![Create the bot in BotFather](/images/5-Workshop/5-3-4/01-telegram-botfather-bot-created.png)
 2. **Create the WebSocket Lambda.** Configure `omni-ws-handler` with Node.js 22.x, arm64, 256 MB of memory, a 10-second timeout, the `index.handler` entry point, and the `omni-ws-role` execution role. Set `IDEMPOTENCY_TABLE=OmniIdempotency` for ticket consumption and `WS_CONNECTIONS_TABLE=OmniWSConnections` for connection records. After deploying the code, a direct Lambda test with a `$connect` event without a ticket returned `401 Missing ticket`.
+
+   ![WebSocket Lambda creation form](/images/5-Workshop/5-3-4/04-lambda-ws-handler-create-form.png)
 3. **Create the WebSocket API.** Set up `OmniInbox-WebSocket-API` in API Gateway with `$request.body.action` as the route selection expression. Attach `$connect`, `$disconnect`, and `$default` to the same Lambda. Enable two-way communication on `$default` so the client can receive responses, then redeploy the `prod` stage. Under **Stages → prod → Default route settings**, set the rate to **20 requests per second** and burst to **40**. This throttling configuration is pending Console verification.
+
+   ![Configure the route selection expression](/images/5-Workshop/5-3-4/20-websocket-create-api-route-selection-expression.png)
+
+   ![Add the three predefined routes](/images/5-Workshop/5-3-4/21-websocket-create-predefined-routes.png)
+
+   ![Name the stage prod](/images/5-Workshop/5-3-4/24-websocket-create-prod-stage.png)
 4. **Test and hand over.** A `wscat` connection to `wss://…/prod` without a ticket returned HTTP `401` as expected. Share the WebSocket URL with the frontend owner, the `https://…/prod` management endpoint with the backend owner, and the API ID with the IAM owner. The API Gateway test screenshot is ready for inclusion in section 5.4.2.
 5. **Prepare the outbound Lambda.** Create `omni-outbound-sender` with 256 MB of memory and a 15-second timeout, then save six environment variables for DynamoDB, SSM, and WebSocket. The configuration screenshots are included below. The guarded code package, frontend origin configuration, and live reply test are pending integration.
+
+   ![Outbound Lambda creation form](/images/5-Workshop/5-3-4/06-lambda-outbound-sender-create-form.png)
+
+   ![Choose to update code from a ZIP file](/images/5-Workshop/5-3-4/18-lambda-code-update-zip-menu.png)
+
+   ![ZIP file selection dialog](/images/5-Workshop/5-3-4/19-lambda-code-update-zip-dialog.png)
+
+![Outbound Lambda Node.js 22.x runtime and arm64 architecture](/images/5-Workshop/5-3-4/14-lambda-outbound-sender-runtime-node22-arm64.png)
 
 ## Tests after integration
 
