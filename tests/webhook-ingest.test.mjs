@@ -2,7 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { createHandler } from "../functions/omni-webhook-ingest/index.mjs";
+import { createHandler as createHandlerWithRealOriginGuard } from "../functions/omni-webhook-ingest/index.mjs";
+
+// Business unit tests assume a verified origin.
+// Real Origin Guard behavior is tested separately.
+const createHandler = (deps = {}) =>
+  createHandlerWithRealOriginGuard({
+    ...deps,
+    verifyOrigin: deps.verifyOrigin ?? (async () => null),
+  });
 
 const telegramFixture = JSON.parse(
   fs.readFileSync(path.resolve(import.meta.dirname, "../fixtures/telegramUpdate.json"), "utf8")

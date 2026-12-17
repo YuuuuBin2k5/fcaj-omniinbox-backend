@@ -5,6 +5,7 @@ import {
   GetCommand,
   PutCommand,
   UpdateCommand,
+  TransactWriteCommand,
   ScanCommand,
   DeleteCommand,
 } from "@aws-sdk/lib-dynamodb";
@@ -13,6 +14,7 @@ import {
   ApiGatewayManagementApiClient,
   PostToConnectionCommand,
 } from "@aws-sdk/client-apigatewaymanagementapi";
+import { createOriginGuard } from "./origin-guard.mjs";
 
 const MAX_CONTENT = 4000;
 const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -37,8 +39,17 @@ export function resolveAgentId(claims = {}) {
 const publicConversation = (item) => {
   if (!item) return item;
   const { gsi1pk, lastMessageId, ...rest } = item;
-  return rest;
+  return { ...rest, version: item.version ?? 0 };
 };
+
+function versionOf(conv) {
+  if (conv.version === undefined) return 0;
+  if (!Number.isSafeInteger(conv.version) || conv.version < 1 || conv.version >= Number.MAX_SAFE_INTEGER) {
+    throw new Error("Invalid conversation version");
+  }
+  return conv.version;
+}
+const versionCondition = version => version === 0 ? "attribute_not_exists(#ver)" : "#ver = :prevVersion";
 
 export function createHandler(deps = {}) {
   const env = deps.env || process.env;
@@ -50,6 +61,11 @@ export function createHandler(deps = {}) {
   const ssm = deps.ssmClient || new SSMClient({});
   const fetchImpl = deps.fetch || globalThis.fetch;
   const now = deps.now || Date.now;
+  const verifyOrigin = deps.verifyOrigin || createOriginGuard({
+    ssm,
+    parameterName: env.ORIGIN_VERIFY_PARAM?.trim(),
+    now,
+  });
   const uuid = deps.randomUUID || randomUUID;
   const createWsClient =
     deps.createWsClient ||
@@ -182,6 +198,14 @@ export function createHandler(deps = {}) {
   }
 
   return async (event = {}) => {
+    const originStatus = await verifyOrigin(event);
+    if (originStatus !== null) {
+      const response = respond(originStatus, {
+        error: originStatus === 403 ? "Forbidden" : "Service unavailable",
+      });
+      response.headers = { ...response.headers, "Cache-Control": "no-store" };
+      return response;
+    }
     const method = (event.httpMethod || event.requestContext?.http?.method || "").toUpperCase();
     if (method === "OPTIONS") return { statusCode: 200, headers: corsHeaders, body: "" };
 
@@ -230,6 +254,17 @@ export function createHandler(deps = {}) {
         return respond(400, { error: "Corrupted conversation record" });
       }
 
+      versionOf(conv);
+      // A completed deterministic request is read-only, including after reassignment.
+      if (requestId && !retryOfMessageId) {
+        const { Item } = await ddb.send(new GetCommand({ TableName: MSG_TABLE,
+          Key: { conversationId, messageId: `MSG#${requestId.slice(0, 13)}#OUT-${requestId}` }, ConsistentRead: true }));
+        if (Item) {
+          if (Item.agentId !== agentId || Item.content !== content) return respond(409, { error: "Message is already being handled" });
+          return respond(200, { ok: Item.status === "SENT", message: Item, conversation: publicConversation(conv) });
+        }
+      }
+
       // Chặn trước ở bước ghi nguyên tử để tránh hai nhân viên gửi trùng cho cùng một khách
       if (conv.assignedAgent && conv.assignedAgent !== "unassigned" && conv.assignedAgent !== agentId) {
         return respond(409, {
@@ -245,10 +280,12 @@ export function createHandler(deps = {}) {
             new UpdateCommand({
               TableName: CONV_TABLE,
               Key: { conversationId },
-              UpdateExpression: "SET assignedAgent = :ag",
+              UpdateExpression: "SET assignedAgent = :ag, #ver = if_not_exists(#ver, :zero) + :one",
               ConditionExpression:
-                "attribute_exists(conversationId) AND (attribute_not_exists(assignedAgent) OR assignedAgent = :unassigned)",
-              ExpressionAttributeValues: { ":ag": agentId, ":unassigned": "unassigned" },
+                `attribute_exists(conversationId) AND (attribute_not_exists(assignedAgent) OR assignedAgent = :unassigned) AND ${versionCondition(versionOf(conv))}`,
+              ExpressionAttributeNames: { "#ver": "version" },
+              ExpressionAttributeValues: { ":ag": agentId, ":unassigned": "unassigned", ":zero": 0, ":one": 1,
+                ...(versionOf(conv) ? { ":prevVersion": versionOf(conv) } : {}) },
               ReturnValues: "ALL_NEW",
             })
           );
@@ -270,7 +307,7 @@ export function createHandler(deps = {}) {
               conversation: publicConversation(current),
             });
           }
-          conv = current;
+          return respond(409, { error: "Conversation changed; refresh before replying", conversation: publicConversation(current) });
         }
       }
 
@@ -354,128 +391,80 @@ export function createHandler(deps = {}) {
       const nowIso = new Date(now()).toISOString();
       const outboundMsg = { ...message, status, errorDetail, deliveredVia, agentId };
       if (existing) outboundMsg.retriedAt = nowIso;
-      await ddb.send(
-        new UpdateCommand({
-          TableName: MSG_TABLE,
-          Key: key,
-          UpdateExpression:
-            "SET #st = :st, errorDetail = :ed, deliveredVia = :dv, agentId = :ag" +
-            (existing ? ", retriedAt = :now" : ""),
-          ConditionExpression: "#st = :sending",
-          ExpressionAttributeNames: { "#st": "status" },
-          ExpressionAttributeValues: {
-            ":st": status,
-            ":ed": errorDetail,
-            ":dv": deliveredVia,
-            ":ag": agentId,
-            ":sending": "SENDING",
-            ...(existing ? { ":now": nowIso } : {}),
-          },
-          ReturnValues: "ALL_NEW",
-        })
-      );
-
-      // Chỉ xóa unreadCount khi gửi thành công và không có tin inbound mới đến trong lúc đang gửi
-      // Dùng chính message.createdAt để tin khách đến sau startedMs không bị ghi đè ngược khi Telegram trả chậm
-      const outboundCreatedAt = message.createdAt;
+      // Final message and conversation state commit together. Persistence retries never send again.
+      const messageUpdate = {
+        TableName: MSG_TABLE, Key: key,
+        UpdateExpression: "SET #st = :st, errorDetail = :ed, deliveredVia = :dv, agentId = :ag" +
+          (existing ? ", retriedAt = :now" : ""),
+        ConditionExpression: "#st = :sending",
+        ExpressionAttributeNames: { "#st": "status" },
+        ExpressionAttributeValues: { ":st": status, ":ed": errorDetail, ":dv": deliveredVia,
+          ":ag": agentId, ":sending": "SENDING", ...(existing ? { ":now": nowIso } : {}) },
+      };
+      const snapshotVersion = versionOf(conv);
       let latestConv = conv;
-      try {
+      let committed = false;
+      const commitTokens = new Map();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const currentVersion = versionOf(latestConv);
+        const names = { "#ver": "version" };
+        const values = { ":zero": 0, ":one": 1,
+          ...(currentVersion ? { ":prevVersion": currentVersion } : {}) };
+        const sets = ["#ver = if_not_exists(#ver, :zero) + :one"];
         if (status === "SENT") {
-          const sets = ["unreadCount = :zero"];
-          const values = { ":zero": 0 };
-          const prevLmaCond =
-            conv.lastMessageAt === undefined
-              ? "attribute_not_exists(lastMessageAt)"
-              : "lastMessageAt = :prevLma";
-          if (conv.lastMessageAt !== undefined) values[":prevLma"] = conv.lastMessageAt;
-          const sameMessage =
-            conv.lastMessageId === undefined
-              ? "attribute_not_exists(lastMessageId)"
-              : "lastMessageId = :prevId";
-          if (conv.lastMessageId !== undefined) values[":prevId"] = conv.lastMessageId;
-          if (!existing && (!conv.lastMessageAt || outboundCreatedAt > conv.lastMessageAt)) {
-            sets.push(
-              "lastMessage = :lm",
-              "lastMessageAt = :lma",
-              "lastMessageId = :lid",
-              "lastMessageDirection = :dir"
-            );
-            values[":lid"] = outboundMsg.messageId;
-            values[":lm"] = `[NV] ${content}`.slice(0, 200);
-            values[":lma"] = outboundCreatedAt;
-            values[":dir"] = "OUTBOUND";
+          // Only the original snapshot may mark read. A refreshed version never clears unread.
+          if (currentVersion === snapshotVersion) sets.push("unreadCount = :zero");
+          if (!existing && (!latestConv.lastMessageAt || message.createdAt > latestConv.lastMessageAt)) {
+            sets.push("lastMessage = :lm", "lastMessageAt = :lma", "lastMessageId = :lid", "lastMessageDirection = :dir");
+            Object.assign(values, { ":lm": `[NV] ${content}`.slice(0, 200), ":lma": message.createdAt,
+              ":lid": message.messageId, ":dir": "OUTBOUND" });
           }
-
-          try {
-            const res = await ddb.send(
-              new UpdateCommand({
-                TableName: CONV_TABLE,
-                Key: { conversationId },
-                UpdateExpression: `SET ${sets.join(", ")}`,
-                ConditionExpression: `attribute_exists(conversationId) AND ${prevLmaCond} AND ${sameMessage}`,
-                ExpressionAttributeValues: values,
-                ReturnValues: "ALL_NEW",
-              })
-            );
-            if (res.Attributes) latestConv = res.Attributes;
-          } catch (err) {
-            if (err.name !== "ConditionalCheckFailedException") throw err;
-
-            const { Item: currentConv } = await ddb.send(
-              new GetCommand({ TableName: CONV_TABLE, Key: { conversationId }, ConsistentRead: true })
-            );
-            if (!currentConv) throw new Error("Conversation no longer exists");
-            latestConv = currentConv;
-
-            // Có tin inbound mới đến lúc đang gửi nên chỉ cập nhật xem trước khi outbound mới hơn, giữ nguyên unreadCount
-            if (
-              !existing &&
-              (!currentConv.lastMessageAt || currentConv.lastMessageAt < outboundCreatedAt)
-            ) {
-              const res = await ddb.send(
-                new UpdateCommand({
-                  TableName: CONV_TABLE,
-                  Key: { conversationId },
-                  UpdateExpression:
-                    "SET lastMessage = :lm, lastMessageAt = :lma, lastMessageId = :lid, lastMessageDirection = :dir",
-                  ConditionExpression: "attribute_not_exists(lastMessageAt) OR lastMessageAt < :lma",
-                  ExpressionAttributeValues: {
-                    ":lm": `[NV] ${content}`.slice(0, 200),
-                    ":lma": outboundCreatedAt,
-                    ":lid": outboundMsg.messageId,
-                    ":dir": "OUTBOUND",
-                  },
-                  ReturnValues: "ALL_NEW",
-                })
-              );
-              if (res.Attributes) latestConv = res.Attributes;
-            }
-          }
-
           if (!latestConv.status || latestConv.status === "OPEN") {
-            try {
-              const res = await ddb.send(
-                new UpdateCommand({
-                  TableName: CONV_TABLE,
-                  Key: { conversationId },
-                  UpdateExpression: "SET #st = :inProgress",
-                  ConditionExpression:
-                    "attribute_exists(conversationId) AND (attribute_not_exists(#st) OR #st = :open)",
-                  ExpressionAttributeNames: { "#st": "status" },
-                  ExpressionAttributeValues: { ":inProgress": "IN_PROGRESS", ":open": "OPEN" },
-                  ReturnValues: "ALL_NEW",
-                })
-              );
-              if (res.Attributes) latestConv = res.Attributes;
-            } catch (err) {
-              if (err.name !== "ConditionalCheckFailedException") throw err;
-            }
+            names["#st"] = "status"; values[":inProgress"] = "IN_PROGRESS"; sets.push("#st = :inProgress");
           }
         }
-      } catch (err) {
-        console.warn("Delivery saved but conversation update failed:", err.name);
-        latestConv = null;
+        const conversationUpdate = { TableName: CONV_TABLE, Key: { conversationId },
+          UpdateExpression: `SET ${sets.join(", ")}`,
+          ConditionExpression: `attribute_exists(conversationId) AND ${versionCondition(currentVersion)}`,
+          ExpressionAttributeNames: names, ExpressionAttributeValues: values };
+        try {
+          // Failed/unknown delivery changes only the message, preserving conversation semantics.
+          if (status === "SENT") {
+            if (!commitTokens.has(currentVersion)) commitTokens.set(currentVersion, randomUUID());
+            await ddb.send(new TransactWriteCommand({ ClientRequestToken: commitTokens.get(currentVersion), TransactItems: [
+              { Update: messageUpdate }, { Update: conversationUpdate },
+            ] }));
+            latestConv = { ...latestConv, version: currentVersion + 1 };
+            if (currentVersion === snapshotVersion) latestConv.unreadCount = 0;
+            if (values[":lm"] !== undefined) Object.assign(latestConv, { lastMessage: values[":lm"],
+              lastMessageAt: values[":lma"], lastMessageId: values[":lid"], lastMessageDirection: "OUTBOUND" });
+            if (values[":inProgress"]) latestConv.status = "IN_PROGRESS";
+          } else {
+            // Reuse one transaction token if a lost FAILED/UNKNOWN commit response races an explicit retry.
+            // An old worker must never finalize a later worker's SENDING reservation.
+            if (!commitTokens.has("message")) commitTokens.set("message", randomUUID());
+            await ddb.send(new TransactWriteCommand({ ClientRequestToken: commitTokens.get("message"),
+              TransactItems: [{ Update: messageUpdate }] }));
+          }
+          committed = true;
+          break;
+        } catch (err) {
+          const reasons = err.CancellationReasons || [];
+          const retryable = ["ConditionalCheckFailedException", "TransactionConflictException", "TransactionInProgressException", "ProvisionedThroughputExceededException",
+            "ThrottlingException", "InternalServerError", "TimeoutError"].includes(err.name) ||
+            (err.name === "TransactionCanceledException" && reasons.length > 0 &&
+              reasons.every(r => ["None", "ConditionalCheckFailed", "TransactionConflict", "ProvisionedThroughputExceeded", "ThrottlingError"].includes(r.Code)));
+          if (!retryable) throw err;
+          // Resolve a lost commit response before another write. No Telegram retry here.
+          const { Item: persisted } = await ddb.send(new GetCommand({ TableName: MSG_TABLE, Key: key, ConsistentRead: true }));
+          const { Item: current } = await ddb.send(new GetCommand({ TableName: CONV_TABLE, Key: { conversationId }, ConsistentRead: true }));
+          if (!current) throw new Error("Conversation no longer exists");
+          latestConv = current;
+          if (persisted?.status === status) { committed = true; break; }
+          if (persisted?.status !== "SENDING") throw new Error("Message reservation changed");
+        }
       }
+      if (!committed) throw new Error("Outbound persistence retry exhausted");
 
       const pubConv = publicConversation(latestConv);
       await broadcastToAgents({
@@ -486,7 +475,7 @@ export function createHandler(deps = {}) {
 
       return respond(200, { ok: status === "SENT", message: outboundMsg, conversation: pubConv });
     } catch (err) {
-      console.error("Outbound Sender Error:", err);
+      console.error("Outbound Sender Error:", err.name);
       return respond(500, { error: "Could not confirm delivery" });
     }
   };

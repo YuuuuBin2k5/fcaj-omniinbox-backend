@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
   DynamoDBDocumentClient,
@@ -16,6 +17,45 @@ import {
 // Phải lớn hơn timeout Lambda (10s) và nhỏ hơn Visibility Timeout của SQS (30s/60s)
 const STALE_LOCK_MS = 20_000;
 const MAX_CONTENT = 4000;
+const IDEMPOTENCY_TTL_SECONDS = 86400;
+
+function stableId(value) {
+  return (typeof value === "string" && value.trim() !== "") || Number.isSafeInteger(value);
+}
+
+function failureCode(err) {
+  // Keep the existing CloudWatch alert prefix and HN-14 error marker, but never log raw payloads/errors.
+  if (err?.message?.startsWith("SIMULATED_DLQ_ERROR:")) return "SIMULATED_DLQ_ERROR";
+  if (err instanceof SyntaxError) return "INVALID_JSON";
+  const codes = new Set([
+    "INVALID_INBOUND_ID", "INVALID_CANONICAL_TIME", "INVALID_CONVERSATION_VERSION", "IDEMPOTENCY_LOCKED",
+    "LEGACY_PROCESSING_REQUIRES_REVIEW", "IDEMPOTENCY_OWNERSHIP_LOST", "MESSAGE_ID_COLLISION",
+    "TransactionCanceledException", "TransactionConflictException", "ConditionalCheckFailedException",
+    "ProvisionedThroughputExceededException", "ThrottlingException", "AccessDeniedException",
+    "ValidationException", "ResourceNotFoundException", "TimeoutError", "GoneException",
+  ]);
+  return codes.has(err?.message) ? err.message : codes.has(err?.name) ? err.name : "PROCESSING_ERROR";
+}
+
+function canonicalIdentity(norm, existing) {
+  let ms = norm.createdAtMs;
+  // Preserve the existing same-second Telegram adjustment for the initial claim only.
+  if (norm.channel === "telegram" && norm.telegramDateSec !== null && existing?.lastMessageAt) {
+    const previous = Date.parse(existing.lastMessageAt);
+    if (Number.isFinite(previous) && Math.floor(previous / 1000) === norm.telegramDateSec &&
+        norm.receivedMs >= previous && ms <= previous) {
+      ms = Math.min((norm.telegramDateSec + 1) * 1000 - 1, Math.max(ms, previous + 1));
+    }
+  }
+  if (!Number.isSafeInteger(ms) || ms < 0 || ms > 8640000000000000) {
+    throw new Error("INVALID_CANONICAL_TIME");
+  }
+  return { canonicalCreatedAtMs: ms, canonicalMessageId: messageIdFor(ms, norm.channelMessageId) };
+}
+
+function messageIdFor(ms, externalId) {
+  return `MSG#${String(ms).padStart(13, "0")}#${externalId}`;
+}
 
 function extractTelegramContent(msg = {}) {
   if (typeof msg.text === "string" && msg.text.trim()) {
@@ -110,8 +150,12 @@ export function normalizeInboundPayload(channel, payload, receivedAt, env = proc
     };
   }
 
-  const customerId = String(payload?.customerId || "guest_001");
-  const extMsgId = String(payload?.externalMessageId || receivedMs);
+  // A generated timestamp is not an idempotency key. Preserve existing valid ID strings.
+  if (!stableId(payload?.customerId) || !stableId(payload?.externalMessageId)) {
+    throw new Error("INVALID_INBOUND_ID");
+  }
+  const customerId = String(payload.customerId);
+  const extMsgId = String(payload.externalMessageId);
   const customerName = payload?.customerName || `Khách ${String(channel || "").toUpperCase()}`;
   const content = String(payload?.text ?? payload?.content ?? "");
   if (!content.trim()) return { ignored: true };
@@ -154,39 +198,84 @@ export function createHandler(deps = {}) {
 
   let wsClient;
 
-  async function claim(key, nowMs) {
+  async function readIdempotency(key) {
+    const { Item } = await ddb.send(new GetCommand({
+      TableName: IDEM_TABLE, Key: { messageKey: key }, ConsistentRead: true,
+    }));
+    return Item;
+  }
+
+  async function readConversation(conversationId) {
+    const { Item } = await ddb.send(new GetCommand({
+      TableName: CONV_TABLE, Key: { conversationId }, ConsistentRead: true,
+    }));
+    return Item;
+  }
+
+  async function claim(norm, nowMs, existing) {
+    const key = norm.idempotencyKey;
+    const ownerToken = randomUUID();
+    const candidate = {
+      messageKey: key,
+      state: "PROCESSING",
+      ...canonicalIdentity(norm, existing),
+      ownerToken,
+      lockedAt: nowMs,
+      ttl: Math.floor(nowMs / 1000) + IDEMPOTENCY_TTL_SECONDS,
+    };
     try {
-      await ddb.send(
-        new PutCommand({
-          TableName: IDEM_TABLE,
-          Item: {
-            messageKey: key,
-            state: "PROCESSING",
-            lockedAt: nowMs,
-            ttl: Math.floor(nowMs / 1000) + 86400,
-          },
-          ConditionExpression:
-            "attribute_not_exists(messageKey) OR (#s = :processing AND lockedAt < :staleBefore)",
-          ExpressionAttributeNames: { "#s": "state" },
-          ExpressionAttributeValues: {
-            ":processing": "PROCESSING",
-            ":staleBefore": nowMs - STALE_LOCK_MS,
-          },
-        })
-      );
-      return "CLAIMED";
+      await ddb.send(new PutCommand({
+        TableName: IDEM_TABLE, Item: candidate,
+        ConditionExpression: "attribute_not_exists(messageKey)",
+      }));
+      return candidate;
     } catch (err) {
       if (err.name !== "ConditionalCheckFailedException") throw err;
-      const { Item } = await ddb.send(
-        new GetCommand({
-          TableName: IDEM_TABLE,
-          Key: { messageKey: key },
-          ConsistentRead: true,
-        })
-      );
-      if (Item?.state === "DONE") return "DUPLICATE";
-      throw new Error(`Message ${key} is being processed by another worker; retry later`);
     }
+
+    const old = await readIdempotency(key);
+    // Legacy DONE rows are intentionally compatible; no rewriting historical data.
+    if (old?.state === "DONE") return null;
+    if (old?.state !== "PROCESSING" || !Number.isFinite(old.lockedAt) ||
+        old.lockedAt >= nowMs - STALE_LOCK_MS) throw new Error("IDEMPOTENCY_LOCKED");
+
+    // Legacy PROCESSING may already have committed a message with another timestamp.
+    // Do not invent a canonical identity or silently acknowledge an ambiguous record.
+    if (!Number.isSafeInteger(old.canonicalCreatedAtMs) || old.canonicalCreatedAtMs < 0 ||
+        old.canonicalCreatedAtMs > 8640000000000000 ||
+        old.canonicalMessageId !== messageIdFor(old.canonicalCreatedAtMs, norm.channelMessageId) ||
+        typeof old.ownerToken !== "string" || !old.ownerToken) {
+      throw new Error("LEGACY_PROCESSING_REQUIRES_REVIEW");
+    }
+
+    await ddb.send(new UpdateCommand({
+      TableName: IDEM_TABLE, Key: { messageKey: key },
+      UpdateExpression: "SET ownerToken = :owner, lockedAt = :now, #ttl = :ttl",
+      ConditionExpression: "#s = :processing AND lockedAt = :previousLock AND lockedAt < :staleBefore AND ownerToken = :previousOwner AND canonicalMessageId = :canonicalId AND canonicalCreatedAtMs = :canonicalMs",
+      ExpressionAttributeNames: { "#s": "state", "#ttl": "ttl" },
+      ExpressionAttributeValues: {
+        ":processing": "PROCESSING", ":previousLock": old.lockedAt,
+        ":staleBefore": nowMs - STALE_LOCK_MS, ":previousOwner": old.ownerToken,
+        ":owner": ownerToken, ":now": nowMs, ":ttl": candidate.ttl,
+        ":canonicalId": old.canonicalMessageId, ":canonicalMs": old.canonicalCreatedAtMs,
+      },
+    }));
+    return { ...old, ownerToken, lockedAt: nowMs, ttl: candidate.ttl };
+  }
+
+  async function isCommittedDuplicate(norm, lock) {
+    // A message-key collision is not enough to acknowledge success. DONE must agree.
+    const { Item: msg } = await ddb.send(new GetCommand({
+      TableName: MSG_TABLE,
+      Key: { conversationId: norm.conversationId, messageId: lock.canonicalMessageId },
+      ConsistentRead: true,
+    }));
+    const idem = await readIdempotency(norm.idempotencyKey);
+    return msg?.conversationId === norm.conversationId && msg.messageId === lock.canonicalMessageId &&
+      msg.channel === norm.channel && msg.channelMessageId === norm.channelMessageId &&
+      msg.direction === "INBOUND" && msg.createdAt === new Date(lock.canonicalCreatedAtMs).toISOString() &&
+      idem?.state === "DONE" && idem.canonicalMessageId === lock.canonicalMessageId &&
+      idem.canonicalCreatedAtMs === lock.canonicalCreatedAtMs;
   }
 
   async function broadcastToAgents(payload) {
@@ -225,7 +314,7 @@ export function createHandler(deps = {}) {
           ) {
             await ddb.send(new DeleteCommand({ TableName: CONN_TABLE, Key: { connectionId } }));
           } else {
-            console.warn(`Broadcast to ${connectionId} failed:`, err.message);
+            console.warn("Broadcast connection failed:", failureCode(err));
           }
         }
       })
@@ -241,52 +330,20 @@ export function createHandler(deps = {}) {
       env,
       now
     );
-    if (norm.ignored) return;
+    if (norm.ignored) return "IGNORED";
 
-    const nowMs = now();
+    // Reuse the first snapshot for the first transaction attempt. A conflict forces a fresh read.
+    const initial = await readConversation(norm.conversationId);
+    const lock = await claim(norm, now(), initial);
+    if (!lock) return "DUPLICATE";
 
-    const claimResult = await claim(norm.idempotencyKey, nowMs);
-    if (claimResult === "DUPLICATE") {
-      console.log(`[IDEMPOTENCY] Duplicate message skipped: ${norm.idempotencyKey}`);
-      return;
-    }
-
+    const createdAt = new Date(lock.canonicalCreatedAtMs).toISOString();
     let finalMessageItem = null;
-
-    // Đọc lại snapshot mới nhất khi có luồng khác vừa cập nhật hội thoại
     for (let attempt = 0; ; attempt += 1) {
-      const { Item: existing } = await ddb.send(
-        new GetCommand({
-          TableName: CONV_TABLE,
-          Key: { conversationId: norm.conversationId },
-          ConsistentRead: true,
-        })
-      );
-
-      let effectiveCreatedAtMs = norm.createdAtMs;
-      if (
-        norm.channel === "telegram" &&
-        norm.telegramDateSec !== null &&
-        existing?.lastMessageAt
-      ) {
-        const existingMs = Date.parse(existing.lastMessageAt);
-        if (
-          Number.isFinite(existingMs) &&
-          Math.floor(existingMs / 1000) === norm.telegramDateSec &&
-          norm.receivedMs >= existingMs &&
-          effectiveCreatedAtMs <= existingMs
-        ) {
-          effectiveCreatedAtMs = Math.min(
-            (norm.telegramDateSec + 1) * 1000 - 1,
-            Math.max(norm.createdAtMs, existingMs + 1)
-          );
-        }
-      }
-
-      const createdAt = new Date(effectiveCreatedAtMs).toISOString();
+      const existing = attempt === 0 ? initial : await readConversation(norm.conversationId);
       const messageItem = {
         conversationId: norm.conversationId,
-        messageId: `MSG#${String(effectiveCreatedAtMs).padStart(13, "0")}#${norm.channelMessageId}`,
+        messageId: lock.canonicalMessageId,
         channel: norm.channel,
         channelMessageId: norm.channelMessageId,
         direction: "INBOUND",
@@ -307,7 +364,14 @@ export function createHandler(deps = {}) {
           messageItem.messageId.localeCompare(existing.lastMessageId || "", "en", { numeric: true }) >
             0);
 
-      const names = { "#st": "status" };
+      // A missing version is legacy (logical 0); never coerce an invalid stored version.
+      const previousVersion = existing?.version === undefined ? 0 : existing.version;
+      if (existing?.version !== undefined &&
+          (!Number.isSafeInteger(previousVersion) || previousVersion < 1 ||
+           previousVersion >= Number.MAX_SAFE_INTEGER)) {
+        throw new Error("INVALID_CONVERSATION_VERSION");
+      }
+      const names = { "#st": "status", "#ver": "version" };
       const values = {
         ":pk": "CONV",
         ":c": norm.channel,
@@ -315,13 +379,22 @@ export function createHandler(deps = {}) {
         ":cname": norm.senderName,
         ":unassigned": "unassigned",
         ":one": 1,
+        ":nextVersion": previousVersion + 1,
         ":st":
           !existing?.status || (newer && existing.status === "RESOLVED")
             ? "OPEN"
             : existing.status,
       };
 
-      const conditions = [];
+      // Distinguish new items from existing legacy items. The CAS and increment
+      // are inside the same message/conversation/DONE transaction.
+      const conditions = [existing ? "attribute_exists(conversationId)" : "attribute_not_exists(conversationId)"];
+      if (previousVersion === 0) {
+        conditions.push("attribute_not_exists(#ver)");
+      } else {
+        conditions.push("#ver = :expectedVersion");
+        values[":expectedVersion"] = previousVersion;
+      }
       for (const [field, expression] of [
         ["status", "#st"],
         ["lastMessageAt", "lastMessageAt"],
@@ -369,12 +442,26 @@ export function createHandler(deps = {}) {
                   UpdateExpression:
                     "SET gsi1pk = :pk, channel = :c, customerId = if_not_exists(customerId, :cid), " +
                     `${customerNameExpr}, #st = :st, ` +
-                    "assignedAgent = if_not_exists(assignedAgent, :unassigned)" +
+                    "assignedAgent = if_not_exists(assignedAgent, :unassigned), #ver = :nextVersion" +
                     preview +
                     " ADD unreadCount :one",
                   ConditionExpression: conditions.join(" AND "),
                   ExpressionAttributeNames: names,
                   ExpressionAttributeValues: values,
+                },
+              },
+              {
+                Update: {
+                  TableName: IDEM_TABLE,
+                  Key: { messageKey: norm.idempotencyKey },
+                  UpdateExpression: "SET #s = :done, doneAt = :now",
+                  ConditionExpression: "#s = :processing AND ownerToken = :owner AND canonicalMessageId = :canonicalId AND canonicalCreatedAtMs = :canonicalMs",
+                  ExpressionAttributeNames: { "#s": "state" },
+                  ExpressionAttributeValues: {
+                    ":done": "DONE", ":now": new Date(now()).toISOString(),
+                    ":processing": "PROCESSING", ":owner": lock.ownerToken,
+                    ":canonicalId": lock.canonicalMessageId, ":canonicalMs": lock.canonicalCreatedAtMs,
+                  },
                 },
               },
             ],
@@ -383,24 +470,19 @@ export function createHandler(deps = {}) {
         break;
       } catch (err) {
         if (err.name !== "TransactionCanceledException") throw err;
-        const [messageResult, conversationResult] = err.CancellationReasons || [];
-        if (messageResult?.Code === "ConditionalCheckFailed") break;
-        const retryable =
-          [messageResult, conversationResult].some((reason) => reason?.Code === "TransactionConflict") ||
+        const reasons = err.CancellationReasons || [];
+        const [messageResult, conversationResult, ownerResult] = reasons;
+        if (messageResult?.Code === "ConditionalCheckFailed" || reasons.length !== 3) {
+          if (await isCommittedDuplicate(norm, lock)) return "DUPLICATE";
+          if (messageResult?.Code === "ConditionalCheckFailed") throw new Error("MESSAGE_ID_COLLISION");
+          throw err;
+        }
+        if (ownerResult?.Code === "ConditionalCheckFailed") throw new Error("IDEMPOTENCY_OWNERSHIP_LOST");
+        const retryable = reasons.some((reason) => reason?.Code === "TransactionConflict") ||
           conversationResult?.Code === "ConditionalCheckFailed";
         if (!retryable || attempt >= 2) throw err;
       }
     }
-
-    await ddb.send(
-      new UpdateCommand({
-        TableName: IDEM_TABLE,
-        Key: { messageKey: norm.idempotencyKey },
-        UpdateExpression: "SET #s = :done, doneAt = :now",
-        ExpressionAttributeNames: { "#s": "state" },
-        ExpressionAttributeValues: { ":done": "DONE", ":now": new Date(now()).toISOString() },
-      })
-    );
 
     try {
       const { Item: conv } = await ddb.send(
@@ -415,21 +497,34 @@ export function createHandler(deps = {}) {
         await broadcastToAgents({ event: "NEW_MESSAGE", conversation, message: finalMessageItem });
       }
     } catch (err) {
-      console.warn("Broadcast NEW_MESSAGE failed (ignored):", err.message);
+      console.warn("Broadcast NEW_MESSAGE failed (ignored):", failureCode(err));
     }
+    return "COMMITTED";
   }
 
-  return async (event = {}) => {
+  return async (event = {}, context = {}) => {
+    const records = event.Records || [];
+    const requestId = context.awsRequestId || randomUUID();
     const batchItemFailures = [];
-    for (const record of event.Records || []) {
+    const log = (eventName, fields) => console.log(JSON.stringify({ event: eventName, requestId, ...fields }));
+    log("NORMALIZER_BATCH_START", { batchSize: records.length });
+    for (const record of records) {
+      const rawCount = Number(record.attributes?.ApproximateReceiveCount);
+      const fields = { recordId: record.messageId, receiveCount: Number.isSafeInteger(rawCount) && rawCount > 0 ? rawCount : null };
+      log("NORMALIZER_RECORD_START", fields);
       try {
-        await processRecord(record);
+        const outcome = await processRecord(record);
+        log("NORMALIZER_RECORD_SUCCESS", { ...fields, outcome });
+        if (outcome === "DUPLICATE") console.log(`[IDEMPOTENCY] Duplicate message skipped: record=${record.messageId}`);
       } catch (err) {
-        // Tiền tố cố định dùng cho CloudWatch Metric Filter kích hoạt cảnh báo DLQ
-        console.error(`[NORMALIZER_FAILURE] record=${record.messageId} reason=${err.message}`);
+        const code = failureCode(err);
+        // Preserve the legacy metric-filter prefix; the structured line is for record correlation.
+        console.error(`[NORMALIZER_FAILURE] record=${record.messageId} reason=${code}`);
+        log("NORMALIZER_RECORD_FAILED", { ...fields, errorCode: code });
         batchItemFailures.push({ itemIdentifier: record.messageId });
       }
     }
+    log("NORMALIZER_BATCH_END", { batchSize: records.length, succeeded: records.length - batchItemFailures.length, failed: batchItemFailures.length });
     return { batchItemFailures };
   };
 }

@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { SQSClient, SendMessageCommand } from "@aws-sdk/client-sqs";
 import { SSMClient, GetParameterCommand } from "@aws-sdk/client-ssm";
+import { createOriginGuard } from "./origin-guard.mjs";
 
 const ALLOWED_CHANNELS = ["telegram", "shopee", "zalo", "webchat"];
 const MAX_BODY_BYTES = 64 * 1024;
@@ -25,6 +26,11 @@ export function createHandler(deps = {}) {
   const sqs = deps.sqsClient || new SQSClient({});
   const ssm = deps.ssmClient || new SSMClient({});
   const now = deps.now || Date.now;
+  const verifyOrigin = deps.verifyOrigin || createOriginGuard({
+    ssm,
+    parameterName: env.ORIGIN_VERIFY_PARAM?.trim(),
+    now,
+  });
 
   let cachedSecret = null;
   let cachedSecretAt = 0;
@@ -32,6 +38,7 @@ export function createHandler(deps = {}) {
   const allowedOrigin = (env.ALLOWED_ORIGIN || "*").trim().replace(/\/+$/, "") || "*";
   const corsHeaders = {
     "Content-Type": "application/json",
+    "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": allowedOrigin,
     "Access-Control-Allow-Headers": "Content-Type,Authorization",
     "Access-Control-Allow-Methods": "POST,OPTIONS",
@@ -58,6 +65,13 @@ export function createHandler(deps = {}) {
   }
 
   return async (event = {}) => {
+    const originStatus = await verifyOrigin(event);
+    if (originStatus !== null) {
+      return reply(originStatus, {
+        ok: false, error: originStatus === 403 ? "Forbidden" : "Service unavailable",
+      });
+    }
+
     const method = (event.httpMethod || event.requestContext?.http?.method || "").toUpperCase();
     if (method === "OPTIONS") {
       return reply(200, {});
