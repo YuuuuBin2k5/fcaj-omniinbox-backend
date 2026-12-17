@@ -11,41 +11,181 @@ params:
   report_section: "5.4.1"
 ---
 
-<!-- STATUS OF SECTION 5.4.1: Contract assertions and 34/34 frontend Local Mock unit tests pass locally; live end-to-end tests on AWS Sydney (ap-southeast-2) have NOT been executed yet.
-Owner: Nhật Anh. Contributors: Duy, Trung Nam.
-Store sanitized real screenshots in static/images/5-Workshop/5-4-1/ (relative to docs/report). Keep draft: true until live AWS test results and evidence are captured. -->
+<!-- Owner: Nhật Anh. Contributors: Duy, Trung Nam. Save real screenshots in static/images/5-Workshop/5-4-1/. Keep this draft until AWS results are recorded and both languages have been reviewed. -->
 
-## Objective
+Follow one test message from submission to the recipient's screen, then reload the page and check the stored history. **HTTP 200 with `QUEUED` only confirms that Ingest placed the request on the queue.** To verify delivery, match the WebSocket event with the message on screen and the saved history.
 
-Verify the full end-to-end message lifecycle of **OmniInbox** on **AWS Sydney (`ap-southeast-2`)** through the live CloudFront distribution (`VITE_USE_MOCK=false`), while strictly separating:
+> **Sydney check on 17 December 2026 (`ap-southeast-2`).** The team verified each Lambda ZIP against its SHA-256 in the console. The `index.mjs` files for API Handler, Normalizer and Outbound matched [HN-19 integration commit `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). Backend `main` at `828c6f6` did not include those changes. The integration revision passed 109/109 local tests and 5/5 separate concurrent writer checks.
+>
+> At handoff, CloudFront served PR #7 (`6a1d087`). It supports `expectedVersion` but lacks the MF-10 bubble fix from PR #8 and the new metrics panel from PR #11. Record AWS observations against the release actually tested. Acceptance of `976d013` is pending evidence.
 
-- **Verified locally (Mock Mode):** client-side business invariants (conversation isolation, `NEW_MESSAGE`/`OUTBOUND_MESSAGE` ordering, `409` ownership protection, `FAILED` message retry, `messageId` deduplication, `sentAtMs` tracking, `cache: "no-store"`) passing `34/34` unit tests in the frontend repository.
-- **Not yet tested on live AWS:** two-way Telegram Bot messaging over the Internet, simulated Shopee/Zalo/WebChat delivery via CloudFront + WAF -> API Gateway -> SQS -> DynamoDB -> WebSocket, and live WebSocket reconnection with one-time ticket re-issuance.
+Before repeating the test, ask the deployment owner to match the SHA-256 of each deployed ZIP to its release package. Since the [packaging change in `7080dcf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/7080dcf398ca0571d50b906138bef4da1a5eedbf/docs/hn19-outbound-integration.md), API Handler, Ingest and Outbound share the Origin Guard source. Checking `index.mjs` alone can miss changes to `origin-guard.mjs`. Record the deployed revision of each function separately.
 
-## Prerequisites Before Test Execution
+### Rehearse before using AWS
 
-- **From Vi:** Cognito `omniinbox-agent-pool` and demo accounts `agent.minh@omniinbox.local`, `agent.lan@omniinbox.local` confirmed.
-- **From Hoài Nam & Duy:** REST API (Section 5.3.3), Telegram Bot + WebSocket (Section 5.3.4), S3 + CloudFront + WAF + Origin Guard (Section 5.3.6, E01–E05 verified), `ALLOW_SIMULATOR=true` on `omni-webhook-ingest`, and `ALLOWED_ORIGIN` aligned to the CloudFront domain.
-- **From Nhật Anh & Duy:** production frontend bundle (`VITE_USE_MOCK=false`) deployed to CloudFront.
-- **From Trung Nam:** CloudWatch Logs (`7-day retention`) enabled to correlate server logs with each test run.
+Install Chromium as described in [Section 5.3.5](../../3-manual-deployment/5-frontend/). Run the following commands one at a time from the frontend directory. The first opens the two mock MF-10 tests. The second rehearses the AWS suite locally, including safety checks and 17 Playwright tests. Both use simulated data.
 
-## Test Plan and Results Matrix
+```bash
+npm run test:e2e -- --grep MF-10 --headed
+npm run test:e2e:aws:local
+```
 
-| ID/scenario | Preconditions and input | Expected result | Actual result | Evidence |
-| --- | --- | --- | --- | --- |
-| **MF-01** Live Telegram inbound | Personal Telegram account messages the team's live bot; Portal is signed in as `agent.minh` on CloudFront URL. | Message renders in real time with the `telegram` badge (no simulation label), conversation status `OPEN`, incremented `unreadCount`, clean ingest/normalizer logs. | Not executed on AWS | Planned: `01-telegram-inbound-e2e.png` |
-| **MF-02** Live Telegram outbound reply | From the CloudFront Portal, `agent.minh` replies inside the `MF-01` conversation (including Vietnamese Unicode text). | Customer's Telegram app receives the reply; `OmniMessages` stores `deliveredVia: "telegram"`, `status: "SENT"`, conversation moves to `IN_PROGRESS` assigned to `agent.minh`. | Not executed on AWS | Planned: `02-telegram-outbound-phone.png` |
-| **MF-03** Simulated channels (Shopee / Zalo / WebChat) | Open `#simulator` on CloudFront, send 1 message per channel (`shopee`, `zalo`, `webchat`) with `sentAtMs`, then reply from Portal. | Both Portal and Simulator reply pane update in real time; UI displays **`Mô phỏng`** badges, DB stores `deliveredVia: "simulator"`, and no outbound Telegram API call is made. | Not executed on AWS | Planned: `03-simulator-channels-badge.png` |
-| **MF-04** Idempotency deduplication | In `#simulator`, trigger **Repeat same Message ID** (2 back-to-back `POST` requests with identical `channel`, `customerId`, `externalMessageId`), then repeat once with a different `customerId`. | Duplicate pair creates **only 1 message** in Portal (`OmniIdempotency` drops the second); different `customerId` pair creates **2 separate messages**. | Not executed on AWS *(key format `channel#customerId#msgId` passes local unit tests)* | Planned: `04-idempotency-dedup.png` + CloudWatch `[IDEMPOTENCY]` log |
-| **MF-05** Optimistic locking conflict (`409`) | Open two browsers: Tab 1 (`agent.minh`) and Tab 2 (`agent.lan`) viewing the same `unassigned` conversation. Tab 1 claims it first; Tab 2 attempts to claim without refreshing. | Tab 1 receives `200 OK`; Tab 2 receives `409 ASSIGNMENT_CONFLICT`, shows who claimed it (`agent.minh`), and syncs the updated record. | Not executed on AWS *(reducer conflict handling passes local unit tests)* | Planned: `05-assignment-conflict-409.png` |
-| **MF-06** Retry failed outbound (`FAILED` -> `SENT`) | Induce a controlled temporary outbound Telegram failure, restore connectivity, and click **Retry** (`retryOfMessageId`). | First attempt shows `FAILED` (keeps conversation open/unread intact); retry updates the **same `messageId`** in place to `SENT` without creating a duplicate bubble. | Not executed on AWS *(retry state update passes local unit tests)* | Planned: `06-retry-failed-message.png` |
-| **MF-07** WebSocket reconnect & resync | With Portal open on CloudFront, toggle browser Offline for 10s while sending a new message via Simulator/Telegram, then restore network. | UI shows reconnecting state, requests a fresh ticket via `POST /ws-ticket`, reconnects `wss://...`, and triggers `onResync()` to fetch missed messages. | Not executed on AWS | Planned: `07-ws-reconnect-resync.png` |
+If the Telegram webhook returns 403, record MF-01 and MF-02 as blocked. You can test the simulated channels independently once their prerequisites are met.
 
-## Evidence and conclusion
+## 1. Prepare two independent sessions
 
-- **Current status:** Client reducer state handling, `messageId` deduplication, `409` handling, `cache: "no-store"`, and `mockBackend` pass `34/34` unit tests locally; **live end-to-end testing on AWS Sydney (`ap-southeast-2`) has not been executed yet**, so no live latency or pass/fail conclusion can be recorded yet for Section 5.4.1.
-- **Handoff note for Section 5.4.4 (with Trung Nam):** During live `MF-01`–`MF-07` runs, keep Simulator and Portal on the **same machine (shared clock)** so `clientSentAtMs` accurately measures time to WebSocket `NEW_MESSAGE` receipt, export raw samples via `LatencyTracker` CSV into `docs/report/evidence/`, and record any timeouts/errors explicitly (never infer cold starts solely from idle time). Redact `ID token`, `ticket`, and sensitive chat identifiers before adding screenshots to `static/images/5-Workshop/5-4-1/`.
+1. Verify the [frontend build on CloudFront](../../3-manual-deployment/5-frontend/), deployed Lambda versions and E01–E05 results with the deployment team. See the [CloudFront and WAF configuration](../../3-manual-deployment/6-s3-cloudfront-waf/). Use two separate browser profiles on the same machine. Sign in to Cognito with two test accounts, A and B. Open `#inbox` in A and `#simulator` in B. Use only the confirmed Telegram test bot and test chat.
+2. At handoff, Ingest had `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. For Simulator, confirm the Cognito route `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. Ask the Ingest owner to confirm `ALLOW_SIMULATOR=true` during the approved test window. Record the original setting for restoration. Telegram uses a separate `POST /prod/webhook/telegram` endpoint.
+3. Open **Developer Tools → Network** before connecting. Label each socket locally using the `clientType` from `POST /prod/ws-ticket` and its corresponding WebSocket connection. Portal can stay active in the background while Simulator is visible. Inspect **Messages** on the correct WebSocket. Never save the ticket or its URL.
+4. Use a distinct test marker for each run, such as `MF03-WEB-01`. Record the time, channel, session and consistent aliases for conversation and message IDs. If a message appears only after a history GET, record it as recovered through synchronization and leave real-time delivery unverified.
 
-## Actual issues and resolutions
+| Event | Receiving connections |
+| --- | --- |
+| `NEW_MESSAGE` | Only `portal` receives inbound messages. |
+| `CONVERSATION_UPDATED` | Only `portal` receives status, assignment or unread changes. |
+| `OUTBOUND_MESSAGE` | `portal` receives outbound updates. `simulator` receives simulated-channel replies only and excludes Telegram. |
 
-No issues recorded on live AWS yet (online E2E testing has not been executed).
+### Run Playwright on AWS during an approved test window
+
+You can also follow the MF steps below manually. For [Playwright on Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/README.md), first verify the #11 deployment as described in Section 5.3.5. The suite opens two independent Cognito sessions. Signing in can change read state, and sending messages or issuing PATCH requests writes live data.
+
+1. Point `OMNI_MANIFEST` to the `build-manifest.json` that matches the deployed release. The suite checks the hashes and sizes of files loaded by the browser. Verify all 14 URLs, cache settings, OAC and Lambda revisions separately.
+2. Load `OMNI_A_USER`, `OMNI_A_PASSWORD`, `OMNI_B_USER` and `OMNI_B_PASSWORD` from secure storage into the process environment. Use distinct test accounts that have completed the initial password change. Keep values out of command lines, `VITE_*`, Git and screenshots.
+3. Only during the approved window, choose one case with `OMNI_AWS_CASE` and set `OMNI_AWS_CONFIRM` to `SYDNEY_PROD_HN19`. Start with `MF-03` after checking the Ingest flags. This command selects WebChat only.
+
+```bash
+npm run test:e2e:aws -- --grep webchat
+```
+
+Keep one worker and the supplied reporter. Leave tracing, video, automatic screenshots, debug and retries disabled. Check which tests ran and which were skipped. A WebChat run leaves Shopee and Zalo unverified. If a response is lost, check history and delivery with the recipient before considering another run.
+
+### Prepare the test data
+
+Choose separate WebChat test conversations within the first 50 entries for cases that require existing data. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Avoid direct DynamoDB edits. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/README.md) before selecting records.
+
+| Automated case | Additional requirements |
+| --- | --- |
+| MF-01, MF-02 | Set `OMNI_CHAT_ID` to the private test chat ID, using 5–16 digits with no leading zero. Use a fresh `OMNI_MARKER` matching `^qa-[a-z0-9-]{8,40}$` for each test. After `TELEGRAM_READY`, send it once within 90 seconds. MF-02 requires an unassigned chat and `OMNI_SEND_TELEGRAM=ONCE`. |
+| MF-06 | Point `OMNI_CUSTOMER` to an `OPEN` case with one unread message, preview `qa-in-0` and exactly one `FAILED` outbound message containing `qa-reply-<customerId>`. Confirm retry permission, resolve the cause and set `OMNI_RETRY_FAILED=ONCE`. |
+| MF-08 legacy | Set `OMNI_LEGACY` to an unassigned conversation missing the `version` attribute. |
+| MF-09 | Change `OMNI_CUSTOMER` to an unassigned case with exactly 51 unread messages. |
+| MF-11 | Choose distinct cases with `OMNI_SENDING` and `OMNI_UNKNOWN`. Each must have an outbound `qa-reply-<customerId>` in the corresponding state on the latest history page. |
+
+## 2. Verify two-way messaging
+
+### MF-01. Receive a Telegram message in Portal
+
+Send a fresh marker from the Telegram test account to the bot. Use a new conversation and leave it unopened to avoid automatic mark-read. Work with the service owner to correlate the webhook, SQS, Normalizer and DynamoDB record. In A, look for `NEW_MESSAGE` with `direction=INBOUND`. The new conversation has status `OPEN`, an increased `unreadCount` and no **Mô phỏng** badge. Open it, reload and confirm exactly one message with the same `messageId`.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-e2e.png" alt="One test Telegram message on the correct Portal channel with sender information hidden" >}}
+
+### MF-02. Reply to Telegram from Portal
+
+For the manual test, use A to reply in the MF-01 conversation using a Vietnamese sentence with diacritics. Check `POST /prod/messages/reply`, a `SENT` record with `deliveredVia=telegram` and the message received on the Telegram device. For a new unassigned conversation, check that A becomes the owner and the status changes to `IN_PROGRESS`. Verify again after reload. B's Simulator socket must not receive the Telegram reply.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-outbound-phone.png" alt="Matching test marker in Portal and the Telegram reply with names and IDs obscured" >}}
+
+### MF-03. WebChat, Shopee and Zalo
+
+In B, select each channel in turn, enter a test customer ID and distinct message, then select **Gửi tin mô phỏng** (send simulated message). Keep that conversation open in Simulator. In A, verify `NEW_MESSAGE` before reloading, the **Mô phỏng** badge and the correct `conversationId`. Reply from Portal. In B, check for `OUTBOUND_MESSAGE` on the `simulator` socket and one reply in the correct conversation. Verify `deliveredVia=simulator` and the history after reload. Record each channel separately.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-simulator-channels-badge.png" alt="Matching simulated message and reply in Portal and Simulator with the corresponding channel badges" >}}
+
+### MF-04. Deduplicate by customer
+
+Record the `externalMessageId` and select **Gửi trùng ID (Test chống trùng)** (send duplicate ID). Two requests sharing the channel, `customerId` and external ID must produce one stored message and one unread increment if left unread. Switch customers, re-enter the original ID because the form generates a new one, and send once. The second customer must have a separate message. Check the `channel#customerId#externalMessageId` key against [Section 5.4.3](../3-deduplication-retry-dlq/). Counting UI bubbles alone can conceal duplicate writes.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/04-idempotency-dedup.png" alt="Two requests with one ID produce one stored message for the first customer and a separate message for another customer" >}}
+
+## 3. Handle failures
+
+### MF-05. Two agents claim one conversation
+
+Open `#inbox` in both profiles. Select the same `unassigned` conversation, record version `v` and compose a draft in each session. Have both agents select **Nhận ca** (claim) nearly simultaneously. Verify that both PATCH requests actually sent `expectedVersion=v` and `expectedAssignedAgent=unassigned`. If either session received the WebSocket update before clicking, repeat with a fresh conversation.
+
+For a manual test, choose a conversation that is already read to isolate the claim from automatic mark-read. The [Playwright test](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/flows.spec.js#L57-L93) marks both tabs as hidden and releases both claim requests together. If the winning tab sends an additional mark-read PATCH, compare responses in write order. That update can increment `version` again.
+
+With no other writes, one request returns 200 with version `v+1` and the other returns 409 with `{ error, conversation }`. Before reloading, check that the losing session shows the current owner, keeps the draft and any quoted message, disables the composer and does not automatically replay the PATCH. After reload, verify the persisted owner and version in both sessions.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/05-assignment-conflict-409.png" alt="Two PATCH requests at the same version yield one success and one 409 with the draft preserved in the losing session" >}}
+
+### MF-06. Retry only a confirmed failure
+
+Use a `FAILED` test message from an approved scenario. If you cannot reproduce the condition safely, record the limitation and leave the case pending. Do not change the bot token to induce failure. Check that the failure preserved unread and preview. After resolving the cause, select **Thử lại tin này** (retry this message) once. Verify that the request includes `retryOfMessageId`. A successful retry updates the same `messageId` to `SENT` and delivers exactly one message to the recipient.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/06-retry-failed-message.png" alt="The same message ID before and after retry, changing from FAILED to SENT" >}}
+
+### MF-07. Recover after disconnection
+
+Disconnect only session A and confirm its socket has closed. While A is offline, have B send a Simulator message to the conversation open in A. Reconnect A. Verify a fresh ticket request, a new connection and GET requests for the conversation list and history. The missed message must appear exactly once. Send another message after A displays **Trực tuyến** (online) to confirm real-time delivery over the new socket.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/07-ws-reconnect-resync.png" alt="Portal reconnects, recovers the missed message and receives a new message over WebSocket" >}}
+
+## 4. Verify HN-19 behavior
+
+### MF-08. Change status and mark messages read
+
+Open a new unassigned conversation with an unread message. Select **Đánh dấu đã đọc** (mark read), **Đánh dấu chưa đọc** (mark unread), **Đánh dấu đã đọc**, **Nhận ca** (claim), **Hoàn tất ca** (resolve) and **Hoàn tác** (undo) in order. With no other writes, six successful PATCH requests restore `OPEN`, set `unreadCount=0` and increase the version by 6. Check that each PATCH uses `expectedVersion` from the snapshot at the time of the action. For resolution with a last-message timestamp and for read-state changes, also inspect `expectedLastMessageAt`. For a legacy record without a version attribute, the API returns 0 and the first successful PATCH advances it to 1. Do not store a literal version of 0 in DynamoDB to simulate this case.
+
+Have a new message arrive between the read and update to exercise a stale PATCH. On 409, verify that the session adopts the current conversation without replaying the stale request. Check two additional cases locally. The client must flag a malformed version or `Number.MAX_SAFE_INTEGER` before sending a PATCH. If a PATCH reaches the API with a missing or invalid `expectedVersion`, the API returns 400. Leave live records unchanged when testing these cases.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-status-read-conflict.png" alt="A stale PATCH is rejected and the session shows the current state with unread preserved" >}}
+
+### MF-09. Late messages, pagination and repeated events
+
+Choose an unassigned test conversation with exactly 51 unread messages, including one beyond the first page of 50. Have A claim it. In B, select **Xem tin cũ hơn** (load older messages). Playwright sets A’s `visibilityState` to `hidden` and loads the last page in A. With all 51 messages loaded, check that `unreadCount` is still 51 and neither session has sent a mark-read PATCH. When A becomes visible again with the same thread open, only A sends the PATCH that sets `unreadCount` to 0. Reload to confirm the result. Also switch tabs manually when verifying the interface.
+
+Two `NEW_MESSAGE` events with the same version but different `messageId` values must retain both messages. An older event may supply a previously unseen message without rolling back the conversation version. Identify event sequences reproduced only in local tests. Changing `sentAtMs` does not simulate late arrival because Normalizer orders simulated messages by their receipt time.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/09-paginated-unread.png" alt="Unread before history synchronization and distinct message IDs after loading the required pages" >}}
+
+### MF-10. An inbound message arrives while a reply is pending
+
+**Portal display.** Check both scenarios in the [MF-10 tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e/conflicts.spec.js#L75-L145). The [AWS Playwright case](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/flows.spec.js#L235-L270) holds the POST response in the browser to exercise both scenarios. Record which ordering the test controlled.
+
+1. **WebSocket arrives before the REST response.** Send one reply. Count exactly one bubble while sending, when `OUTBOUND_MESSAGE` arrives and when the POST completes. Portal matches the `messageId` derived from `requestId` within the same conversation to replace the temporary bubble. While the **Đang gửi…** (sending) button is disabled, type a new draft. After the POST completes, the new draft must remain intact and the network log must show only one send request.
+2. **A new message arrives before an older REST response.** After the reply is stored, have an inbound `NEW_MESSAGE` arrive while the POST response is pending. Rule out an automatic mark-read PATCH. The older response must preserve the newer version, preview and unread count. Reload and check for exactly one stored outbound message.
+
+**Write order on AWS (GAP C).** Work with the backend owner to confirm that the inbound message commits **after Outbound reads the conversation version and before it finishes writing the delivery result**. Verify that unread is preserved and no automatic mark-read PATCH occurred. Leave this check pending if you only observed response order in the browser. The mock writes the reply in one operation and cannot reproduce the interval between DynamoDB accesses.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Redacted write sequence and unread count preserved when Outbound completes" >}}
+
+### MF-11. Pending sends
+
+For `SENDING` or `UNKNOWN`, check history instead of resending. For `UNKNOWN`, select **Tải lại trạng thái** (reload status). Verify there is no second send POST. If another agent has claimed the conversation and the API returns `409 CONVERSATION_ASSIGNED_TO_OTHER` before recording the message, preserve the draft, synchronize the current owner and stop sending.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-uncertain-delivery.png" alt="An uncertain message offers a status refresh with no duplicate send request" >}}
+
+## 5. Record results and hand off evidence
+
+Use each row for actual AWS observations on the deployed release. Include the time and time zone, frontend and backend revisions, test marker and any deviation. Separate results by channel and subtest. Record blocked and skipped tests with reasons. Mark a case as passed only when the supporting evidence is available.
+
+| Case | AWS result | Time and test marker | Evidence |
+| --- | --- | --- | --- |
+| MF-01 | Pending verification | — | — |
+| MF-02 | Pending verification | — | — |
+| MF-03 | Pending verification | — | — |
+| MF-04 | Pending verification | — | — |
+| MF-05 | Pending verification | — | — |
+| MF-06 | Pending verification | — | — |
+| MF-07 | Pending verification | — | — |
+| MF-08 | Pending verification | — | — |
+| MF-09 | Pending verification | — | — |
+| MF-10 | Pending verification | — | — |
+| MF-11 | Pending verification | — | — |
+
+### Measure latency and save CSV files for Section 5.4.4
+
+Use the [PR #11 measurement guide](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) for a separate run without induced failures, duplicates or delayed responses. Keep the MF-03 roles on the same machine. **A receives in Portal and B sends from Simulator**. The measurement guide labels the tabs in the opposite order. Select each file by the role of the tab.
+
+1. After a warm-up message, go to the inbox in both A and B. Open **Công cụ QA và đo độ trễ** (QA and latency tools) and select **Phiên mới** (new session). Check the `http` label together with the deployed revision. The `mock` and `local-e2e` labels identify local data.
+2. Switch B to Simulator in the same tab. For example, send 20 WebChat messages sequentially with unique IDs, a fixed size and a steady interval. Decide beforehand how long to wait after the last message. When the window ends, check **Đang chờ** (pending), select **Dừng đo** (stop) in A, return to B's inbox and stop there too. Avoid reloading during the run.
+3. Select **Tải CSV** (download) to save two separate files or **Xuất CSV** (copy) to use the clipboard. Each tab holds up to 1,000 rows. Exports use session-specific aliases. Compare sequential sends by channel and `clientSentAtMs`, allowing for possible millisecond collisions.
+4. Use REST webhook rows from **B** and WS `NEW_MESSAGE` rows from **A**. REST timing starts after token retrieval and ends after reading the JSON. WS timing runs from the Simulator's `sentAtMs`, passed through as `clientSentAtMs`, to the Portal callback, once per `messageId`. Exclude events from B's background Portal socket.
+
+Within each file, for each `kind` and `operation` group, sort `latencyMs` for `ok` rows in ascending order. Use one-based rank `ceil(p × n / 100)`. With 20 successful samples, p50 is at position 10 and p95 at 19. Leave p50/p95 blank if no samples succeeded. Report sends, successful webhooks, unique receipts, errors, timeouts and pending requests separately. A difference between sends and receipts alone cannot establish a timeout. Report rendering, Telegram and Lambda timings separately for [Section 5.4.4](../4-performance-demo-video/).
+
+### Close the test session
+
+- **Evidence.** Store sanitized measurements under `docs/report/evidence/` with the prefix `5-4-1-`. Redact JWTs, tickets, URL query strings, secrets, account information and customer content before saving. Keep local, manual AWS and CDK results separate.
+- **Close the session.** Clear the test variables from the process. Ask the owner to restore and verify the initial Simulator setting. If the Telegram webhook reports 403, record the time and correlate CloudFront, WAF, API Gateway and Ingest with [Section 5.4.2](../2-auth-access-security/). The HTTP status alone cannot identify the cause.

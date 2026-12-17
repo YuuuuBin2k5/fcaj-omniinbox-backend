@@ -11,72 +11,139 @@ params:
   report_section: "5.3.5"
 ---
 
-<!-- STATUS OF SECTION 5.3.5: Frontend codebase, Local Mock Mode, Cognito SRP flow, and scripts/check-env.mjs prebuild guard are complete locally; live AWS Sydney (ap-southeast-2) integration and dist/ handover have NOT been executed yet.
-Owner: Nhật Anh. Contributors: Duy.
-Store sanitized real screenshots in static/images/5-Workshop/5-3-5/ (relative to docs/report). Keep draft: true until real CloudFront/Cognito evidence is attached. -->
+<!-- Owner: Nhật Anh. Contributor: Duy. Keep this draft until the CloudFront build is verified, real screenshots are in static/images/5-Workshop/5-3-5/ and both languages have been reviewed. -->
 
-## Objective
+Run **Agent Portal** and **Customer Simulator** locally, configure Amazon Cognito sign-in, then build the frontend for Sydney (`ap-southeast-2`). Telegram is the only live channel. Shopee, Zalo and WebChat carry the **Mô phỏng** (simulated) badge even when AWS processes their messages.
 
-Deliver the **OmniInbox Agent Portal** and **Omnichannel Customer Simulator** web interfaces built with React 19, Vite 6, and Tailwind CSS v4 across two cleanly separated modes:
+> **Handoff on 17 December 2026.** [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11) merged into `main` at `976d013`. Two clean builds produced the same 13 files with identical hashes. The pre-release CloudFront check still found PR #7 (`6a1d087`), which already includes `expectedVersion`. Acceptance requires evidence of #11 on CloudFront, Cognito sign-in and live message flows.
 
-- **Local Mock Mode (`VITE_USE_MOCK=true`):** simulates all 7 REST routes and 3 WebSocket events in the browser via `localStorage` and `BroadcastChannel` for offline development and two-tab testing without AWS resources.
-- **AWS Production Mode (`VITE_USE_MOCK=false`):** connects to the **Sydney (`ap-southeast-2`)** environment — authenticating agents with **Amazon Cognito**, sending REST and simulator webhook traffic through **Amazon CloudFront + AWS WAF (`/prod`)**, and opening **API Gateway WebSocket** directly using a one-time ticket (`POST /ws-ticket`). Produces a secret-free `dist/` bundle for Duy to upload to Amazon S3 (private via OAC) in Section 5.3.6.
+## 1. Choose how to run the app
 
-## Frontend Architecture and Implemented Contract
+- **Develop without AWS.** Run `npm run dev` with `VITE_USE_MOCK=true`. The browser stores data in `localStorage`. Tabs on the same origin exchange events through `BroadcastChannel`.
+- **Test real APIs from your machine.** Run `npm run dev:aws`. Vite listens on `127.0.0.1:5174`, disables mock mode for that process and proxies `/prod/*` to CloudFront.
+- **Prepare a release.** Run `npm run build`. Once deployed, CloudFront reads static files from private S3 through OAC. AWS WAF protects the distribution. The `/prod/*` behavior routes REST requests to Regional API Gateway.
 
-1. **Clear separation between real and simulated channels (`ChannelBadge.jsx`, `InboxView.jsx`, `SimulatorView.jsx`):**
-   - **Telegram (`telegram`)** is the only live channel and carries no simulation badge.
-   - **Shopee (`shopee`)**, **Zalo (`zalo`)**, and **WebChat (`webchat`)** always display a **"Mô phỏng" (Simulated)** badge in the conversation list, thread inspector, and Customer Simulator view.
-2. **Amazon Cognito SRP authentication (`src/services/auth.js`, `src/features/auth/LoginForm.jsx`):**
-   - Uses `amazon-cognito-identity-js` with a public app client (no client secret) and refreshes sessions transparently via `getSession()`.
-   - Handles the first-login `NEW_PASSWORD_REQUIRED` challenge on the **"Xác thực qua Amazon Cognito"** screen (**"Đổi mật khẩu"** action), matching the fallback flow referenced in Section 5.3.1 when demo accounts are still in `Force change password`.
-   - Resolves agent identity through `resolveAgentId(claims)` (non-UUID `cognito:username` or `email`), aligned with the two demo accounts `agent.minh@omniinbox.local` and `agent.lan@omniinbox.local`.
-3. **CloudFront REST & Direct WebSocket Client (`src/services/apiClient.js`, `src/hooks/useInbox.js`):**
-   - `convPath()` always encodes `conversationId` with `encodeURIComponent` because IDs include `#` (e.g. `CONV#telegram#678901234`).
-   - Channel and status filters execute client-side; assignment sends `expectedAssignedAgent` to surface `409 ASSIGNMENT_CONFLICT`; retry flows target failed outbound messages via `retryOfMessageId`.
-   - WebSocket connects to `VITE_WS_URL?ticket=<one_time_ticket>`, sends `{"action":"ping"}` every 5 minutes, reconnects with exponential backoff and `onResync()`, and stops retrying on `401`.
-   - All `fetch()` calls enforce `cache: "no-store"`, and logout/`401` handlers clear in-memory conversation state so switching Cognito accounts never leaks stale session data or cached responses.
-   - The browser client **never** injects `X-Omni-Origin-Verify`; CloudFront attaches that header before forwarding to the REST origin.
-   - Optional AI suggestions (`VITE_ENABLE_AI`) default to `false`; the UI labels results as **Bedrock AI** only when the backend returns `source: "bedrock"`, otherwise labeling them **Fallback**.
-4. **CloudFront Dual-Origin Safe Routing (`src/App.jsx`):**
-   - Navigation relies on React state and URL hash (`#inbox`, `#simulator`) rather than multi-segment paths, avoiding any global `403/404 -> /index.html` error rewrite that would mask API JSON error responses.
-5. **Prebuild Production Guard (`scripts/check-env.mjs`):**
-   - Runs automatically on `npm run build`: rejects `VITE_USE_MOCK !== "false"`, placeholder values (`xxxxxx`/`yyyyyy`), direct `execute-api` REST URLs (requiring `https://<distribution>.cloudfront.net/prod`), non-`wss://` WebSocket URLs, and any secret/token accidentally placed in `VITE_*` variables.
+In both AWS modes the browser connects directly to Cognito and API Gateway WebSocket. Only `dev:aws` proxies REST requests. Neither `npm run preview` nor the `dist/` bundle includes that proxy.
 
-## Public Environment Configuration (`ap-southeast-2`)
+## 2. Run a local mock conversation
 
-Only public IDs and endpoints belong in `.env.production.local` (never place `origin_verify_secret`, `webhook_secret`, or `telegram_bot_token` in source files or `VITE_*` variables).
+Use Node.js 22 and npm. Open a terminal in the frontend repository root, next to `package-lock.json`. Create `.env.local` with the line `VITE_USE_MOCK=true`. Run these commands in order.
 
-| Variable | Target Value (AWS Sydney) | Handoff Owner | Status |
-| --- | --- | --- | --- |
-| `VITE_USE_MOCK` | `false` (for AWS builds) | Nhật Anh | Pending AWS build |
-| `VITE_COGNITO_USER_POOL_ID` | `ap-southeast-2_<POOL_ID>` (`omniinbox-agent-pool`) | Vi (Section 5.3.1) | Pending handoff from Vi |
-| `VITE_COGNITO_CLIENT_ID` | `<WEB_CLIENT_ID>` (`omniinbox-web-client`) | Vi (Section 5.3.1) | Pending handoff from Vi |
-| `VITE_WS_URL` | `wss://<WS_API_ID>.execute-api.ap-southeast-2.amazonaws.com/prod` | Duy (Section 5.3.4) | Pending handoff from Duy |
-| `VITE_REST_API_URL` | `https://<DISTRIBUTION>.cloudfront.net/prod` (`PUBLIC_API_BASE_URL`) | Duy / Hoài Nam (Sections 5.3.3, 5.3.6) | Pending after E01–E05 |
-| `VITE_AUTH_HEADER_PREFIX` | Empty (raw ID token) or `Bearer` per Authorizer setup | Hoài Nam (Section 5.3.3) | Pending confirmation |
-| `VITE_SIMULATOR_WEBHOOK_AUTH` | `false` (default public `/webhook/{channel}` via CloudFront) | Hoài Nam / Nhật Anh | Default `false` |
-| `VITE_ENABLE_AI` | `false` (enable `true` only if Phase 2 Bedrock is deployed) | Duy | Default `false` |
-| `VITE_ENABLE_FAULT_UI` | `false` (enable temporarily only for DLQ fault tests) | Trung Nam | Default `false` |
-| `VITE_AGENT_LIST` | `agent.minh@omniinbox.local,agent.lan@omniinbox.local` | Vi | Synced to 2 accounts |
+```bash
+npm ci --ignore-scripts
+npm test
+npm run dev
+```
 
-## Procedure
+1. Open the URL printed by Vite, go to `#login` and select one of the available mock agents. No Cognito password is required. Look for **Mock** in the inbox.
+2. Open `#simulator` in a second tab on the same origin. Choose WebChat, enter a test message and select **Gửi tin mô phỏng** (send simulated message).
+3. Return to `#inbox`, open the matching conversation, select **Nhận ca** (claim) if unassigned and reply. Check that Simulator shows one reply. Reload the inbox to verify the history.
 
-| Step | Actual action and configuration | Expected result | Status & Screenshot/evidence |
-| --- | --- | --- | --- |
-| 1 | Implement Agent Portal, Simulator, Cognito SRP flow, `apiClient.js`, `mockBackend.js`, and automated checks (`npm test`, `npm run build` prebuild guard). | 34/34 unit tests pass; `check-env.mjs` blocks `execute-api` / mock builds and builds cleanly with a sample `ap-southeast-2` CloudFront `/prod` config. | **Verified locally** (no live AWS endpoints yet). |
-| 2 | Populate `.env.local` with `VITE_USE_MOCK=false`, `VITE_COGNITO_USER_POOL_ID`, and `VITE_COGNITO_CLIENT_ID` from Vi; test login with `agent.minh` and `agent.lan` (including password change if `Force change password`). | Cognito SRP login succeeds, ID token is issued, and both users show `Confirmed` in Cognito. | **Not executed** — waiting on Cognito IDs and demo passwords from Vi. |
-| 3 | Receive `VITE_WS_URL` and CloudFront `VITE_REST_API_URL` after E01–E05; fill `.env.production.local`, run `npm run build` (`check-env OK`), and package `dist/`. | Production bundle builds without `Local Mock Mode` or secrets; hand `dist/` and commit hash to Duy for S3 upload in Section 5.3.6. | **Not executed** — waiting on CloudFront REST & WS URLs. |
-| 4 | Open the live CloudFront HTTPS URL, sign in as `agent.minh`, and inspect DevTools Network, `Real-time Connected` status, and CORS headers against Lambda `ALLOWED_ORIGIN`. | REST calls target `https://<distribution>.cloudfront.net/prod/...` (never `execute-api` directly) and WebSocket connects to `wss://...ap-southeast-2.../prod?ticket=...` (sanitized screenshots). | **Not executed** — save sanitized PNGs to `static/images/5-Workshop/5-3-5/`. |
+These two tabs share mock data. Use separate browser profiles for the two Cognito users in Section 5.4.1.
 
-## Evidence and conclusion
+### Run the Chromium tests
 
-- **Current status:** Frontend application code, Local Mock mode, and `check-env.mjs` have been verified locally (`34/34` unit tests pass); live AWS Sydney (`ap-southeast-2`) integration has **not been executed yet** pending Cognito, CloudFront REST, and WebSocket handoffs from teammates. In Step 5 (CDK), the same source version will be built with a separate `.env` configuration and `dist/` bundle pointing strictly to CDK outputs.
-- **Planned evidence in `static/images/5-Workshop/5-3-5/` once live AWS is connected:**
-  - `01-cognito-login-success.png`: Cognito login (or first-time `NEW_PASSWORD_REQUIRED` change) succeeding against `omniinbox-agent-pool`.
-  - `02-production-build-check-env.png`: `npm run build` terminal output showing `check-env OK` with sensitive IDs masked if needed.
-  - `03-cloudfront-portal-network.png`: Agent Portal loaded from the live CloudFront URL showing `Real-time Connected` and DevTools Network requests hitting `*.cloudfront.net/prod` (with `Authorization` and WS `ticket` redacted).
+After installing the npm packages, run these commands from the frontend repository root. Install Chromium once for the Playwright version in use.
 
-## Actual issues and resolutions
+```bash
+npx playwright install chromium
+npm run test:e2e -- --workers=1 --reporter=list
+```
 
-No issues observed on live AWS yet (online deployment testing has not been executed).
+The [local suite](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e/README.md) contains 23 tests on the PR #11 source tree. The mock suite includes 21 tests covering MF-01 through MF-11 and two [performance tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e/performance.spec.js). The new tests check exports from two tabs, p50/p95 calculations, HTTP 409 handling and clipboard failure.
+
+To rehearse the AWS acceptance procedure locally, run this separate command after the first suite finishes.
+
+```bash
+npm run test:e2e:aws:local
+```
+
+This command checks the safety controls and then runs 17 tests with simulated data. Both suites start Vite on `127.0.0.1:5189` and block external requests. They require no AWS credentials. Keep the `:local` suffix for rehearsal because `npm run test:e2e:aws` can write live data.
+
+## 3. Configure Sydney and sign in
+
+Stop Vite. Keep mock mode as the default in `.env.local` and add the public values below. Replace each placeholder in `< >` with the corresponding value from your workshop environment.
+
+```dotenv
+VITE_USE_MOCK=true
+VITE_COGNITO_USER_POOL_ID=ap-southeast-2_<POOL_ID>
+VITE_COGNITO_CLIENT_ID=<WEB_CLIENT_ID>
+VITE_REST_API_URL=https://<DISTRIBUTION>.cloudfront.net/prod
+VITE_WS_URL=wss://<WS_API_ID>.execute-api.ap-southeast-2.amazonaws.com/prod
+VITE_AUTH_HEADER_PREFIX=
+VITE_ENABLE_AI=false
+VITE_ENABLE_FAULT_UI=false
+```
+
+- Get the **User pool ID** and the **Client ID** of the public web app client without a client secret from [Section 5.3.1](../1-cognito-ssm-iam/). The optional `VITE_AGENT_LIST` configures the assignment list. Use agent identifiers that match the API.
+- Use the WebSocket URL from [Section 5.3.4](../4-telegram-websocket/) and the CloudFront URL from [Section 5.3.6](../6-s3-cloudfront-waf/). You can develop with mock data while these services are being set up. The REST URL must contain exactly one `/prod` stage.
+- In the [Section 5.3.3](../3-lambda-rest-api/) configuration confirmed on 14 December, the `COGNITO_USER_POOLS` authorizer reads `Authorization` with no scopes configured. Leave `VITE_AUTH_HEADER_PREFIX` empty to send `Authorization: <ID_TOKEN>` directly, without `Bearer`.
+- Vite exposes `VITE_*` values to browser code. Keep passwords, JWTs, WebSocket tickets, bot tokens, webhook secrets and origin secrets out of these variables. CloudFront adds the origin verification header. Keep local environment files out of Git.
+
+When the team authorizes access to the live AWS environment, run `npm run dev:aws` and open `http://127.0.0.1:5174/#login`. Select **Đăng nhập** (sign in). If the first sign-in returns `NEW_PASSWORD_REQUIRED`, enter a new password that meets the pool policy and select **Đổi mật khẩu** (change password). Check the inbox. Portal prefers a non-UUID `cognito:username`, then uses the email if available. Compare this identity with `assignedAgent` when claiming a conversation.
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/01-cognito-login-success.png" alt="Inbox after successful Cognito sign-in with account details and conversation data hidden" >}}
+
+## 4. Build and hand off the frontend
+
+Use a clean source directory. Keep previous build copies outside it so Tailwind cannot pick them up and change the CSS. On your workstation, keep the public IDs and URLs from Step 3 in `.env.local` and create `.env.production.local` alongside it. Check for `VITE_*` shell variables that could override the files. Set these two production flags.
+
+```dotenv
+VITE_USE_MOCK=false
+VITE_SIMULATOR_WEBHOOK_AUTH=true
+```
+
+`dev:aws` enables Simulator authentication automatically. Set the flag explicitly for the build to use the Cognito-protected `POST /prod/simulator/webhook/{channel}` route. Confirm that API Gateway has this dedicated route before using it. The frontend flag does not enable ingestion in Lambda. Leave AI and the DLQ fault button disabled.
+
+```bash
+git rev-parse HEAD
+npm test
+npm run build
+```
+
+The `prebuild` hook runs `scripts/check-env.mjs`. It checks mock mode, required fields, the CloudFront REST URL, the `wss://` prefix and selected secret variable names. If the Simulator route warning appears, verify the route described above. Inspect the compiled endpoints and flags as well. `check-env OK` confirms only the local configuration checks.
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/02-production-build-check-env.png" alt="npm run build output showing check-env and the Vite dist files without sensitive values" >}}
+
+### Identify the release and rollback packages
+
+Zip the **contents** of `dist/` with `index.html` at the archive root and 12 files under `assets/`. Record the commit, build time, public inputs, size and SHA-256 of the archive and every file, including lazy-loaded modules. Upload only the web files to S3. Keep archives, manifests and evidence outside the website.
+
+| Purpose | Web archive | Manifest | ZIP SHA-256 | HTML SHA-256 |
+| --- | --- | --- | --- | --- |
+| Candidate #11 | `frontend-976d013.zip` | `build-manifest.json` | `bd057c91c61f` | `d80c8a90c3d8` |
+| Rollback #7 | `rollback-6a1d087.zip` | `rollback-manifest.json` | `11ba90c0ac95` | `bab0e5f15ac0` |
+
+The table shows the first 12 characters of each digest to identify the 17 December packages. Verify the full SHA-256 values in the manifest for your build. If you have the `HN19-main-976d013` handoff, run these commands with Python 3.10 or later from the directory containing `verify.py`. Both commands read local files only.
+
+```bash
+python verify.py candidate
+python verify.py baseline
+```
+
+The #11 build passed 87/87 unit tests. Offline Chromium loaded the landing page, sign-in screen and every module from both archives. This check did not use Cognito credentials.
+
+### Coordinate the switch with the CloudFront owner
+
+1. Before the approved release window, save the S3 object versions or backups, including `Content-Type`, `Cache-Control` and encryption settings. Verify that the rollback package still matches the live site. Stop and establish a new baseline if they differ. Save drafts, pause writes and close old tabs.
+2. Keep the old files. Upload the 11 newly named assets first. Verify all 12 assets, including `assets/vendor-motion-CjMwq0pQ.js` shared with #7. Use `application/javascript` for JS and `text/css` for CSS. Set `public,max-age=31536000,immutable` for hashed JS and CSS. Four vendor files in #7 lacked that header at the sampled edge, including the shared file. Check its S3 metadata even if the sync tool skips unchanged content.
+3. Confirm that API Handler, Normalizer and Outbound all handle `version`. Upload `index.html` **last**, with `text/html; charset=utf-8` and `no-cache,max-age=0,must-revalidate`. In [CloudFront](../6-s3-cloudfront-waf/), invalidate `/` and `/index.html`. Include the shared asset path if its headers need refreshing. Wait for **Completed**, then start a fresh session.
+4. If the page goes blank, sign-in fails or a module fails to load, pause write tests and agree with the team on whether to roll back. For rollback, verify the #7 assets, restore the saved metadata and switch the old HTML back last. Invalidate the affected paths and verify against `rollback-manifest.json`. Release #7 lacks the MF-10 fix and the #11 metrics panel. Rolling back the frontend leaves application data intact. For CDK testing, build separately using that environment's outputs.
+
+## 5. Verify the CloudFront deployment
+
+On 17 December 2026 at about 20:17 (UTC+7), the team checked `/`, `/index.html` and 12 assets at `SGN50-P4`. All 14 URLs matched **#7** in two uncompressed runs and one run requesting gzip. This observation applies only to that edge location and time. The `/prod/*` behavior used `Managed-CachingDisabled` and `Default (*)` used `Managed-CachingOptimized`.
+
+With this handoff, use `python verify.py baseline --live` before the switch or after restoring #7. Run `python verify.py candidate --live` **only after releasing #11**. These commands read public static files. Check HTTP 200, MIME types, SHA-256 after decompression and cache headers for both `identity` and `gzip` requests. For #7, review any `CACHE_MISMATCH` warning even if the command succeeds. For #11, a cache policy mismatch fails verification. If HTML or assets differ, stop write tests and notify the release owner. Open **Developer Tools → Network** before signing in.
+
+| Check | Expected observation |
+| --- | --- |
+| Inbox | `GET /prod/conversations` returns JSON. When opening a conversation, `#` in its ID appears as `%23` in the path. The client uses `cache: "no-store"`. Check server-side caching separately in E05. |
+| WebSocket | `POST /prod/ws-ticket` issues a single-use ticket. The `wss://` connection opens and Portal displays **Trực tuyến** (online). On reconnect the client requests a new ticket and refreshes the list and open conversation. |
+| Navigation and session | Reload `#inbox` and `#simulator`. Sign out, switch accounts and verify that the previous session's data disappears. Preserve REST error status and JSON by avoiding a global 403/404 fallback to `index.html`. |
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/03-cloudfront-portal-network.png" alt="Portal on CloudFront showing Trực tuyến and successful REST requests with authorization headers and ticket URLs hidden" >}}
+
+If REST returns HTML, check the `/prod/*` behavior, stage path and CloudFront error pages. For an HTTP 400 on PATCH, check the loaded JavaScript and the `expectedVersion` field. For a Simulator 403, compare the response with the Ingest configuration and WAF logs before diagnosing the cause.
+
+After recording E01–E05 and the actual deployed versions, continue to [5.4.1. Message Flow](../../4-testing-demo/1-message-flow/).

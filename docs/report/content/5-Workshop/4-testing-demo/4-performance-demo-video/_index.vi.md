@@ -11,27 +11,106 @@ params:
   report_section: "5.4.4"
 ---
 
-<!-- KHUNG BÁO CÁO — chưa ghi nhận đã thực hiện.
-Chủ trì: Trung Nam. Phối hợp: Nhật Anh.
-Viết cùng bản EN; thay TODO bằng nội dung và bằng chứng thật.
-Ảnh: static/images/5-Workshop/5-4-4/ (tính từ docs/report).
--->
+<!-- Trung Nam chủ trì, Nhật Anh phối hợp. Giữ draft đến khi có dữ liệu Sydney, video và bản rà soát VI/EN. Ảnh dùng chung trong static/images/5-Workshop/5-4-4/. -->
 
-## Mục tiêu
+Khi gửi một tin WebChat, bạn cần trả lời ba câu hỏi. Mất bao lâu để Simulator nhận phản hồi từ API? Khi nào Portal nhận sự kiện? Mỗi hàm Lambda chạy trong bao lâu? Trong bài này, bạn thu hai tệp CSV trên cùng máy và đối chiếu với CloudWatch tại Sydney (`ap-southeast-2`).
 
-TODO: Nêu mục tiêu và kết quả cần đạt của mục này.
+> **Chờ số liệu AWS và video demo.** Hướng dẫn dựa trên [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11), commit `976d013`. Các con số trong ví dụ mô tả cách tổ chức lượt đo và tính phân vị. Bảng kết quả chỉ dành cho lần chạy thật đã xác minh phiên bản.
 
-## Nội dung cần viết
+## 1. Chọn đúng phép đo
 
-- TODO: Ghi workload, cấu hình, số mẫu/lỗi, định nghĩa p50/p95 và dữ liệu thô; tách API/E2E/Lambda và cold/warm.
-- TODO: Liên kết video demo, thời lượng và mốc từng kịch bản; không tự điền số liệu khi chưa đo.
+| Nguồn | Bắt đầu và kết thúc | Cách đọc |
+| --- | --- | --- |
+| REST trên Simulator | [API client](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/src/services/apiClient.js) dùng `performance.now()` sau khi lấy token, ngay trước khi gửi, đến khi đọc xong JSON hoặc gặp lỗi. | Mỗi lần gọi có một dòng. Lỗi lấy token xảy ra trước khi ghi mẫu. HTTP 200 với `QUEUED` chỉ xác nhận Ingest đã đưa yêu cầu vào hàng đợi. |
+| Simulator → Portal | [Simulator](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/src/features/simulator/SimulatorView.jsx) đặt `sentAtMs` bằng `Date.now()`. [Normalizer](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/057b8cf257ef17a06083824b44bcbdb7913d01f8/functions/omni-message-normalizer/index.mjs) chuyển mốc này thành `clientSentAtMs`. [Portal](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/src/hooks/useInbox.js) ghi thời điểm nhận `NEW_MESSAGE` trước khi cập nhật state. | Khoảng này bao gồm xử lý trước khi WebSocket chuyển tin. Đo riêng thời điểm DOM hiển thị nếu cần đánh giá giao diện. Telegram và chiều trả lời `OUTBOUND_MESSAGE` nằm ngoài phép đo. |
+| Lambda | Lấy `Duration` từ từng dòng `REPORT` trong CloudWatch Logs. | Một lần gọi hàm có thể xử lý một lô SQS. Ghi riêng thời gian khởi tạo và số lần gọi từng hàm. |
 
-## Cấu hình và số liệu
+Thời gian gọi REST và thời gian từ Simulator đến Portal có thể chồng lấp. Không cộng hai số này hoặc lấy hiệu để suy ra thời gian chờ SQS.
 
-| Chỉ số/thử nghiệm | Cấu hình, workload và kỳ đo | Số mẫu/lỗi | Kết quả | Dữ liệu nguồn |
+### Kiểm tra công cụ trên máy
+
+Sau khi cài các gói và Chromium theo [mục 5.3.5](../../3-manual-deployment/5-frontend/), chạy tại thư mục frontend.
+
+```bash
+node --test tests/performance.test.mjs tests/latencyAndEnvCheck.test.mjs
+npm run test:e2e -- performance.spec.js --workers=1
+```
+
+[Hai bài Playwright](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e/performance.spec.js) đối chiếu hai CSV sau 20 lần gửi, tính lại p50/p95 và kiểm tra HTTP 409 cùng lỗi sao chép. Dữ liệu `mock` và `local-e2e` chỉ dùng để kiểm tra công cụ trên máy.
+
+## 2. Chuẩn bị lượt đo Sydney
+
+1. Đối chiếu bản CloudFront với `build-manifest.json` theo mục 5.3.5. Ghi phiên bản frontend và Lambda thực tế. Bản khôi phục #7 thiếu bảng đo của #11. Nhãn `http` chỉ cho biết ứng dụng dùng HTTP.
+2. Xác nhận E01–E05 và thử WebChat hai chiều theo [MF-03 ở mục 5.4.1](../1-message-flow/). Chỉ gửi dữ liệu thử trong thời gian đã duyệt. Kiểm tra `VITE_SIMULATOR_WEBHOOK_AUTH=true`, `REQUIRE_SIMULATOR_AUTH=true` và nhờ người phụ trách xác nhận `ALLOW_SIMULATOR=true` cho lượt thử. Ghi lại giá trị ban đầu.
+3. Dùng hai hồ sơ trình duyệt độc lập trên cùng máy để hai phiên dùng chung đồng hồ. Giữ quy ước MF-03. **A nhận ở Portal, B gửi từ Simulator**. [Hướng dẫn frontend](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) gọi hai tab theo thứ tự ngược lại. Đặt tên tệp theo vai trò.
+4. Đặt mã lượt đo. Ghi giờ bắt đầu và kết thúc kèm múi giờ, môi trường, trình duyệt, mạng, số tab, số người gửi đồng thời, kênh, kích thước tin, nhịp gửi, số lần dự kiến và khoảng chờ sau tin cuối. Chọn lúc ít lưu lượng khác để nhận diện đúng các tin thử.
+
+## 3. Thu hai tệp CSV
+
+1. Gửi một tin khởi động và kiểm tra A nhận được tin. Trong Hộp thư của cả hai phiên, mở **Công cụ QA và đo độ trễ**, chọn **Phiên mới** và xác nhận xóa số liệu cũ. Kiểm tra **Hiệu năng · http** và **Đang đo**.
+2. Giữ A ở Hộp thư và kiểm tra **Trực tuyến**. Chuyển B sang Simulator trong cùng tab. Ví dụ, gửi tuần tự 20 tin WebChat đến cùng một hội thoại thử. Dùng `externalMessageId` khác nhau, cùng kích thước và nhịp gửi. Ghi số lần thực sự gửi. Tách riêng Shopee, Zalo, thử gửi trùng, gây lỗi và gửi lại.
+3. Đợi hết khoảng quan sát đã chọn. Ghi số **Đang chờ** và chọn **Dừng đo** ở A. Quay về Hộp thư ở B bằng điều hướng trong ứng dụng rồi dừng đo ở B. Dừng đo giữ nguyên các dòng đang chờ và yêu cầu vẫn có thể hoàn tất sau đó.
+4. Chọn **Tải CSV** ở từng tab, lưu riêng tệp người gửi và người nhận. **Xuất CSV** sao chép vào bộ nhớ tạm. Nếu trình duyệt từ chối, dùng **Tải CSV**. Kiểm tra tệp trước khi tải lại trang, đăng xuất hoặc mở phiên mới vì các thao tác này xóa dữ liệu đo trong tab.
+
+[Bảng đo](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/src/features/inbox/PerformancePanel.jsx) vẫn ghi khi đóng bảng. Mỗi tab giữ tối đa 1.000 dòng chung cho REST và WS. Khi thấy **Đã đủ mẫu**, lưu CSV và bắt đầu lượt mới. Đánh dấu lượt bị giới hạn để tránh coi dữ liệu thiếu là kết quả đầy đủ.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-4/01-simulator-rest.png" alt="Bảng REST của phiên gửi B sau khi dừng đo, hiện nhóm webhook WebChat, số mẫu và trạng thái" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-4/02-portal-ws.png" alt="Bảng WS của Portal A trong cùng lượt đo, hiện số tin WebChat duy nhất và các phân vị" >}}
+
+## 4. Đối chiếu từng mẫu và tính p50/p95
+
+Mở hai tệp `omniinbox-<mode>-<sessionStartMs>.csv`. Khi nhập bảng tính, giữ `sessionStartMs`, `startedAtMs`, `finishedAtMs` và `clientSentAtMs` ở dạng mili giây Unix. Kiểm tra môi trường trong `mode`, kết quả trong `outcome` và mã HTTP trong `status` nếu có. Lọc từng tệp theo phiên, `kind` và `operation` như sau.
+
+| Tệp | kind | operation | Đếm gì? |
+| --- | --- | --- | --- |
+| B gửi | `REST` | `POST /simulator/webhook/webchat` | Mọi lần gọi webhook. Nhãn CSV bỏ phần stage `/prod`. |
+| A nhận | `WS` | `NEW_MESSAGE webchat` | Tin hợp lệ duy nhất theo `messageId` trong phiên. B có thể còn socket Portal chạy nền, bỏ qua các dòng WS của B. |
+
+- **Ghép tin.** Đối chiếu kênh và `clientSentAtMs` trong lượt gửi tuần tự. Nếu nhiều tin trùng mili giây, ghi rõ chưa ghép được. `messageAlias` và `conversationAlias` chỉ có ý nghĩa trong một phiên của một tab. WS bỏ qua ID trống hoặc trùng, mốc thiếu hoặc không hợp lệ, mốc trước phiên và độ trễ âm.
+- **Đếm kết quả.** Tách `ok`, `pending` và `timeout`. Timeout gồm HTTP 408, 504 và lỗi hết thời gian do client nhận diện. Cột **Lỗi** gộp `http_error`, `network_error`, `invalid_json` và `business_error`. HTTP 409 là lỗi HTTP. Kết quả `ok: false` hoặc tin đi `FAILED`, `SENDING`, `UNKNOWN` có thể là lỗi nghiệp vụ dù HTTP 200. Đối chiếu lịch sử trước khi cân nhắc gửi lại.
+- **Tính phân vị.** Theo [mã tính của PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/src/services/latencyTracker.js), sắp `latencyMs` tăng dần cho `n` dòng `ok` của từng nhóm. Lấy vị trí `ceil(p × n / 100)`, tính từ 1. Với 20 mẫu thành công, p50 là mẫu thứ 10 và p95 là mẫu thứ 19. Nếu không có mẫu thành công, để trống cả hai. Dùng trực tiếp `latencyMs` cho REST vì đồng hồ đo khác với đồng hồ ghi thời điểm. Với WS, kiểm tra `latencyMs = finishedAtMs - clientSentAtMs`.
+- **Kiểm tra lại.** Đối chiếu với `groupSuccess`, `groupP50Ms` và `groupP95Ms`. Ba giá trị lặp lại trên từng dòng của nhóm, chỉ đọc một lần. Khi gộp các lượt cùng điều kiện, tính lại từ mẫu thô. Với `PATCH /conversations/:id`, tách lượt nhận ca, đổi trạng thái và đánh dấu đã đọc vì chúng dùng chung nhãn.
+
+Với mỗi nhóm REST, kiểm tra **Tổng = Thành công + Lỗi + Timeout + Đang chờ**. Đối chiếu số lần gửi, số webhook thành công và số tin duy nhất ở A. Nếu lệch, kiểm tra giới hạn phiên, thời điểm gửi, mất kết nối và lịch sử sau khi lưu CSV. WS chỉ ghi tin quan sát được. Dấu gạch ở cột lỗi WS và tin còn thiếu chưa đủ để kết luận tỷ lệ lỗi hay timeout.
+
+## 5. Đối chiếu Lambda và ghi kết quả
+
+Trong **CloudWatch → Logs Insights**, chọn Sydney, đúng khoảng thời gian và từng log group của Ingest, Normalizer hoặc hàm phục vụ API đang đo. Ghi tên hàm, phiên bản, runtime, kiến trúc, bộ nhớ, timeout và kích thước lô SQS nếu có. Dùng truy vấn sau để lấy từng lần gọi.
+
+```text
+filter @type = "REPORT"
+| fields @timestamp, @duration, @initDuration, @maxMemoryUsed
+| sort @timestamp asc
+```
+
+Kiểm tra đủ dòng trong khoảng đo và tách lưu lượng khác nếu có thể. Chỉ xếp một lần gọi vào nhóm **cold** khi `REPORT` có `Init Duration`. Trong báo cáo này, dùng nhãn **warm** cho dòng đầy đủ không có trường đó và ghi rõ quy ước này khi so sánh. Nếu thiếu thông tin, ghi chưa phân loại. Khoảng nghỉ giữa hai lần gửi không chứng minh cold start. Đối chiếu lỗi và timeout theo từng hàm, ghi số lần gọi chưa xác định kết quả. Tính p50/p95 của `@duration` theo từng nhóm thành công đã xác minh. Lưu `@initDuration` riêng.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-4/03-lambda-report.png" alt="Kết quả Logs Insights theo hàm và khoảng đo, hiện Duration và Init Duration khi có, đã che thông tin nhận diện" >}}
+
+### Kết quả AWS đang chờ thu thập
+
+Mỗi lượt dùng một bảng gắn với mã lượt và cấu hình ở bước 2. Dấu **—** là chưa có số liệu. Với WS, ghi số tin duy nhất và chênh lệch so với số gửi. Với Lambda, thêm dòng theo từng hàm và phiên bản. Ghi riêng số lỗi, timeout, yêu cầu đang chờ và trường hợp chưa xác định trong cột cuối.
+
+| Phép đo | Tổng / thành công | p50 (ms) | p95 (ms) | Sai lệch và dữ liệu nguồn |
 | --- | --- | --- | --- | --- |
-| TODO | TODO | TODO | Chưa đo | TODO |
+| REST webhook WebChat | — | — | — | Chờ CSV người gửi |
+| WS WebChat → Portal | — | — | — | Chờ CSV người nhận |
+| Lambda cold | — | — | — | Chờ REPORT |
+| Lambda warm | — | — | — | Chờ REPORT |
 
-## Minh chứng và kết luận
+Lưu CSV và bản trích log đã làm sạch trong `docs/report/evidence/`, ví dụ `5-4-4-manual-YYYY-MM-DD-R01-sender.csv` và `5-4-4-manual-YYYY-MM-DD-R01-receiver.csv`. Ghi nguồn, người thu thập và cấu hình vào bảng minh chứng. So sánh trước và sau tối ưu với cùng tải. Tách riêng môi trường CDK. Nhờ người phụ trách khôi phục và xác nhận cờ Simulator sau đợt thử.
 
-TODO: Gắn ảnh/tài liệu/dữ liệu đã làm sạch, ghi ngày và phiên bản cấu hình. Kết luận theo kết quả thật; nếu chưa làm, ghi rõ chưa thực hiện.
+## 6. Video demo
+
+**Liên kết video, thời lượng và mốc phát thực tế đang chờ bổ sung.** Lên kế hoạch quay 3–5 phút ở 1080p bằng bản AWS đã xác minh. Các mốc dưới đây là dự kiến. Quay riêng phần demo để thao tác trình diễn không làm thay đổi số đo. Sau khi dựng, cập nhật mốc theo video cuối và kiểm tra quyền xem liên kết trên cả hai bản ngôn ngữ.
+
+| Mốc dự kiến | Nội dung cần cho thấy |
+| --- | --- |
+| 00:00–00:45 | Sơ đồ, CloudFront và Portal sau đăng nhập Cognito. Phân biệt Telegram thật với WebChat, Shopee và Zalo có nhãn **Mô phỏng**. |
+| 00:45–02:15 | Đặt Portal cạnh các kênh thử. Nhận tin, lọc, phân công, đổi trạng thái và trả lời hai chiều. Chỉ minh họa Telegram khi đã xác nhận chat thử. |
+| 02:15–03:00 | Minh họa [chống trùng](../3-deduplication-retry-dlq/) bằng một tin trong lịch sử và log tương ứng. Hiện ngắn hai bảng đo của lượt riêng. |
+| 03:00–04:00 | Dùng minh chứng retry, DLQ, cảnh báo và SNS từ ca đã duyệt. Chú thích khoảng chờ đã cắt theo thời gian thực tế. |
+| 04:00–04:30 | Trình bày [kiểm tra truy cập](../2-auth-access-security/) khi thiếu xác thực REST hoặc vé WebSocket. Nêu các phần chưa xác minh. |
+
+Chỉ dùng dữ liệu thử. Che mật khẩu, JWT, vé, chuỗi truy vấn URL, định danh và nội dung khách hàng ở cả ảnh, log và video. Giữ video ngoài Git. Chỉ kết luận về hiệu năng sau khi đối chiếu mẫu thô, sai lệch và cấu hình thật.
