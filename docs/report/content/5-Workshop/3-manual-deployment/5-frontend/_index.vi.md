@@ -15,7 +15,7 @@ params:
 
 Trong phần này, bạn chạy **Agent Portal** và **Customer Simulator** trên máy, cấu hình đăng nhập Amazon Cognito rồi tạo bản build cho Sydney (`ap-southeast-2`). Telegram là kênh thật duy nhất. Shopee, Zalo và WebChat có nhãn **Mô phỏng**, kể cả khi tin nhắn đi qua AWS.
 
-> **Bản đã kiểm tra ngày 18/12/2026.** CloudFront phục vụ frontend [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11) tại `976d013`. Hai lần build sạch cho cùng 13 tệp và cùng mã băm. Nhóm đã kiểm tra đăng nhập Cognito bằng hai phiên riêng, đổi tài khoản và gửi tin hai chiều. Gói PR #7 (`6a1d087`) được giữ để khôi phục.
+> **Bản đang chạy sau đợt phát hành ngày 18/12/2026.** CloudFront phục vụ [frontend #14](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/14) tại `7c272ab`. Giữ #11 (`976d013`) để khôi phục. Các ảnh build, Network, lượt đổi tài khoản và gửi tin hai chiều bên dưới được ghi trên #11 trước khi chuyển bản.
 
 ## 1. Chọn cách chạy
 
@@ -117,24 +117,24 @@ Nén **nội dung** của `dist/` với `index.html` ở gốc ZIP và 12 tệp 
 
 | Vai trò | Gói web | Manifest | SHA-256 của ZIP | SHA-256 của HTML |
 | --- | --- | --- | --- | --- |
-| Đã phát hành #11 | `frontend-976d013.zip` | `build-manifest.json` | `bd057c91c61f` | `d80c8a90c3d8` |
-| Khôi phục #7 | `rollback-6a1d087.zip` | `rollback-manifest.json` | `11ba90c0ac95` | `bab0e5f15ac0` |
+| Đã phát hành #14 | `frontend-7c272ab.zip` | `build-manifest.json` | `ea63ee189b09` | `3571f4936bc7` |
+| Khôi phục #11 | `rollback-976d013.zip` | `rollback-manifest.json` | `bd057c91c61f` | `d80c8a90c3d8` |
 
-Bảng dùng 12 ký tự đầu để nhận diện gói ngày 17/12. Khi xác minh, dùng toàn bộ SHA-256 trong manifest của đúng lần build. Nếu có bộ bàn giao `HN19-main-976d013`, chạy hai lệnh sau tại thư mục chứa `verify.py` với Python 3.10 trở lên. Cả hai lệnh chỉ đọc tệp local.
+Bảng dùng 12 ký tự đầu để nhận diện gói ngày 18/12. Khi xác minh, dùng toàn bộ SHA-256 trong manifest của đúng lần build. Nếu có bộ bàn giao `HN19-main-7c272ab`, chạy hai lệnh sau tại thư mục chứa `verify.py` với Python 3.10 trở lên. Cả hai lệnh chỉ đọc tệp local.
 
 ```bash
 python verify.py candidate
 python verify.py baseline
 ```
 
-Gói #11 đã qua 87/87 bài kiểm thử đơn vị. Chromium ngoại tuyến đã tải trang chủ, màn hình đăng nhập và toàn bộ module của cả hai gói. Bước này chưa dùng tài khoản Cognito.
+Bản #14 đạt 102/102 bài kiểm thử đơn vị. Hai lần build sạch tạo ra cùng gói web. Trước khi chuyển bản, kiểm tra đủ 13 tệp của #11 trên S3 và lưu bản sao cùng metadata vào nơi lưu trữ riêng. Gói ZIP web chỉ chứa nội dung tĩnh.
 
 ### Phối hợp chuyển bản với người quản lý CloudFront
 
 1. Trước đợt phát hành đã duyệt, lưu phiên bản hoặc bản sao đối tượng S3 cùng `Content-Type`, `Cache-Control` và cấu hình mã hóa. Kiểm tra gói khôi phục vẫn khớp bản đang phục vụ. Nếu khác, dừng và xác định lại bản dự phòng. Lưu nháp, tạm dừng ghi và đóng tab cũ.
-2. Giữ các tệp cũ. Tải 11 asset tên mới trước. Đối chiếu đủ 12 asset, kể cả `assets/vendor-motion-CjMwq0pQ.js` dùng chung với #7. Dùng `application/javascript` cho JS và `text/css` cho CSS. Đặt `public,max-age=31536000,immutable` cho JS/CSS có tên gắn hash. Bốn tệp vendor của #7 thiếu header này tại điểm kiểm tra, trong đó có tệp dùng chung. Kiểm tra metadata S3 ngay cả khi công cụ đồng bộ bỏ qua tệp trùng.
+2. Giữ asset của bản cũ. Với #14, tải 7 tệp tên mới rồi kiểm tra đủ 12 asset, gồm 5 tệp dùng chung với #11. Dùng `application/javascript` cho JS và `text/css` cho CSS. Đặt `public,max-age=31536000,immutable` cho tài nguyên có tên gắn hash. Đối chiếu cả metadata của tệp dùng chung.
 3. Xác nhận API Handler, Normalizer và Outbound cùng xử lý `version`. Tải `index.html` **cuối cùng** với `text/html; charset=utf-8` và `no-cache,max-age=0,must-revalidate`. Trong [CloudFront](../6-s3-cloudfront-waf/), tạo invalidation cho `/` và `/index.html`. Thêm đường dẫn của tệp dùng chung nếu cần làm mới header. Chờ **Completed**, sau đó mở phiên mới.
-4. Nếu màn hình trắng, đăng nhập lỗi hoặc không tải được module, tạm dừng thử ghi và thống nhất với nhóm có cần khôi phục hay không. Khi khôi phục, kiểm tra lại asset của #7, phục hồi metadata đã lưu rồi chuyển HTML cũ cuối cùng. Làm mới cache và đối chiếu với `rollback-manifest.json`. Bản #7 thiếu bản sửa MF-10 và bảng đo của #11. Việc khôi phục frontend không hoàn tác dữ liệu đã ghi. Khi thử CDK, tạo build riêng từ outputs của môi trường CDK.
+4. Nếu gặp lỗi nghiêm trọng, dừng thử ghi và thống nhất phương án khôi phục. Kiểm tra lại 12 asset của #11. Phục hồi HTML #11 cuối cùng với metadata đã lưu, làm mới cache và đối chiếu `rollback-manifest.json`. Bản #11 có thể hiển thị sai thứ tự tin khi đồng hồ thiết bị lệch. Khôi phục giao diện không hoàn tác dữ liệu đã ghi. Với CDK, build riêng từ outputs của môi trường thử.
 
 ## 5. Kiểm tra trên CloudFront
 
@@ -146,7 +146,9 @@ Ngày 17/12/2026, khoảng 20:17 (UTC+7), nhóm kiểm tra `/`, `/index.html` v�
 
 **Kiểm tra sau đợt thử R1809.** Bản chạy trên CloudFront vẫn là #11. Nhóm dùng bộ kiểm thử ở `d81e307` (PR #13) để kiểm tra lịch sử 51 tin và dùng bảng đo của #11 cho [20 tin WebChat mô phỏng](../../4-testing-demo/4-performance-demo-video/). Lúc 14:56:41 (UTC+7), nhóm xác nhận Ingest đã trở về `ALLOW_SIMULATOR=false` và vẫn giữ `REQUIRE_SIMULATOR_AUTH=true`. Giữ `VITE_SIMULATOR_WEBHOOK_AUTH=true` trong bản build. Cờ này yêu cầu trình duyệt gửi thông tin xác thực khi thử, còn Ingest quyết định có nhận tin mô phỏng hay không.
 
-Với bộ bàn giao trên, dùng `python verify.py baseline --live` trước khi chuyển hoặc sau khi khôi phục #7. **Chỉ sau khi phát hành #11**, chạy `python verify.py candidate --live`. Các lệnh này đọc tệp tĩnh công khai. Kiểm tra HTTP 200, MIME, SHA-256 sau giải nén và header cache ở cả hai chế độ `identity` và `gzip`. Với #7, `CACHE_MISMATCH` là cảnh báo cần rà lại dù lệnh trả về thành công. Với #11, sai chính sách cache khiến bước xác minh thất bại. Nếu HTML hoặc asset sai, dừng thử ghi và báo người phụ trách. Mở **Developer Tools → Network** trước khi đăng nhập.
+**Chuyển sang #14 ngày 18/12/2026.** Trong bộ `HN19-main-7c272ab`, chạy `python verify.py baseline --live` trước khi chuyển hoặc sau khi khôi phục #11. Sau khi chuyển sang #14, chạy `python verify.py candidate --live`. Kiểm tra HTTP 200, MIME, kích thước, SHA-256 sau giải nén và cache. Dừng thử ghi nếu kết quả khác manifest.
+
+Lúc 20:44 (UTC+7), CloudFront hoàn tất invalidation cho `/` và `/index.html`. Cả `SGN50-P4` và `SYD3-P3` đều đạt 28/28 lượt kiểm tra (14 URL × 2 chế độ), không sai chính sách cache. S3 vẫn giữ 12 asset cũ. Tab mở từ trước và phiên mới đều tải được trang đăng nhập. Mở **Developer Tools → Network** trước khi đăng nhập để kiểm tra API.
 
 | Điểm kiểm tra | Kết quả cần thấy |
 | --- | --- |

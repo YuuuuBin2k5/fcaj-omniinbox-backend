@@ -21,6 +21,7 @@ Mục 5.3.7 còn chờ kiểm thử chuỗi gây lỗi có kiểm soát → retr
 
 | Mục báo cáo | Tệp/link | Môi trường | Thời điểm/kỳ dữ liệu | Cấu hình/code version | Người cung cấp |
 | --- | --- | --- | --- | --- | --- |
+| 5.3.5 · MF-03 | [Phát hành #14 và đọc lại lịch sử trên Portal](5-3-5-manual-2026-12-18-frontend-7c272ab.md) | `manual-demo` (Sydney) | 18/12/2026, 20:44–20:46 UTC+7 | FE `7c272ab`. Hai điểm CloudFront đạt 28/28 mỗi điểm. Ba kênh hiển thị đúng thứ tự. Dùng #11 để khôi phục. | Nhật Anh |
 | 5.3.5 | [Hộp thư sau đăng nhập](../static/images/5-Workshop/5-4-4/02-r1810-portal-ws.png) · [Network khi tải ứng dụng](../static/images/5-Workshop/5-3-6/69-hn19-browser-network-pr11-assets.png) | `manual-demo` (Sydney, CloudFront) | 18/12/2026 | FE #11 (`976d013`). Hộp thư của phiên nhận R1810. Ảnh Network ở 5.3.6 chỉ cho thấy tệp giao diện. | Nhật Anh, Duy |
 | 5.3.5 | [Build và đối chiếu manifest](../static/images/5-Workshop/5-3-5/02-production-build-check-env.png) | Local, cấu hình production Sydney | 18/12/2026, 19:34–19:37 UTC+7 | FE #11 (`976d013`), Node 22.21.0, npm 11.6.2, Vite 6.4.6. 87/87 unit test đạt. 13/13 tệp khớp kích thước và SHA-256. Không triển khai. | Nhật Anh |
 | 5.3.5 | [Portal và REST 200](../static/images/5-Workshop/5-3-5/03-cloudfront-portal-network.png) | `manual-demo` (Sydney, CloudFront, `prod`) | 18/12/2026, GET 19:37:49, chụp 19:38 UTC+7 | FE #11 (`976d013`), Chrome 159.0.8154.110. Portal trực tuyến, danh sách hội thoại trả HTTP 200. Kiểm tra riêng JSON và `no-store`. Chỉ làm mờ ảnh đại diện. | Nhật Anh |

@@ -15,7 +15,7 @@ params:
 
 Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận nhìn thấy, rồi kiểm tra lại sau khi tải trang. **HTTP 200 với `QUEUED` chỉ xác nhận Ingest đã đưa yêu cầu vào hàng đợi.** Để kết luận tin đã đến, cần đối chiếu sự kiện WebSocket, nội dung hiển thị và lịch sử đã lưu.
 
-> **Bản chạy tại Sydney, ngày 18/12/2026.** CloudFront phục vụ frontend PR #11 (`976d013`), khớp 14 URL trong manifest. Nhóm đối chiếu mã API Handler, Normalizer và Outbound với [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8) ngày 17/12. Hai bài chạy lại dùng bộ kiểm thử [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) trên cùng bản ứng dụng. Phần phân trang của PR #12 chưa được triển khai trong lượt này.
+> **Bản dùng cho 13 bài đã đạt tại Sydney, ngày 18/12/2026.** CloudFront phục vụ frontend PR #11 (`976d013`), khớp 14 URL trong manifest. Nhóm đối chiếu mã API Handler, Normalizer và Outbound với [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8) ngày 17/12. Hai bài chạy lại dùng bộ kiểm thử [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) trên cùng bản ứng dụng. Phần phân trang của PR #12 chưa được triển khai trong lượt này.
 
 Trước khi chạy lại, nhờ người phụ trách đối chiếu SHA-256 của toàn bộ ZIP đang triển khai với gói phát hành tương ứng. Từ [thay đổi đóng gói `7080dcf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/7080dcf398ca0571d50b906138bef4da1a5eedbf/docs/hn19-outbound-integration.md), API Handler, Ingest và Outbound dùng chung mã Origin Guard. Chỉ so sánh `index.mjs` có thể bỏ sót thay đổi ở `origin-guard.mjs`. Ghi riêng phiên bản thực tế của từng hàm.
 
@@ -101,7 +101,9 @@ Tại B, lần lượt chọn từng kênh, nhập mã khách thử và nội du
 
 **Đọc lại trên cả ba kênh.** Từ 20:04 đến 20:05 (UTC+7), nhóm tải lại từng cuộc trò chuyện trên CloudFront. Mỗi cặp ảnh bên dưới gồm Portal và điện thoại trong Simulator. Đối chiếu mã trong câu hỏi và câu trả lời trên điện thoại. Ô soạn tin và mã gửi bên trái là giá trị cho lượt tiếp theo. Phiên đọc lại không gửi tin. Kết quả realtime ở bảng cuối mục được ghi trong lượt thử buổi sáng.
 
-**Thứ tự hiển thị trên bản PR #11.** Cả ba hội thoại đều có một tin đến và một tin đi. Portal xếp phản hồi trước câu hỏi vì thời gian trong khóa tin đi lấy từ đồng hồ máy gửi. Simulator xếp đúng theo `createdAt`. Với WebChat, phản hồi được tạo sau câu hỏi 4.194 ms nhưng mốc trong khóa sớm hơn 713 ms. Khi kiểm tra, đối chiếu riêng thứ tự, số tin và trạng thái `SENT`. Xem [bản sửa frontend](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/14) và xác nhận lại khi nhóm phát hành.
+**Thứ tự hiển thị trên bản PR #11.** Cả ba hội thoại đều có một tin đến và một tin đi. Portal xếp phản hồi trước câu hỏi vì thời gian trong khóa tin đi lấy từ đồng hồ máy gửi. Simulator xếp đúng theo `createdAt`. Với WebChat, phản hồi được tạo sau câu hỏi 4.194 ms nhưng mốc trong khóa sớm hơn 713 ms. Khi kiểm tra, đối chiếu riêng thứ tự, số tin và trạng thái `SENT`. Xem [bản sửa frontend](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/14).
+
+**Kiểm tra lại trên #14 (`7c272ab`).** Lúc 20:46 ngày 18/12/2026 (UTC+7), đăng nhập Cognito và mở lại ba hội thoại QA trên Portal qua CloudFront. Với WebChat, Shopee và Zalo, giao diện đều đặt câu hỏi trước phản hồi theo `createdAt`. Mỗi lịch sử có hai mã tin riêng, một phản hồi `SENT`, nội dung xem trước khớp và không còn tin chưa đọc. REST trả `200` và `no-store`. Lượt đọc này không gửi tin hoặc PATCH hội thoại. Các ảnh bên dưới ghi nhận bản #11 trước khi sửa. Giữ nguyên kết quả 13/17 của đợt thử trước.
 
 **WebChat**
 
