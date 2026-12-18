@@ -9,7 +9,8 @@ Bảng trong báo cáo ghi tên, mục đích, phụ thuộc, dữ liệu cần 
 [Bảng theo dõi 11 tài nguyên monitoring](report/evidence/5-6-manual-2026-12-18-monitoring.csv). Tất cả đang giữ để phục vụ demo và chờ duyệt. Thứ tự trong bảng là thứ tự xử lý riêng của monitoring. Khi dọn, ghi ngày xem lại, người kiểm tra, thời điểm kèm múi giờ, kết quả và minh chứng đã lọc cho từng dòng.
 
 - **Trước khi dừng nguồn ghi**, lưu riêng R1810 và R1809, hai email Normalizer ngày 14/12 và lịch sử Alarm. DLQ Alarm tạo ngày 17/12 vẫn cần kiểm chứng riêng.
-- **Trước khi kết thúc QA**, đối chiếu ba ca WebChat mô phỏng còn cần dữ liệu gồm MF-06 FAILED và MF-11 SENDING, UNKNOWN. Nhật Anh báo MF-08 Legacy đã đạt, cần lưu kết quả cùng lịch sử sau reload. Giữ log MF-10 ngày 18/12 từ 06:02 đến 06:04 UTC để Hoài Nam đối chiếu GAP C. Ảnh mở lại lúc 20:06 UTC+7 chỉ xác nhận lịch sử giao diện.
+- **Trước khi kết thúc QA**, đối chiếu ba ca WebChat mô phỏng còn cần dữ liệu gồm MF-06 FAILED và MF-11 SENDING, UNKNOWN. [MF-08 Legacy](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/89b774724c8cf9a651e4a56867a8bbb165394a35/docs/report/evidence/5-4-1-manual-2026-12-18-legacy-7c272ab.md) đã đạt. Giữ hội thoại ngày 15/12 ở `version=1` đến khi chốt QA. Bỏ phân công sẽ tăng phiên bản và không tái tạo được trạng thái thiếu `version`.
+- **MF-10**, giữ log ngày 18/12 từ 06:02 đến 06:04 UTC. Theo Nhật Anh, Normalizer xử lý tin thứ hai sau khi Outbound kết thúc 627 ms. Lượt này chưa tái hiện GAP C. Ảnh mở lại lúc 20:06 UTC+7 chỉ xác nhận lịch sử giao diện. Chờ Hoài Nam xác minh riêng trước khi chốt minh chứng.
 - **Trước khi dọn hosting**, Nhật Anh và Duy xác nhận gói phát hành đang dùng, đối chiếu #14 (`7c272ab`) và quyết định giữ từng bản khôi phục. Chưa có xác nhận lưu gói #14 trong bảng dưới.
 
 ## Frontend của Nhật Anh
