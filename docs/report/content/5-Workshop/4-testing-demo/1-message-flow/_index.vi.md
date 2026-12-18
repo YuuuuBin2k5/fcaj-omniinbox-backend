@@ -15,7 +15,7 @@ params:
 
 Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận nhìn thấy, rồi kiểm tra lại sau khi tải trang. **HTTP 200 với `QUEUED` chỉ xác nhận Ingest đã đưa yêu cầu vào hàng đợi.** Để kết luận tin đã đến, cần đối chiếu sự kiện WebSocket, nội dung hiển thị và lịch sử đã lưu.
 
-> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt 11/11 bài đã chạy trong bộ 17 bài. Xem mục 5 để phân biệt kết quả này với lượt #11.
+> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt 13/17 bài sau khi kiểm tra Telegram hai chiều. Bốn bài còn lại chờ dữ liệu QA. Mục 5 tách riêng kết quả của bản #11.
 
 > **Bản dùng cho 13 bài đã đạt tại Sydney, ngày 18/12/2026.** CloudFront phục vụ frontend PR #11 (`976d013`), khớp 14 URL trong manifest. Nhóm đối chiếu mã API Handler, Normalizer và Outbound với [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8) ngày 17/12. Hai bài chạy lại dùng bộ kiểm thử [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) trên cùng bản ứng dụng. Phần phân trang của PR #12 chưa được triển khai trong lượt này.
 
@@ -47,7 +47,7 @@ Nếu webhook Telegram trả 403, ghi MF-01 và MF-02 là bị chặn. Có thể
 
 ### Chạy Playwright trên AWS trong đợt thử đã duyệt
 
-Các bước MF bên dưới cũng có thể thực hiện thủ công. Nếu dùng [Playwright cho Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/README.md), kiểm tra đúng bản #11 theo mục 5.3.5 trước khi chạy. Bộ test mở hai phiên Cognito độc lập. Đăng nhập có thể làm thay đổi dấu đã đọc, còn gửi tin và PATCH sẽ ghi dữ liệu thật.
+Các bước MF bên dưới cũng có thể thực hiện thủ công. Nếu dùng [Playwright cho Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md), kiểm tra đúng bản đã phát hành theo mục 5.3.5 trước khi chạy. Bộ test mở hai phiên Cognito độc lập. Đăng nhập có thể làm thay đổi dấu đã đọc, còn gửi tin và PATCH sẽ ghi dữ liệu thật.
 
 1. Đặt `OMNI_MANIFEST` trỏ tới `build-manifest.json` khớp với bản đã triển khai. Bộ test kiểm tra hash và kích thước những tệp trình duyệt tải. Vẫn phải kiểm tra riêng 14 URL, cache, OAC và phiên bản Lambda.
 2. Nạp `OMNI_A_USER`, `OMNI_A_PASSWORD`, `OMNI_B_USER` và `OMNI_B_PASSWORD` vào môi trường tiến trình từ nơi lưu bí mật. Hai tài khoản thử phải khác nhau và đã hoàn tất đổi mật khẩu lần đầu. Không đưa giá trị vào câu lệnh, `VITE_*`, Git hoặc ảnh chụp.
@@ -61,7 +61,7 @@ Giữ một worker, không bật trace, video, ảnh chụp tự động, debug,
 
 ### Dữ liệu cần chuẩn bị
 
-Với WebChat chuẩn bị sẵn, dùng hội thoại thử riêng trong 50 hội thoại đầu. Chọn `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$`, tên hiển thị `QA <customerId>`. Không sửa trực tiếp DynamoDB để tạo ca. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/README.md) trước khi chọn dữ liệu.
+Với WebChat chuẩn bị sẵn, dùng hội thoại thử riêng trong 50 hội thoại đầu. Chọn `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$`, tên hiển thị `QA <customerId>`. Không sửa trực tiếp DynamoDB để tạo ca. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md) trước khi chọn dữ liệu.
 
 | Ca tự động | Điều kiện bổ sung |
 | --- | --- |
@@ -81,6 +81,8 @@ Từ tài khoản Telegram thử, gửi một mã mới tới bot. Dùng hội t
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-e2e.png" alt="Tin TEST lúc 06:02 trong hội thoại Telegram thật trên Portal, lượt MF-TG-01 của Duy" >}}
 
+**MF-01 trên #14.** Nhóm dùng lại chat thử riêng đã được trả về hàng chờ, chưa có chủ và không có tin chưa đọc. Lúc 21:28 ngày 18/12/2026 (UTC+7), hai Portal nhận cùng một `NEW_MESSAGE`, mỗi bên đúng một lần. Sau khi tải lại, cả hai cùng thấy một bản của tin mới, `OPEN`, phiên bản 8 và một tin chưa đọc. Xem mã đầu tiên trong cặp ảnh bên dưới. Việc tạo mới hội thoại cần một chat chưa từng liên hệ bot.
+
 ### MF-02. Portal trả lời Telegram
 
 Khi thử thủ công, tại A trả lời đúng hội thoại MF-01 bằng một câu tiếng Việt có dấu. Kiểm tra `POST /prod/messages/reply`, bản ghi `SENT` với `deliveredVia=telegram` và tin nhận được trên thiết bị Telegram. Với ca mới chưa có chủ, kiểm tra A nhận ca và trạng thái chuyển sang `IN_PROGRESS`. Đối chiếu sau khi tải lại. Socket Simulator của B không được nhận phản hồi Telegram.
@@ -92,6 +94,20 @@ Khi thử thủ công, tại A trả lời đúng hội thoại MF-01 bằng m�
 **Đọc lại trên Portal.** Lúc 20:06 ngày 18/12/2026 (UTC+7), nhóm mở lại hội thoại trên CloudFront và đối chiếu hai mã phản hồi với ảnh Telegram Desktop phía trên. Cả hai mã đều khớp. Mỗi ảnh được chụp ở một thời điểm riêng.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-portal-history.png" alt="Lịch sử Telegram trên Portal với hai phản hồi khớp mã lúc 09:28 và 09:30" >}}
+
+**MF-02 trên #14.** Lúc 21:29 (UTC+7), nhóm gửi mã thứ hai từ Telegram. A trả lời đúng một lần. API trả 200 với `SENT` và `deliveredVia=telegram`. So sánh hai mã tin đến và phản hồi có cùng mã thứ hai trên Telegram Desktop với lịch sử trên Portal. Ảnh Portal chụp lúc 21:31 sau khi đọc lại. Hai phản hồi cũ đã được làm mờ.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-desktop-14.png" alt="Telegram Desktop có hai mã QA mới và một phản hồi cho mã MF-02" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-portal-14.png" alt="Portal #14 hiển thị hai tin Telegram thật và một phản hồi đã gửi, ca đang xử lý" >}}
+
+| Sự kiện | Portal A | Portal B | Phiên bản | Chưa đọc |
+| --- | --- | --- | ---: | ---: |
+| MF-01 · `NEW_MESSAGE` | 21:28:06.123 | 21:28:06.119 | 8 | 1 |
+| MF-02 · `NEW_MESSAGE` | 21:29:25.736 | 21:29:25.750 | 9 | 2 |
+| MF-02 · `OUTBOUND_MESSAGE` | 21:29:30.093 | 21:29:30.094 | 11 | 0 |
+
+Giờ trong bảng lấy từ Chromium (UTC+7). Mỗi Portal nhận một frame cho mỗi mã tin. Phiên B còn có một socket chỉ nghe với `clientType=simulator`. Socket này không nhận sự kiện của ca Telegram trong thời gian theo dõi. Ingest giữ `ALLOW_SIMULATOR=false`. Sau khi tải lại cả hai Portal, mỗi bên hiển thị đúng ba tin mới. A phụ trách ca, trạng thái `IN_PROGRESS`.
 
 ### MF-03. WebChat, Shopee và Zalo
 
@@ -244,11 +260,11 @@ Mỗi dòng dành cho kết quả AWS thật của bản đã triển khai. Ghi 
 
 ### R1812 trên frontend #14
 
-Ngày 18/12/2026 (UTC+7), **cả 11 bài đã chạy đều đạt** trên CloudFront `7c272ab`. Lượt này gồm MF-03 trên ba kênh mô phỏng, MF-04, MF-05, MF-07, hai bài MF-08, MF-09, MF-10 và bài đổi chủ MF-11. Ba lỗi 409 đúng dự kiến xảy ra khi nhận ca, đánh dấu đã đọc và gửi phản hồi sau khi đổi chủ.
+Ngày 18/12/2026 (UTC+7), **cả 11 bài trong lượt đầu đều đạt** trên CloudFront `7c272ab`. Lượt này gồm MF-03 trên ba kênh mô phỏng, MF-04, MF-05, MF-07, hai bài MF-08, MF-09, MF-10 và bài đổi chủ MF-11. Ba lỗi 409 đúng dự kiến xảy ra khi nhận ca, đánh dấu đã đọc và gửi phản hồi sau khi đổi chủ.
 
 Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00:04 sau khi nhận đủ 51 tin. Lúc 21:00:14, kiểm tra lại thấy `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`. MF-09 kết thúc lúc 21:00:30 khi Simulator đã tắt.
 
-**Sáu bài chưa chạy trên #14.** MF-01 và MF-02 cần một lượt Telegram riêng. Trong 13 hội thoại QA WebChat đã kiểm tra, chưa tìm thấy dữ liệu phù hợp cho MF-06 (`FAILED`), MF-08 (thiếu `version`) và hai bài MF-11 (`SENDING`, `UNKNOWN`). Sau khi bổ sung [E01–E05 trên #14](../../3-manual-deployment/5-frontend/) lúc 21:16, công cụ ghi **11 PASS, 0 FAIL, 6 BLOCKED**. Không chạy lại các bài MF trong bước đối chiếu này. Không cộng kết quả giữa hai bản.
+**Kết quả sau hai lượt trên #14.** Sau khi xác nhận [E01–E05](../../3-manual-deployment/5-frontend/) lúc 21:16 và hoàn tất hai bài Telegram lúc 21:29, R1812 ghi **13 PASS, 0 FAIL, 4 BLOCKED**. Trong 13 hội thoại QA WebChat đã kiểm tra, chưa có dữ liệu phù hợp cho MF-06 (`FAILED`), MF-08 (thiếu `version`) và hai bài MF-11 (`SENDING`, `UNKNOWN`). Không cộng kết quả giữa hai bản.
 
 ### Kết quả trước đó trên frontend #11
 

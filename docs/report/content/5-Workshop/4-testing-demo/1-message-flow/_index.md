@@ -15,7 +15,7 @@ params:
 
 Follow one test message from submission to the recipient's screen, then reload the page and check the stored history. **HTTP 200 with `QUEUED` only confirms that Ingest placed the request on the queue.** To verify delivery, match the WebSocket event with the message on screen and the saved history.
 
-> **Frontend #14 in Sydney.** On 18 December 2026, R1812 passed all 11 selected tests in the 17-test suite. Section 5 separates this run from #11.
+> **Frontend #14 in Sydney.** On 18 December 2026, R1812 reached 13 passes out of 17 after the two Telegram checks. Four tests still need QA data. Section 5 lists the #11 results separately.
 
 > **Release used for the 13 passing Sydney tests on 18 December 2026.** CloudFront served frontend PR #11 (`976d013`), matching the manifest across 14 URLs. On 17 December the team compared API Handler, Normalizer and Outbound code with [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). The two reruns used the [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) test suite against the same application. The PR #12 pagination change was not deployed for this session.
 
@@ -47,7 +47,7 @@ If the Telegram webhook returns 403, record MF-01 and MF-02 as blocked. You can 
 
 ### Run Playwright on AWS during an approved test window
 
-You can also follow the MF steps below manually. For [Playwright on Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/README.md), first verify the #11 deployment as described in Section 5.3.5. The suite opens two independent Cognito sessions. Signing in can change read state, and sending messages or issuing PATCH requests writes live data.
+You can also follow the MF steps below manually. For [Playwright on Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md), first verify the deployed build as described in Section 5.3.5. The suite opens two independent Cognito sessions. Signing in can change read state, and sending messages or issuing PATCH requests writes live data.
 
 1. Point `OMNI_MANIFEST` to the `build-manifest.json` that matches the deployed release. The suite checks the hashes and sizes of files loaded by the browser. Verify all 14 URLs, cache settings, OAC and Lambda revisions separately.
 2. Load `OMNI_A_USER`, `OMNI_A_PASSWORD`, `OMNI_B_USER` and `OMNI_B_PASSWORD` from secure storage into the process environment. Use distinct test accounts that have completed the initial password change. Keep values out of command lines, `VITE_*`, Git and screenshots.
@@ -61,7 +61,7 @@ Keep one worker and the supplied reporter. Leave tracing, video, automatic scree
 
 ### Prepare the test data
 
-Choose separate WebChat test conversations within the first 50 entries for cases that require existing data. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Avoid direct DynamoDB edits. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/README.md) before selecting records.
+Choose separate WebChat test conversations within the first 50 entries for cases that require existing data. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Avoid direct DynamoDB edits. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md) before selecting records.
 
 | Automated case | Additional requirements |
 | --- | --- |
@@ -81,6 +81,8 @@ Send a fresh marker from the Telegram test account to the bot. Use a new convers
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-e2e.png" alt="The 06:02 TEST message in a real Telegram conversation in Portal during Duy’s MF-TG-01 run" >}}
 
+**MF-01 on #14.** The team reused a private test chat returned to the queue with no owner and zero unread messages. At 21:28 on 18 December 2026 (UTC+7), both Portals received the same `NEW_MESSAGE` exactly once. After reload, each showed one copy of the new message, `OPEN`, version 8 and one unread message. Look for the first marker in the two screenshots below. Testing conversation creation requires a chat that has never contacted the bot.
+
 ### MF-02. Reply to Telegram from Portal
 
 For the manual test, use A to reply in the MF-01 conversation using a Vietnamese sentence with diacritics. Check `POST /prod/messages/reply`, a `SENT` record with `deliveredVia=telegram` and the message received on the Telegram device. For a new unassigned conversation, check that A becomes the owner and the status changes to `IN_PROGRESS`. Verify again after reload. B's Simulator socket must not receive the Telegram reply.
@@ -92,6 +94,20 @@ For the manual test, use A to reply in the MF-01 conversation using a Vietnamese
 **Portal history.** At 20:06 on 18 December 2026 (UTC+7), the team reopened the conversation on CloudFront. Both reply markers match the Telegram Desktop capture above. The two screenshots were taken at different times.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-portal-history.png" alt="Portal history showing both matching Telegram replies at 09:28 and 09:30" >}}
+
+**MF-02 on #14.** At 21:29 (UTC+7), the team sent a second marker from Telegram. A replied once. The API returned 200 with `SENT` and `deliveredVia=telegram`. Match both inbound markers and the reply to the second marker in Telegram Desktop and Portal history. The Portal screenshot shows a readback at 21:31. The two older replies are blurred.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-desktop-14.png" alt="Telegram Desktop shows two new QA markers and a single reply to the MF-02 marker" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-portal-14.png" alt="Portal #14 shows two inbound Telegram messages, one sent reply and an in-progress conversation" >}}
+
+| Event | Portal A | Portal B | Version | Unread |
+| --- | --- | --- | ---: | ---: |
+| MF-01 · `NEW_MESSAGE` | 21:28:06.123 | 21:28:06.119 | 8 | 1 |
+| MF-02 · `NEW_MESSAGE` | 21:29:25.736 | 21:29:25.750 | 9 | 2 |
+| MF-02 · `OUTBOUND_MESSAGE` | 21:29:30.093 | 21:29:30.094 | 11 | 0 |
+
+The table uses Chromium receive times (UTC+7). Each Portal received one frame per message ID. Session B also had a passive socket with `clientType=simulator`. It received no events for the Telegram conversation during observation. Ingest kept `ALLOW_SIMULATOR=false`. Both Portals showed exactly three new messages after reload. A owned the conversation with status `IN_PROGRESS`.
 
 ### MF-03. WebChat, Shopee and Zalo
 
@@ -244,11 +260,11 @@ Use each row for actual AWS observations on the deployed release. Include the ti
 
 ### R1812 on frontend #14
 
-On 18 December 2026 (UTC+7), **all 11 selected tests passed** on CloudFront `7c272ab`. These covered MF-03 on three simulated channels, MF-04, MF-05, MF-07, two MF-08 cases, MF-09, MF-10 and the MF-11 ownership change. Three expected 409 responses occurred during simultaneous claims, a stale read update and a reply after reassignment.
+On 18 December 2026 (UTC+7), **all 11 tests in the first session passed** on CloudFront `7c272ab`. These covered MF-03 on three simulated channels, MF-04, MF-05, MF-07, two MF-08 cases, MF-09, MF-10 and the MF-11 ownership change. Three expected 409 responses occurred during simultaneous claims, a stale read update and a reply after reassignment.
 
 Simulator opened at 20:55:56 with authentication required throughout. It closed at 21:00:04 after all 51 messages arrived. A second check at 21:00:14 confirmed `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. MF-09 finished at 21:00:30 with Simulator disabled.
 
-**Six tests remain unrun on #14.** MF-01 and MF-02 require a separate Telegram session. The 13 WebChat QA conversations checked lacked suitable data for MF-06 (`FAILED`), MF-08 (missing `version`) and two MF-11 cases (`SENDING`, `UNKNOWN`). After adding [E01–E05 on #14](../../3-manual-deployment/5-frontend/) at 21:16, the acceptance tool recorded **11 PASS, 0 FAIL, 6 BLOCKED**. The MF tests were not repeated during this check. Keep the results for each release separate.
+**Results across both #14 sessions.** After [E01–E05](../../3-manual-deployment/5-frontend/) at 21:16 and the two Telegram tests at 21:29, R1812 recorded **13 PASS, 0 FAIL, 4 BLOCKED**. The 13 WebChat QA conversations checked lacked suitable data for MF-06 (`FAILED`), MF-08 (missing `version`) and two MF-11 cases (`SENDING`, `UNKNOWN`). Keep the results for each release separate.
 
 ### Earlier results on frontend #11
 
