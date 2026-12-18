@@ -1,6 +1,6 @@
 ---
 title: "Telegram & WebSocket"
-date: 2026-12-09
+date: 2026-12-18
 weight: 4
 chapter: false
 pre: " <b> 5.3.4 </b> "
@@ -35,7 +35,7 @@ Connect Telegram to OmniInbox in both directions and update conversations in the
 
    ![Stage prod showing Rate 20 Burst 40 throttling and active access logging](/images/5-Workshop/5-3-4/28-websocket-prod-stage-throttling-and-logging.png)
 4. **Test and hand over.** A `wscat` connection to `wss://…/prod` without a ticket returned HTTP `401` as expected. Share the WebSocket URL with the frontend owner, the `https://…/prod` management endpoint with the backend owner, and the API ID with the IAM owner. The API Gateway test screenshot is ready for inclusion in section 5.4.2.
-5. **Prepare the outbound Lambda.** Create `omni-outbound-sender` with 256 MB of memory and a 15-second timeout, then save all seven environment variables for DynamoDB, SSM (`TELEGRAM_TOKEN_SSM_PATH`, `ORIGIN_VERIFY_PARAM`), WebSocket, and `ALLOWED_ORIGIN` matching the CloudFront domain (`https://dm57eupshw0mv.cloudfront.net`). The configuration screenshots are included below. Verifying the deployed origin-guard package version and running the live reply test are pending integration.
+5. **Prepare the outbound Lambda.** Create `omni-outbound-sender` with 256 MB of memory and a 15-second timeout, then save all seven environment variables for DynamoDB, SSM (`TELEGRAM_TOKEN_SSM_PATH`, `ORIGIN_VERIFY_PARAM`), WebSocket, and `ALLOWED_ORIGIN` matching the CloudFront domain (`https://dm57eupshw0mv.cloudfront.net`). The deployed package includes `origin-guard.mjs` (synced in PR #7 `3e995b1`) and uses `omni-outbound-role` with `execute-api:ManageConnections` scoped to `zfvwpb2tz1/prod/POST/@connections/*`. Configuration screenshots are included below.
 
    ![Outbound Lambda creation form](/images/5-Workshop/5-3-4/06-lambda-outbound-sender-create-form.png)
 
@@ -50,12 +50,12 @@ Connect Telegram to OmniInbox in both directions and update conversations in the
 
 ## Tests after integration
 
-- **WebSocket.** Once both DynamoDB tables and `POST /ws-ticket` are ready, sign in and request a fresh ticket. Connect with it, send `{"action":"ping"}`, and check for `{"event":"PONG"}`. Try connecting with the consumed ticket, then separately try an unused ticket older than 60 seconds. Both attempts should be rejected. Check that the frontend obtains a fresh ticket when reconnecting.
-- **Telegram and outbound.** The webhook through CloudFront (`https://dm57eupshw0mv.cloudfront.net/prod/webhook/telegram`) is registered and verified with `getWebhookInfo` above. The next live test in section 5.4.1 sends a message from Telegram and replies from the portal, recording the incoming message in the portal, the reply in Telegram, and the `OUTBOUND` record in DynamoDB.
+- **WebSocket.** Missing-ticket rejection (`401`), valid ticket from `POST /prod/ws-ticket` with `{"action":"ping"}` returning `{"event":"PONG"}`, reused-ticket rejection (`401`), and expired-ticket rejection after 60 seconds (`401`) all passed and are recorded in section 5.4.2; real-time `CONVERSATION_UPDATED` delivery to the portal is recorded in section 5.4.1.
+- **Telegram and outbound.** The webhook through CloudFront (`https://dm57eupshw0mv.cloudfront.net/prod/webhook/telegram`) is registered and verified via `getWebhookInfo` above, missing/invalid webhook secret rejection (`403`) is verified in section 5.4.2, and live two-way Telegram messaging (`INBOUND` / `OUTBOUND`, `deliveredVia: "telegram"`, `status: "SENT"`) is verified in section 5.4.1.
 
 ## Evidence and conclusion
 
-Screenshots from 9 December 2026 and 17 December 2026 record the Lambda configurations, WebSocket API settings (20/40 throttling and access logging), `ALLOWED_ORIGIN` on the outbound function, and Telegram webhook registration through CloudFront. WebSocket verification (missing ticket 401, valid ticket + PONG, reused ticket 401, and expired ticket after 60 seconds 401) passed and is recorded in section 5.4.2; live two-way Telegram messaging evidence will be finalized in section 5.4.1.
+Screenshots from 9, 17, and 18 December 2026 confirm the Lambda configurations, Sydney IAM permissions, WebSocket API settings (20/40 throttling and access logging), `ALLOWED_ORIGIN` + `origin-guard.mjs` on the outbound function, and Telegram webhook registration through CloudFront. All WebSocket ticket tests, edge security tests E01–E05 + WH-01 (section 5.4.2), and live two-way Telegram tests (section 5.4.1) passed.
 
 ![WebSocket Lambda configuration](/images/5-Workshop/5-3-4/01-omni-ws-handler-config.png)
 
@@ -67,15 +67,23 @@ Screenshots from 9 December 2026 and 17 December 2026 record the Lambda configur
 
 ![Two-way communication on the default route](/images/5-Workshop/5-3-4/02-websocket-default-two-way.png)
 
-### Configuration and versions to verify in AWS
+### Verified IAM, Runtime, and Deployed Code in AWS
 
-The existing screenshot confirms the attached `omni-ws-role` and shows CloudWatch Logs permissions. Capture **IAM → Roles → omni-ws-role → Permissions → omni-ws-permissions** or the DynamoDB permissions in Lambda. Verify `PutItem` and `DeleteItem` on `OmniWSConnections` and `DeleteItem` on `OmniIdempotency`. Check that the ARNs match Sydney.
+The additional screenshots below (with AWS Account IDs redacted) confirm:
+- `omni-ws-handler` runs **Node.js 22.x**, **arm64**, handler `index.handler`, deployed package SHA256 `ebeITun61E1LFtRLkAf9itkgcqRE0S6Fm/qdmVH6588=`; `omni-ws-role` grants `PutItem`/`DeleteItem` on `OmniWSConnections` and `DeleteItem` on `OmniIdempotency` in Sydney (`ap-southeast-2`).
+- `omni-outbound-sender` runs **Node.js 22.x**, **arm64**, uses `omni-outbound-role` with `execute-api:ManageConnections` scoped to `zfvwpb2tz1/prod/POST/@connections/*`, and includes `origin-guard.mjs` alongside `index.mjs` (synced in PR #7 `3e995b1`).
 
-Capture **Code → Runtime settings** for both functions to verify Node.js 22.x, arm64, and `index.handler`. Capture **Configuration → Permissions** for the outbound execution role. Record the commit or ZIP checksum for `omni-ws-handler` after matching the deployed package. For `omni-outbound-sender`, record the version after uploading the package with the origin guard. Deployed code versions for both functions remain unverified.
+![omni-ws-handler code properties, SHA256, and Node.js 22.x arm64 runtime](/images/5-Workshop/5-3-4/09-lambda-ws-handler-code-properties-node22-arm64.png)
+
+![omni-ws-role DynamoDB permissions on OmniWSConnections and OmniIdempotency in Sydney](/images/5-Workshop/5-3-4/10-lambda-ws-handler-role-dynamodb-permissions.png)
 
 ![Outbound Lambda configuration](/images/5-Workshop/5-3-4/04-omni-outbound-sender-config.png)
 
 ![Outbound Lambda environment variables](/images/5-Workshop/5-3-4/05-omni-outbound-sender-env.png)
+
+![omni-outbound-role execute-api:ManageConnections permission on the Sydney WebSocket API](/images/5-Workshop/5-3-4/15-lambda-outbound-sender-role-manage-connections.png)
+
+![omni-outbound-sender source code in AWS Lambda with origin-guard.mjs](/images/5-Workshop/5-3-4/17-lambda-outbound-sender-source-with-origin-guard-file.png)
 
 ## Actual issues and resolutions
 
