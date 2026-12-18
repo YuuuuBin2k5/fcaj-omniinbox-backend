@@ -248,7 +248,7 @@ On 18 December 2026 (UTC+7), **all 11 selected tests passed** on CloudFront `7c2
 
 Simulator opened at 20:55:56 with authentication required throughout. It closed at 21:00:04 after all 51 messages arrived. A second check at 21:00:14 confirmed `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. MF-09 finished at 21:00:30 with Simulator disabled.
 
-**Six tests remain unrun on #14.** MF-01 and MF-02 require a separate Telegram session. The 13 WebChat QA conversations checked lacked suitable data for MF-06 (`FAILED`), MF-08 (missing `version`) and two MF-11 cases (`SENDING`, `UNKNOWN`). The acceptance tool still marks all 17 tests `BLOCKED` because this run lacks complete E01–E05 evidence. Keep the results for each release separate.
+**Six tests remain unrun on #14.** MF-01 and MF-02 require a separate Telegram session. The 13 WebChat QA conversations checked lacked suitable data for MF-06 (`FAILED`), MF-08 (missing `version`) and two MF-11 cases (`SENDING`, `UNKNOWN`). After adding [E01–E05 on #14](../../3-manual-deployment/5-frontend/) at 21:16, the acceptance tool recorded **11 PASS, 0 FAIL, 6 BLOCKED**. The MF tests were not repeated during this check. Keep the results for each release separate.
 
 ### Earlier results on frontend #11
 

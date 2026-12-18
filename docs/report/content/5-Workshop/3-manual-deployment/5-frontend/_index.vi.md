@@ -150,6 +150,28 @@ Ngày 17/12/2026, khoảng 20:17 (UTC+7), nhóm kiểm tra `/`, `/index.html` v�
 
 Lúc 20:44 (UTC+7), CloudFront hoàn tất invalidation cho `/` và `/index.html`. Cả `SGN50-P4` và `SYD3-P3` đều đạt 28/28 lượt kiểm tra (14 URL × 2 chế độ), không sai chính sách cache. S3 vẫn giữ 12 asset cũ. Tab mở từ trước và phiên mới đều tải được trang đăng nhập. Mở **Developer Tools → Network** trước khi đăng nhập để kiểm tra API.
 
+### E01–E05 trên frontend #14
+
+Tối 18/12/2026 (UTC+7), nhóm kiểm tra lại sau khi phát hành #14. Simulator vẫn tắt. Bản `7c272ab` đạt 28/28 lượt kiểm tra tệp tĩnh tại SGN50-P4.
+
+| Mốc | Quan sát trên AWS Sydney |
+| --- | --- |
+| E01 | CloudFront trả 200 và tệp khớp SHA-256. Truy cập trực tiếp S3 trả 403. OAC luôn ký SigV4. |
+| E02 | `/prod/*` đến đúng stage. GET thiếu phiên trả 401 JSON. Cùng URL với phiên hợp lệ trả 200. |
+| E03 | Đọc `/index.html` có User-Agent trả 200, thiếu User-Agent trả 403. CloudWatch ghi nhận một lượt chặn. |
+| E04 | Cùng JWT và GET danh sách qua CloudFront, trực tiếp REST rồi qua CloudFront lần nữa cho kết quả 200 → 403 → 200. |
+| E05 | Sau khi đổi tài khoản trên cùng tab, lần đọc đầu tiên đã thấy ca hoàn tất ở phiên bản 4. Sau khôi phục, hai phiên thấy `IN_PROGRESS`, phiên bản 5. |
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/04-e01-e03-powershell.png" alt="PowerShell kiểm tra S3, REST và hai GET CloudFront có và không có User-Agent lúc 14:11 UTC" >}}
+
+**Cách đọc E03 trên cấu hình hiện tại.** Mục 5.3.6 mô tả cấu hình ban đầu. Trên hệ thống này, `NoUserAgent_HEADER` đếm và gắn nhãn. Rule `block-no-user-agent-except-telegram-webhook` chặn yêu cầu có nhãn, trừ POST đúng đường dẫn `/prod/webhook/telegram`. Khi xem CloudWatch ở `us-east-1`, chọn Sum trong một phút. Lúc 14:11 UTC, trục trái ghi một lượt chặn và trục phải ghi một lượt đếm. Đây là hai chỉ số của cùng phép thử.
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/05-e03-cloudwatch.png" alt="CloudWatch AWS WAF ghi nhận một BlockedRequests ở rule riêng và một CountedRequests ở NoUserAgent_HEADER" >}}
+
+**Kiểm tra cache ở E05.** Trên một ca WebChat QA, A chuyển `IN_PROGRESS` sang `RESOLVED`, B đăng nhập và đọc lại, sau đó A khôi phục. Hai PATCH đều kèm phiên bản, người phụ trách và mốc tin cuối. Cả 11 GET và 2 PATCH đều trả 200, `no-store`, `Miss from cloudfront` và không có `Age`. Access log API Gateway khớp 16/16 mã yêu cầu của E04 và E05. Cờ xác thực Simulator vẫn bật.
+
+### Kiểm tra ứng dụng sau phát hành
+
 | Điểm kiểm tra | Kết quả cần thấy |
 | --- | --- |
 | Hộp thư | `GET /prod/conversations` trả JSON. Khi mở hội thoại, ký tự `#` trong ID được mã hóa thành `%23`. Client dùng `cache: "no-store"`. Đối chiếu thêm E05 để kiểm tra cache phía dịch vụ. |

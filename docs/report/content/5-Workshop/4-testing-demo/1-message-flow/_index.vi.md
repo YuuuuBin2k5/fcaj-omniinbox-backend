@@ -248,7 +248,7 @@ Ngày 18/12/2026 (UTC+7), **cả 11 bài đã chạy đều đạt** trên Cloud
 
 Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00:04 sau khi nhận đủ 51 tin. Lúc 21:00:14, kiểm tra lại thấy `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`. MF-09 kết thúc lúc 21:00:30 khi Simulator đã tắt.
 
-**Sáu bài chưa chạy trên #14.** MF-01 và MF-02 cần một lượt Telegram riêng. Trong 13 hội thoại QA WebChat đã kiểm tra, chưa tìm thấy dữ liệu phù hợp cho MF-06 (`FAILED`), MF-08 (thiếu `version`) và hai bài MF-11 (`SENDING`, `UNKNOWN`). Công cụ tổng hợp vẫn báo `BLOCKED` cho cả 17 bài do chưa đủ minh chứng E01–E05 trong lượt này. Không cộng kết quả giữa hai bản.
+**Sáu bài chưa chạy trên #14.** MF-01 và MF-02 cần một lượt Telegram riêng. Trong 13 hội thoại QA WebChat đã kiểm tra, chưa tìm thấy dữ liệu phù hợp cho MF-06 (`FAILED`), MF-08 (thiếu `version`) và hai bài MF-11 (`SENDING`, `UNKNOWN`). Sau khi bổ sung [E01–E05 trên #14](../../3-manual-deployment/5-frontend/) lúc 21:16, công cụ ghi **11 PASS, 0 FAIL, 6 BLOCKED**. Không chạy lại các bài MF trong bước đối chiếu này. Không cộng kết quả giữa hai bản.
 
 ### Kết quả trước đó trên frontend #11
 

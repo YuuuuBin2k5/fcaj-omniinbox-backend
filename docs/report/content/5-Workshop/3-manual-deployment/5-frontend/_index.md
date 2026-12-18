@@ -150,6 +150,28 @@ On 17 December 2026 at about 20:17 (UTC+7), the team checked `/`, `/index.html` 
 
 CloudFront completed invalidation of `/` and `/index.html` at 20:44 (UTC+7). Both `SGN50-P4` and `SYD3-P3` passed 28/28 checks (14 URLs × 2 modes) with no cache policy mismatches. S3 retained all 12 previous assets. Both an existing tab and a new browser session loaded the sign-in page. Open **Developer Tools → Network** before signing in to check API traffic.
 
+### E01–E05 on frontend #14
+
+On the evening of 18 December 2026 (UTC+7), the team repeated the checks after releasing #14. Simulator remained disabled. Build `7c272ab` passed all 28 static file checks at SGN50-P4.
+
+| Check | Observed on AWS Sydney |
+| --- | --- |
+| E01 | CloudFront returned 200 and the SHA-256 matched. S3 denied direct access with 403. OAC always signs using SigV4. |
+| E02 | `/prod/*` reached the correct stage. An unauthenticated GET returned 401 JSON. The same URL with a valid session returned 200. |
+| E03 | Reading `/index.html` with a User-Agent returned 200. Omitting it returned 403. CloudWatch recorded one block. |
+| E04 | The same JWT and list GET through CloudFront, directly to REST and through CloudFront again returned 200 → 403 → 200. |
+| E05 | After switching accounts in the same tab, the first read showed the resolved conversation at version 4. After restoration, both sessions showed `IN_PROGRESS` at version 5. |
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/04-e01-e03-powershell.png" alt="PowerShell checks S3, REST and CloudFront GET requests with and without a User-Agent at 14:11 UTC" >}}
+
+**Reading E03 on the current configuration.** Section 5.3.6 describes the initial setup. Here, `NoUserAgent_HEADER` counts and labels the request. The rule `block-no-user-agent-except-telegram-webhook` blocks labelled requests except POST to the exact path `/prod/webhook/telegram`. In CloudWatch, select Sum over one minute in `us-east-1`. At 14:11 UTC, the left axis shows one block and the right axis shows one count. Both metrics refer to the same check.
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/05-e03-cloudwatch.png" alt="AWS WAF in CloudWatch shows one BlockedRequests event for the custom rule and one CountedRequests event for NoUserAgent_HEADER" >}}
+
+**Cache checks in E05.** A changed a WebChat QA conversation from `IN_PROGRESS` to `RESOLVED`. B signed in and read it, then A restored it. Both PATCH requests included the expected version, assignee and last message time. All 11 GET and two PATCH responses returned 200 with `no-store`, `Miss from cloudfront` and no `Age`. API Gateway access logs matched all 16 request IDs across E04 and E05. Simulator authentication remained enabled.
+
+### Check the application after release
+
 | Check | Expected observation |
 | --- | --- |
 | Inbox | `GET /prod/conversations` returns JSON. When opening a conversation, `#` in its ID appears as `%23` in the path. The client uses `cache: "no-store"`. Check server-side caching separately in E05. |
