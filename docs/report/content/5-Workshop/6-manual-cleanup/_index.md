@@ -52,6 +52,19 @@ Apply both steps below to each row in Sydney.
 
 Vi reviews shared resources, CloudTrail, the log bucket, IAM and Billing. Hoài Nam covers REST, Lambda, event source mappings, SQS/DLQ, DynamoDB and backups. Duy covers the bot, WebSocket, outbound delivery and hosting. Nhật Anh covers stopping Simulator, preserving the frontend build and removing demo settings. Each owner records one row per resource in `docs/CleanUp.md`.
 
+### Frontend handoff before retiring hosting
+
+Nhật Anh retains the Sydney builds and evidence. Duy can retire hosting once grading ends, the team confirms it no longer needs the demo or rollback, and the owners reconcile all in-flight work.
+
+1. **End the test run.** Stop sending from Simulator and stop the test runners. Wait for outstanding requests to settle. If delivery is uncertain, check the history and the recipient before deciding whether to resend. Stop measurement and export the CSV from both tabs before signing out.
+2. **Close each session.** Sign out of each Portal session, close all Portal and Simulator tabs, and stop `npm run dev:aws` if running. Check that the test browser no longer sends webhooks, requests tickets or reconnects to WebSocket. Ask the Ingest owner to reload the configuration and confirm `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. Closing a browser only stops traffic from that machine.
+3. **Preserve the release.** Keep separate copies of PR #11 (`976d013`) and the #7 rollback (`6a1d087`), both manifests with public build inputs, cache metadata, sanitized CSV files and approved evidence. Verify the SHA-256 of each ZIP and each file inside it. Exclude browser profiles, session data and `.env` files from the handoff.
+4. **Remove demo settings.** Once the evidence is safe, remove test variables from the process and Sydney settings from the dedicated demo copy. Run `npm run dev` with `VITE_USE_MOCK=true` and check that it makes no requests to the Sydney API, Cognito or WebSocket. For a CDK test, build separately from that stack’s outputs.
+
+Record the stop time, archive custodian and retention decision in `docs/CleanUp.md`. Before removing S3 backups, Duy checks which object versions are needed for rollback.
+
+### Post-cleanup checks
+
 After cleanup, Trung Nam reconciles each name/ARN in the service console against the handoff inventory and tagged resources in Resource Groups/Tag Editor. Record **deleted**, **retain until…** or **still present**, with verification time, reviewer and evidence link. When Billing updates, Vi checks new charges by service and usage period. Record CDK environment cleanup separately in section 5.7.3.
 
 Deleting a Log Group permanently deletes its stored log events. Deleting an SNS Topic also deletes its subscriptions. [AWS CloudWatch Logs](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DeleteLogGroup.html) · [Amazon SNS](https://docs.aws.amazon.com/sns/latest/api/API_DeleteTopic.html)

@@ -52,6 +52,19 @@ Mỗi dòng dưới đây áp dụng cùng hai thao tác tại Sydney.
 
 Vi rà soát tài nguyên dùng chung, CloudTrail, log bucket, IAM và Billing. Hoài Nam bổ sung REST, Lambda, event source mapping, SQS/DLQ, DynamoDB và backup. Duy bổ sung bot, WebSocket, outbound và hosting. Nhật Anh bổ sung cách dừng Simulator, lưu frontend build và gỡ cấu hình demo. Mỗi owner ghi một dòng cho mỗi tài nguyên vào `docs/CleanUp.md`.
 
+### Bàn giao frontend trước khi dừng hosting
+
+Nhật Anh giữ bản build và minh chứng của môi trường Sydney. Duy chỉ dọn hosting khi nhóm đã kết thúc thời gian chấm, xác nhận không còn cần demo hoặc khôi phục và đối chiếu xong dữ liệu đang xử lý.
+
+1. **Kết thúc lượt thử.** Ngừng gửi từ Simulator và dừng các tiến trình kiểm thử. Chờ các yêu cầu đang xử lý có kết quả. Nếu chưa biết tin đã gửi hay chưa, đối chiếu lịch sử với người nhận trước khi quyết định gửi lại. Dừng đo và xuất CSV ở cả hai tab trước khi đăng xuất.
+2. **Đóng phiên.** Đăng xuất từng phiên Portal, đóng tất cả tab Portal và Simulator, dừng `npm run dev:aws` nếu đang chạy. Kiểm tra trình duyệt thử không còn gửi webhook, xin vé hoặc kết nối lại WebSocket. Nhờ người quản lý Ingest xác nhận `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true` sau khi tải lại cấu hình. Việc đóng trình duyệt chỉ ngừng lưu lượng từ máy đó.
+3. **Lưu bản phát hành.** Giữ riêng gói PR #11 (`976d013`) và gói khôi phục #7 (`6a1d087`), hai manifest, cấu hình công khai trong manifest, thông tin cache, CSV đã làm sạch và minh chứng đã duyệt. Đối chiếu SHA-256 của mỗi ZIP và từng tệp bên trong. Không lưu hồ sơ trình duyệt, thông tin phiên hay tệp `.env` cùng gói bàn giao.
+4. **Gỡ cấu hình thử.** Sau khi lưu đủ dữ liệu, gỡ biến thử của tiến trình và cấu hình Sydney khỏi bản sao dùng riêng cho demo. Kiểm tra `npm run dev` với `VITE_USE_MOCK=true` không gọi API, Cognito hoặc WebSocket của Sydney. Nếu chạy CDK, tạo bản build riêng từ đầu ra của stack đó.
+
+Ghi giờ ngừng thử, người giữ bản lưu và quyết định giữ hoặc dọn vào `docs/CleanUp.md`. Trước khi dọn bản lưu trên S3, Duy kiểm tra cả các phiên bản object dùng để khôi phục.
+
+### Kiểm tra sau khi dọn
+
 Sau ngày dọn, Trung Nam đối chiếu từng tên/ARN trong Console với bảng bàn giao và nguồn lực có tag trong Resource Groups/Tag Editor. Ghi kết quả **đã xóa**, **giữ đến ngày…** hoặc **còn sót**, kèm giờ kiểm tra, người kiểm tra và liên kết minh chứng. Khi Billing cập nhật, Vi đối chiếu chi phí mới theo dịch vụ và kỳ sử dụng. Ghi riêng kết quả dọn môi trường CDK ở mục 5.7.3.
 
 Xóa Log Group sẽ xóa vĩnh viễn các log event đã lưu. Xóa SNS Topic cũng xóa các subscription của Topic. [AWS CloudWatch Logs](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DeleteLogGroup.html) · [Amazon SNS](https://docs.aws.amazon.com/sns/latest/api/API_DeleteTopic.html)
