@@ -15,7 +15,7 @@ Follow a message from the sender to the WebSocket event in Portal, reload its hi
 
 ## 1. AWS test results
 
-On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (`7c272ab`) through CloudFront. The 17 Playwright tests recorded **14 PASS, 0 FAIL and 3 BLOCKED**. The three blocked tests require suitable QA conversations on AWS. Performance measurements and security checks are reported separately.
+On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (`7c272ab`) through CloudFront. The 17 Playwright tests recorded **16 PASS, 0 FAIL and 1 BLOCKED**. Only the MF-06 retry remains pending. Performance measurements and security checks are reported separately.
 
 | Section | Expected outcome | Observed result |
 | --- | --- | --- |
@@ -25,6 +25,8 @@ On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (
 | [5.4.4. Performance and demo video](4-performance-demo-video/) | Match each WebChat request to a Portal event and check Lambda duration. | R1810 on frontend #11 (`976d013`) matched all 20 sequential sends. REST p95 was 641.8 ms. Send-to-Portal p95 was 1,505 ms, compared with 700 ms in R1809. |
 
 **MF-08 passed all 3/3 tests.** At 21:55 on 18 December (UTC+7), the team tested a simulated WebChat conversation created on 15 December. The DynamoDB item initially lacked the `version` attribute. REST returned `0`. Portal A sent a single claim PATCH with `expectedVersion=0`. The API returned HTTP 200 and `version=1`. Portal B received `CONVERSATION_UPDATED` over WebSocket. After reload, both sessions showed the same assignee, `OPEN` status, one unread message and one bubble. The history stayed unchanged.
+
+**MF-11 passed all 3/3 tests.** In addition to reassignment, the team checked separate WebChat conversations with a `SENDING` or `UNKNOWN` message. In each test, Portal refreshed the history with GET, kept the message ID and status, showed one outbound bubble and issued no reply POST.
 
 ## 2. Check the evidence
 
@@ -52,6 +54,6 @@ On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (
 
 ## 4. Remaining checks
 
-- **QA data for R1812.** MF-06 requires a `FAILED` message eligible for retry. MF-11 requires separate conversations with `SENDING` and `UNKNOWN` messages.
-- **MF-10 · GAP C (PARTIAL).** The UI test passed. The 18 December DynamoDB read showed two inbound messages, one outbound message, `version=4` and `unreadCount=1`. The two reported processing timestamps were 627 ms apart, but no direct correlation key links both executions to the same conversation. The history screenshot and final state cannot establish whether the inbound write occurred between the Outbound read and write. Hoài Nam and Duy are investigating separately from the three blocked tests.
+- **MF-06 before retry.** The WebChat conversation was `OPEN` and unassigned with one unread message. The outbound message remained `FAILED`. The team saved the initial state. A single retry with the original message ID is pending.
+- **MF-10 · GAP C (PARTIAL).** The UI test passed. The 18 December DynamoDB read showed two inbound messages, one outbound message, `version=4` and `unreadCount=1`. The two reported processing timestamps were 627 ms apart, but no direct correlation key links both executions to the same conversation. The history screenshot and final state cannot establish whether the inbound write occurred between the Outbound read and write. Hoài Nam and Duy are investigating separately from MF-06.
 - **Handoff.** Complete the Cognito, assignment and sensitive data review evidence in section 5.4.2. Add the DLQ Alarm email in section 5.4.3 and the final demo video link in section 5.4.4.

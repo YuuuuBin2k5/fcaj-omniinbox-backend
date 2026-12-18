@@ -15,7 +15,7 @@ Trong phần này, bạn sẽ theo dõi một tin nhắn từ lúc gửi đến 
 
 ## 1. Kết quả kiểm thử trên AWS
 
-Ngày 18/12/2026, nhóm chạy bộ kiểm thử luồng tin nhắn R1812 trên frontend #14 (`7c272ab`) qua CloudFront. Trong 17 bài Playwright, **14 PASS, 0 FAIL và 3 BLOCKED**. Ba bài còn lại cần hội thoại QA phù hợp trên AWS. Các phép đo hiệu năng và kiểm tra bảo mật có kết quả riêng.
+Ngày 18/12/2026, nhóm chạy bộ kiểm thử luồng tin nhắn R1812 trên frontend #14 (`7c272ab`) qua CloudFront. Trong 17 bài Playwright, **16 PASS, 0 FAIL và 1 BLOCKED**. Chỉ còn MF-06 chờ thử lại tin gửi lỗi. Các phép đo hiệu năng và kiểm tra bảo mật có kết quả riêng.
 
 | Mục | Kết quả mong đợi | Kết quả ghi nhận |
 | --- | --- | --- |
@@ -25,6 +25,8 @@ Ngày 18/12/2026, nhóm chạy bộ kiểm thử luồng tin nhắn R1812 trên 
 | [5.4.4. Hiệu năng và video demo](4-performance-demo-video/) | Ghép từng yêu cầu WebChat với sự kiện nhận tại Portal và đối chiếu thời lượng Lambda. | R1810 trên frontend #11 (`976d013`) ghép đủ 20/20 tin gửi tuần tự. p95 REST là 641,8 ms. p95 từ lúc gửi đến Portal là 1.505 ms, so với 700 ms ở lượt R1809. |
 
 **MF-08 đạt 3/3.** Lúc 21:55 ngày 18/12 (UTC+7), nhóm kiểm tra hội thoại WebChat mô phỏng tạo ngày 15/12. Bản ghi DynamoDB ban đầu thiếu thuộc tính `version`, còn REST trả về `0`. Portal A gửi đúng một PATCH nhận ca với `expectedVersion=0`. API trả HTTP 200 và `version=1`. Portal B nhận `CONVERSATION_UPDATED` qua WebSocket. Sau khi tải lại, hai phiên cùng hiển thị đúng người phụ trách, trạng thái `OPEN`, một tin chưa đọc và một bong bóng. Lịch sử không thay đổi.
+
+**MF-11 đạt 3/3.** Ngoài ca đổi người phụ trách, nhóm kiểm tra hai hội thoại WebChat có tin ở trạng thái `SENDING` và `UNKNOWN`. Trong mỗi bài, Portal tải lại lịch sử bằng GET, giữ nguyên mã tin và trạng thái, chỉ hiển thị một bong bóng cho tin đi và không gửi POST reply.
 
 ## 2. Cách đối chiếu minh chứng
 
@@ -52,6 +54,6 @@ Ngày 18/12/2026, nhóm chạy bộ kiểm thử luồng tin nhắn R1812 trên 
 
 ## 4. Các trường hợp cần xác minh thêm
 
-- **Dữ liệu QA cho R1812.** MF-06 cần một tin `FAILED` đủ điều kiện retry. MF-11 cần hai hội thoại riêng có tin `SENDING` và `UNKNOWN`.
-- **MF-10 · GAP C (PARTIAL).** Giao diện đạt. Lần đọc DynamoDB ngày 18/12 ghi nhận hai tin vào, một tin đi, `version=4` và `unreadCount=1`. Hai mốc xử lý do nhóm ghi nhận cách nhau 627 ms nhưng chưa có khóa liên kết trực tiếp cả hai với cùng hội thoại. Ảnh lịch sử và trạng thái cuối chưa chứng minh tin đến được lưu giữa lần đọc và lần ghi của Outbound. Hoài Nam và Duy xác minh riêng, độc lập với ba bài đang chờ dữ liệu.
+- **MF-06 trước khi thử lại.** Hội thoại WebChat ở trạng thái `OPEN`, chưa có người phụ trách và có một tin chưa đọc. Tin đi vẫn là `FAILED`. Nhóm đã lưu trạng thái ban đầu và đang chờ kiểm tra một lần gửi lại với đúng mã tin gốc.
+- **MF-10 · GAP C (PARTIAL).** Giao diện đạt. Lần đọc DynamoDB ngày 18/12 ghi nhận hai tin vào, một tin đi, `version=4` và `unreadCount=1`. Hai mốc xử lý do nhóm ghi nhận cách nhau 627 ms nhưng chưa có khóa liên kết trực tiếp cả hai với cùng hội thoại. Ảnh lịch sử và trạng thái cuối chưa chứng minh tin đến được lưu giữa lần đọc và lần ghi của Outbound. Hoài Nam và Duy xác minh riêng, độc lập với MF-06.
 - **Bàn giao.** Bổ sung minh chứng Cognito, phân công và rà soát dữ liệu nhạy cảm ở mục 5.4.2, email của DLQ Alarm ở mục 5.4.3 và liên kết video demo hoàn chỉnh ở mục 5.4.4.
