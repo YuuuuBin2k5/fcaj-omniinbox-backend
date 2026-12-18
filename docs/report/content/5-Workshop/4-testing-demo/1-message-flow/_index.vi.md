@@ -75,19 +75,29 @@ Với WebChat chuẩn bị sẵn, dùng hội thoại thử riêng trong 50 hộ
 
 Từ tài khoản Telegram thử, gửi một mã mới tới bot. Dùng hội thoại mới và chưa mở để tránh tự đánh dấu đã đọc. Đối chiếu webhook, SQS, Normalizer và bản ghi DynamoDB với người phụ trách. Tại A, tìm `NEW_MESSAGE` có `direction=INBOUND`. Hội thoại mới có trạng thái `OPEN`, tăng `unreadCount` và không có nhãn **Mô phỏng**. Mở hội thoại, tải lại và kiểm tra chỉ có một tin cùng `messageId`.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-e2e.png" alt="Tin Telegram thử xuất hiện một lần trên Portal và đúng kênh, đã che danh tính người gửi" >}}
+**Telegram thật trên Portal.** Trong lượt MF-TG-01 của Duy lúc 06:02 ngày 18/12/2026 (UTC+7), tin `TEST` xuất hiện một lần dưới nhãn **Telegram · Thật**. Ảnh đã che thông tin nhận diện. Nhóm kiểm tra sự kiện và lịch sử sau khi tải lại trong lượt MF-01 riêng lúc 09:27.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-e2e.png" alt="Tin TEST lúc 06:02 trong hội thoại Telegram thật trên Portal, lượt MF-TG-01 của Duy" >}}
 
 ### MF-02. Portal trả lời Telegram
 
 Khi thử thủ công, tại A trả lời đúng hội thoại MF-01 bằng một câu tiếng Việt có dấu. Kiểm tra `POST /prod/messages/reply`, bản ghi `SENT` với `deliveredVia=telegram` và tin nhận được trên thiết bị Telegram. Với ca mới chưa có chủ, kiểm tra A nhận ca và trạng thái chuyển sang `IN_PROGRESS`. Đối chiếu sau khi tải lại. Socket Simulator của B không được nhận phản hồi Telegram.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-outbound-phone.png" alt="Mã thử trên Portal khớp với phản hồi nhận trên Telegram, đã che tên và ID" >}}
+**Phía nhận trên Telegram Desktop.** Ngày 18/12/2026 (UTC+7), thiết bị nhận phản hồi chính lúc 09:28. Lúc 09:30, nhóm gửi thêm một phản hồi với mã mới để kiểm tra sự kiện `OUTBOUND_MESSAGE` ở Portal thứ hai. Hai dòng trong ảnh tương ứng với hai lần gửi riêng.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-desktop-replies.png" alt="Telegram Desktop nhận hai phản hồi QA có mã khác nhau lúc 09:28 và 09:30" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-outbound-phone.png" alt="MF-02 · Đặt Portal cạnh Telegram để đối chiếu cùng một mã phản hồi, che tên và ID" >}}
 
 ### MF-03. WebChat, Shopee và Zalo
 
 Tại B, lần lượt chọn từng kênh, nhập mã khách thử và nội dung riêng, rồi bấm **Gửi tin mô phỏng**. Giữ nguyên hội thoại trên Simulator. Tại A, kiểm tra `NEW_MESSAGE` trước khi tải lại, nhãn **Mô phỏng** và đúng `conversationId`. Trả lời từ Portal. Tại B, kiểm tra `OUTBOUND_MESSAGE` trên socket `simulator` và một phản hồi trong đúng hội thoại. Đối chiếu `deliveredVia=simulator` và lịch sử sau khi tải lại. Ghi kết quả riêng cho cả ba kênh.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-simulator-channels-badge.png" alt="Tin mô phỏng và phản hồi cùng mã trên Portal và Simulator, có nhãn kênh tương ứng" >}}
+**Nhận diện kênh mô phỏng.** Trong [lượt đo R1810](../4-performance-demo-video/), tab gửi hiện nhãn **Mô phỏng** ở hội thoại WebChat và dòng `POST /simulator/webhook/webchat` trên bảng đo. Ảnh này chỉ minh họa chiều gửi WebChat. Để xác nhận cả hai chiều, đối chiếu phản hồi trong Simulator với tin đi trên Portal cho từng kênh.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-4/01-r1810-sender-rest.png" alt="Tab gửi R1810 với hội thoại WebChat mô phỏng và dòng POST webhook trong bảng đo" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-simulator-channels-badge.png" alt="MF-03 · Portal và Simulator hiển thị tin đến và phản hồi khớp mã, có nhãn Mô phỏng cho WebChat, Shopee và Zalo" >}}
 
 ### MF-04. Chống trùng theo khách hàng
 
@@ -182,13 +192,11 @@ Xác minh luồng tin nhắn hai chiều từ đầu đến cuối trên môi tr
 
 | Mã/kịch bản | Điều kiện và đầu vào | Kết quả mong đợi | Kết quả thực tế (18/12/2026) | Minh chứng |
 | --- | --- | --- | --- | --- |
-| **MF-TG-01 – Telegram thật chiều đến (Inbound)** | Nhắn tin `TEST` từ ứng dụng Telegram tới bot đã đăng ký webhook qua CloudFront | Tin lưu `OmniMessages` (`direction: INBOUND`, `status: RECEIVED`) và hiển thị tức thì trên Portal (`Telegram · Thật`) | **Đạt:** Portal hiển thị tin `TEST` (`06:02`, `Telegram · Thật`) và `OmniMessages` ghi nhận `INBOUND` / `RECEIVED` lúc `2026-12-17T23:02:51.000Z` | `5-4-1/01-telegram-inbound-portal-realtime.png`, `5-4-1/03-telegram-two-way-dynamodb-messages.png` |
+| **MF-TG-01 – Telegram thật chiều đến (Inbound)** | Nhắn tin `TEST` từ ứng dụng Telegram tới bot đã đăng ký webhook qua CloudFront | Tin lưu `OmniMessages` (`direction: INBOUND`, `status: RECEIVED`) và hiển thị tức thì trên Portal (`Telegram · Thật`) | **Đạt:** Portal hiển thị tin `TEST` (`06:02`, `Telegram · Thật`) và `OmniMessages` ghi nhận `INBOUND` / `RECEIVED` lúc `2026-12-17T23:02:51.000Z` | Ảnh Portal ở MF-01 (`01-telegram-inbound-e2e.png`), `5-4-1/03-telegram-two-way-dynamodb-messages.png` |
 | **MF-TG-02 – Cập nhật hội thoại thời gian thực (`CONVERSATION_UPDATED`)** | Nhân viên đăng nhập Cognito, mở kết nối WebSocket (`wss://.../prod?ticket=...`) và thao tác nhận ca / cập nhật hội thoại trên Portal | WebSocket đẩy frame JSON `{"event":"CONVERSATION_UPDATED",...}` tới client đang mở | **Đạt:** DevTools Network → WS Messages nhận frame `CONVERSATION_UPDATED` chứa `assignedAgent`, `status`, `unreadCount` lúc `06:05:15.460` | `5-4-1/02-websocket-conversation-updated.png` |
 | **MF-TG-03 – Telegram thật chiều đi (Outbound)** | Trả lời `Reply` từ Portal cho hội thoại Telegram thật | `omni-outbound-sender` gửi qua Telegram Bot API và ghi `OmniMessages` (`direction: OUTBOUND`, `status: SENT`, `deliveredVia: "telegram"`) | **Đạt:** `OmniMessages` ghi nhận `OUTBOUND` / `SENT` / `deliveredVia: "telegram"` / `content: "Reply"` lúc `2026-12-17T23:04:04.311Z` | `5-4-1/03-telegram-two-way-dynamodb-messages.png` |
 
 Duy thực hiện ba bước trên trong một lượt riêng từ 06:02 đến 06:05 ngày 18/12/2026 (UTC+7). Các mốc kết thúc bằng `Z` trong bảng là giờ UTC. Ba bước này không cộng thêm vào 17 bài MF. Ảnh WebSocket ghi nhận `CONVERSATION_UPDATED`. Nhóm xác nhận `OUTBOUND_MESSAGE` trên Portal thứ hai trong lượt MF-02 sau 09:25.
-
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-portal-realtime.png" alt="Portal OmniInbox hiển thị tin nhắn Telegram thật chiều đến (TEST) trên bản FE PR #11" >}}
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/02-websocket-conversation-updated.png" alt="DevTools WebSocket Messages ghi nhận sự kiện CONVERSATION_UPDATED thời gian thực" >}}
 

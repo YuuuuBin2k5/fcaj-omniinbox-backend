@@ -11,7 +11,7 @@ params:
   report_section: "5.3.5"
 ---
 
-<!-- Owner: Nhật Anh. Contributor: Duy. Keep this draft until the screenshots in static/images/5-Workshop/5-3-5/ and both language editions have been reviewed. -->
+<!-- Owner: Nhật Anh. Contributor: Duy. Keep this draft until the team reviews the screenshots and both editions. -->
 
 Run **Agent Portal** and **Customer Simulator** locally, configure Amazon Cognito sign-in, then build the frontend for Sydney (`ap-southeast-2`). Telegram is the only live channel. Shopee, Zalo and WebChat carry the **Mô phỏng** (simulated) badge even when AWS processes their messages.
 
@@ -82,7 +82,9 @@ VITE_ENABLE_FAULT_UI=false
 
 When the team authorizes access to the live AWS environment, run `npm run dev:aws` and open `http://127.0.0.1:5174/#login`. Select **Đăng nhập** (sign in). If the first sign-in returns `NEW_PASSWORD_REQUIRED`, enter a new password that meets the pool policy and select **Đổi mật khẩu** (change password). Check the inbox. Portal prefers a non-UUID `cognito:username`, then uses the email if available. Compare this identity with `assignedAgent` when claiming a conversation.
 
-{{< workshop-screenshot src="images/5-Workshop/5-3-5/01-cognito-login-success.png" alt="Inbox after successful Cognito sign-in with account details and conversation data hidden" >}}
+**After sign-in.** Check the inbox and the **Trực tuyến** (online) indicator. The screenshot shows the receiving Portal on CloudFront after Cognito sign-in during [run R1810](../../4-testing-demo/4-performance-demo-video/) on 18 December 2026. The search limits the list to the simulated WebChat test conversation.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-4/02-r1810-portal-ws.png" alt="Inbox after Cognito sign-in with the online indicator and the R1810 simulated WebChat conversation" >}}
 
 ## 4. Build and hand off the frontend
 
@@ -103,7 +105,11 @@ npm run build
 
 The `prebuild` hook runs `scripts/check-env.mjs`. It checks mock mode, required fields, the CloudFront REST URL, the `wss://` prefix and selected secret variable names. If the Simulator route warning appears, verify the route described above. Inspect the compiled endpoints and flags as well. `check-env OK` confirms only the local configuration checks.
 
-{{< workshop-screenshot src="images/5-Workshop/5-3-5/02-production-build-check-env.png" alt="npm run build output showing check-env and the Vite dist files without sensitive values" >}}
+**Rebuilding PR #11 on 18 December 2026.** The team built `976d013` in a separate directory with Node.js 22.21.0, npm 11.6.2 and Vite 6.4.6. All 87 unit tests passed. After `npm run build`, the team separately compared each file’s size and SHA-256 with `build-manifest.json`. All **13/13 files** matched the release. This check produced local files only.
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/02-production-build-check-env.png" alt="Terminal for 976d013 showing the Simulator route warning, check-env OK, Vite output and 13 of 13 dist files matching the manifest" >}}
+
+**If bundle names differ from the manifest**, check empty variables too. When the team omitted `VITE_AUTH_HEADER_PREFIX=`, several JavaScript filenames changed even though `check-env` passed. Keep the empty assignment in the environment file and use the release’s exact set of variables. PR #11 used the default agent list with no additional `VITE_AGENT_LIST` setting.
 
 ### Identify the release and rollback packages
 
@@ -148,7 +154,15 @@ With this handoff, use `python verify.py baseline --live` before the switch or a
 | WebSocket | `POST /prod/ws-ticket` issues a single-use ticket. The `wss://` connection opens and Portal displays **Trực tuyến** (online). On reconnect the client requests a new ticket and refreshes the list and open conversation. |
 | Navigation and session | Reload `#inbox` and `#simulator`. Sign out, switch accounts and verify that the previous session's data disappears. Preserve REST error status and JSON by avoiding a global 403/404 fallback to `index.html`. |
 
-{{< workshop-screenshot src="images/5-Workshop/5-3-5/03-cloudfront-portal-network.png" alt="Portal on CloudFront showing Trực tuyến and successful REST requests with authorization headers and ticket URLs hidden" >}}
+**Check the frontend assets.** Duy’s screenshot from [Section 5.3.6](../6-s3-cloudfront-waf/) shows the browser loading JavaScript and CSS for PR #11 through CloudFront.
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-6/69-hn19-browser-network-pr11-assets.png" alt="Network panel showing the HTML document and PR #11 JavaScript and CSS assets served through CloudFront" >}}
+
+**Check REST in Portal.** Sign in on the CloudFront domain and confirm that the inbox shows **Trực tuyến** (online). In DevTools, select **Network → Fetch/XHR**, filter by `/prod/conversations` and click **Đồng bộ danh sách** (refresh list) in Portal. Verify status **200** on the `conversations?limit=50` row. Close request details and hide ticket URLs before taking a screenshot.
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/03-cloudfront-portal-network.png" alt="CloudFront Portal online with the R1810 simulated WebChat conversation. Network shows HTTP 200 for conversations?limit=50" >}}
+
+On 18 December 2026 at 19:37:49 (UTC+7), `GET /prod/conversations?limit=50` returned HTTP 200. The team separately confirmed JSON and `Cache-Control: no-store`. The R1810 search filters only the visible list. The team left conversations unopened and sent no messages during this check. The **Time** column measures the individual request shown. See [Section 5.4.4](../../4-testing-demo/4-performance-demo-video/) for p50/p95.
 
 If REST returns HTML, check the `/prod/*` behavior, stage path and CloudFront error pages. For an HTTP 400 on PATCH, check the loaded JavaScript and the `expectedVersion` field. For a Simulator 403, compare the response with the Ingest configuration and WAF logs before diagnosing the cause.
 

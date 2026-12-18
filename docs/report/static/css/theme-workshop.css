@@ -253,3 +253,14 @@ div.notices.info p {
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
+/* Keep wide evidence tables scrollable within their workshop section. */
+body:is([data-url$="/5-frontend/"], [data-url$="/1-message-flow/"], [data-url$="/4-performance-demo-video/"]) #body-inner table {
+  display: block;
+  overflow-x: auto;
+}
+
+body:is([data-url$="/5-frontend/"], [data-url$="/1-message-flow/"], [data-url$="/4-performance-demo-video/"]) #body-inner :not(pre) > code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -75,19 +75,29 @@ Choose separate WebChat test conversations within the first 50 entries for cases
 
 Send a fresh marker from the Telegram test account to the bot. Use a new conversation and leave it unopened to avoid automatic mark-read. Work with the service owner to correlate the webhook, SQS, Normalizer and DynamoDB record. In A, look for `NEW_MESSAGE` with `direction=INBOUND`. The new conversation has status `OPEN`, an increased `unreadCount` and no **Mô phỏng** badge. Open it, reload and confirm exactly one message with the same `messageId`.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-e2e.png" alt="One test Telegram message on the correct Portal channel with sender information hidden" >}}
+**Real Telegram message in Portal.** In Duy’s MF-TG-01 run at 06:02 on 18 December 2026 (UTC+7), `TEST` appears once under **Telegram · Thật** (real Telegram). Identifying details are masked. The team checked the event and reloaded history in a separate MF-01 run at 09:27.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-e2e.png" alt="The 06:02 TEST message in a real Telegram conversation in Portal during Duy’s MF-TG-01 run" >}}
 
 ### MF-02. Reply to Telegram from Portal
 
 For the manual test, use A to reply in the MF-01 conversation using a Vietnamese sentence with diacritics. Check `POST /prod/messages/reply`, a `SENT` record with `deliveredVia=telegram` and the message received on the Telegram device. For a new unassigned conversation, check that A becomes the owner and the status changes to `IN_PROGRESS`. Verify again after reload. B's Simulator socket must not receive the Telegram reply.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-outbound-phone.png" alt="Matching test marker in Portal and the Telegram reply with names and IDs obscured" >}}
+**Receipt on Telegram Desktop.** On 18 December 2026 (UTC+7), the device received the main reply at 09:28. At 09:30 the team sent a second reply with a new marker to check `OUTBOUND_MESSAGE` in the other Portal session. The two rows represent two separate sends.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-desktop-replies.png" alt="Telegram Desktop showing two distinct QA replies at 09:28 and 09:30" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-outbound-phone.png" alt="MF-02 · Portal and Telegram side by side with the same reply marker and identifying details hidden" >}}
 
 ### MF-03. WebChat, Shopee and Zalo
 
 In B, select each channel in turn, enter a test customer ID and distinct message, then select **Gửi tin mô phỏng** (send simulated message). Keep that conversation open in Simulator. In A, verify `NEW_MESSAGE` before reloading, the **Mô phỏng** badge and the correct `conversationId`. Reply from Portal. In B, check for `OUTBOUND_MESSAGE` on the `simulator` socket and one reply in the correct conversation. Verify `deliveredVia=simulator` and the history after reload. Record each channel separately.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-simulator-channels-badge.png" alt="Matching simulated message and reply in Portal and Simulator with the corresponding channel badges" >}}
+**Identify a simulated channel.** During [run R1810](../4-performance-demo-video/), the sending tab displayed the **Mô phỏng** (simulated) badge on the WebChat conversation and the `POST /simulator/webhook/webchat` row in the metrics panel. This screenshot illustrates only the WebChat send step. To verify both directions, match each channel’s reply in Simulator to its outbound message in Portal.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-4/01-r1810-sender-rest.png" alt="R1810 sender showing the simulated WebChat conversation and the webhook POST row in the metrics panel" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-simulator-channels-badge.png" alt="MF-03 · Portal and Simulator showing matching messages and replies with simulated channel badges for WebChat, Shopee and Zalo" >}}
 
 ### MF-04. Deduplicate by customer
 
@@ -182,13 +192,11 @@ Verify end-to-end two-way messaging on the AWS `manual-demo` environment (Sydney
 
 | ID/scenario | Preconditions and input | Expected result | Actual result (18 Dec 2026) | Evidence |
 | --- | --- | --- | --- | --- |
-| **MF-TG-01 – Real Telegram Inbound** | Send `TEST` from the Telegram app to the bot configured with the CloudFront webhook | Stored in `OmniMessages` (`direction: INBOUND`, `status: RECEIVED`) and displayed in real time on the Portal (`Telegram · Thật`) | **Pass:** Portal displayed `TEST` (`06:02`, `Telegram · Thật`) and `OmniMessages` recorded `INBOUND` / `RECEIVED` at `2026-12-17T23:02:51.000Z` | `5-4-1/01-telegram-inbound-portal-realtime.png`, `5-4-1/03-telegram-two-way-dynamodb-messages.png` |
+| **MF-TG-01 – Real Telegram Inbound** | Send `TEST` from the Telegram app to the bot configured with the CloudFront webhook | Stored in `OmniMessages` (`direction: INBOUND`, `status: RECEIVED`) and displayed in real time on the Portal (`Telegram · Thật`) | **Pass:** Portal displayed `TEST` (`06:02`, `Telegram · Thật`) and `OmniMessages` recorded `INBOUND` / `RECEIVED` at `2026-12-17T23:02:51.000Z` | Portal screenshot under MF-01 (`01-telegram-inbound-e2e.png`), `5-4-1/03-telegram-two-way-dynamodb-messages.png` |
 | **MF-TG-02 – Real-time conversation update (`CONVERSATION_UPDATED`)** | Authenticated agent connected to WebSocket (`wss://.../prod?ticket=...`) claims or updates the conversation in the Portal | WebSocket pushes `{"event":"CONVERSATION_UPDATED",...}` to connected clients | **Pass:** DevTools Network → WS Messages received `CONVERSATION_UPDATED` with `assignedAgent`, `status`, and `unreadCount` at `06:05:15.460` | `5-4-1/02-websocket-conversation-updated.png` |
 | **MF-TG-03 – Real Telegram Outbound** | Reply `Reply` from the Portal to the Telegram conversation | `omni-outbound-sender` delivers via Telegram Bot API and persists `OmniMessages` (`direction: OUTBOUND`, `status: SENT`, `deliveredVia: "telegram"`) | **Pass:** `OmniMessages` recorded `OUTBOUND` / `SENT` / `deliveredVia: "telegram"` / `content: "Reply"` at `2026-12-17T23:04:04.311Z` | `5-4-1/03-telegram-two-way-dynamodb-messages.png` |
 
 Duy recorded these three steps in a separate run from 06:02 to 06:05 on 18 December 2026 (UTC+7). Timestamps ending in `Z` use UTC. The three steps do not add to the 17 MF tests. The WebSocket screenshot shows `CONVERSATION_UPDATED`. The team verified `OUTBOUND_MESSAGE` on the second Portal during MF-02 after 09:25.
-
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-portal-realtime.png" alt="OmniInbox Portal showing real inbound Telegram message (TEST) on FE PR #11" >}}
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/02-websocket-conversation-updated.png" alt="Browser DevTools WebSocket Messages capturing real-time CONVERSATION_UPDATED event" >}}
 
