@@ -15,6 +15,486 @@ CloudWatch and SNS help the team detect failures during message processing. AWS 
 
 <!-- Trung Nam owns 5.3.7. Insert verified steps and screenshots for log groups, retention, REST/WS access logging, the [NORMALIZER_FAILURE] filter, both alarms and SNS subscription confirmation here. Vi owns the CloudTrail section below. -->
 
+## Monitor message processing with Amazon CloudWatch and Amazon SNS {#monitoring}
+
+### 1. Create five Lambda log groups {#lambda-log-groups}
+
+In this section, you will create CloudWatch log groups for the five core OmniInbox Lambda functions and set a seven-day retention period.
+
+#### Open Amazon CloudWatch
+
+1. Open the [AWS Management Console](https://console.aws.amazon.com/). Enter <code data-copy>CloudWatch</code> in the search bar at the top of the page. Under **Services**, choose **CloudWatch**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-01-cw-search.png" alt="The CloudWatch result under Services in the AWS Console" >}}
+
+2. In the upper-right corner, check that the Region is **Asia Pacific (Sydney)** (<code data-copy>ap-southeast-2</code>). In the left navigation pane, expand **Logs** and choose **Log Management**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-02-cw-logs.png" alt="The Sydney Region and Log Management in the navigation pane" >}}
+
+#### Log group names for the five Lambda functions
+
+| Lambda | Log group | Retention |
+| --- | --- | --- |
+| <code data-copy>omni-api-handler</code> | <code data-copy>/aws/lambda/omni-api-handler</code> | **1 week** |
+| <code data-copy>omni-message-normalizer</code> | <code data-copy>/aws/lambda/omni-message-normalizer</code> | **1 week** |
+| <code data-copy>omni-outbound-sender</code> | <code data-copy>/aws/lambda/omni-outbound-sender</code> | **1 week** |
+| <code data-copy>omni-webhook-ingest</code> | <code data-copy>/aws/lambda/omni-webhook-ingest</code> | **1 week** |
+| <code data-copy>omni-ws-handler</code> | <code data-copy>/aws/lambda/omni-ws-handler</code> | **1 week** |
+
+#### Create the omni-webhook-ingest Log Group {#log-group-webhook-ingest}
+
+1. On the **Log groups** tab, choose **Create log group** in the upper-right corner.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-03-cw-create.png" alt="The Create log group button in the upper-right corner" >}}
+
+2. In **Log group name**, enter <code data-copy>/aws/lambda/omni-webhook-ingest</code>. Check that the part after <code data-copy>/aws/lambda/</code> matches the function name in the table.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-04-cw-name.png" alt="The Log group name field for the omni-webhook-ingest function" >}}
+
+3. Below the group name field, open **Retention setting**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-05-cw-retention-menu.png" alt="The Retention setting dropdown below the group name" >}}
+
+4. Choose **1 week (7 days)** to set a seven-day retention period.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-06-cw-retention-week.png" alt="The 1 week (7 days) option in the retention list" >}}
+
+5. Check that **Retention setting** is **1 week (7 days)** and **Log class** is **Standard**. Leave **KMS key ARN** blank and keep **Deletion protection** at its default setting.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-07-cw-class.png" alt="The form showing seven-day retention, Standard, the KMS field, and Deletion protection" >}}
+
+6. Scroll to the bottom of the form and choose **Create**. When you return to the **Log groups** tab, find <code data-copy>/aws/lambda/omni-webhook-ingest</code> in the list.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-08-cw-submit.png" alt="The Create button at the bottom of the log group form" >}}
+
+#### Create the omni-api-handler Log Group {#log-group-api-handler}
+
+1. On the **Log groups** tab, choose **Create log group** in the upper-right corner.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-03-cw-create.png" alt="The Create log group button in the upper-right corner" >}}
+
+2. In **Log group name**, enter <code data-copy>/aws/lambda/omni-api-handler</code>. Check that the part after <code data-copy>/aws/lambda/</code> matches the function name in the table.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-api-handler-02-name.png" alt="The Log group name field for the omni-api-handler function" >}}
+
+3. Below the group name field, open **Retention setting**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-api-handler-03-retention.png" alt="The Retention setting dropdown below the group name" >}}
+
+4. Choose **1 week (7 days)** to set a seven-day retention period.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-api-handler-04-seven-days.png" alt="The 1 week (7 days) option in the retention list" >}}
+
+5. Check that **Retention setting** is **1 week (7 days)** and **Log class** is **Standard**. Leave **KMS key ARN** blank and keep **Deletion protection** at its default setting.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-api-handler-05-standard.png" alt="The form showing seven-day retention, Standard, the KMS field, and Deletion protection" >}}
+
+6. Scroll to the bottom of the form and choose **Create**. When you return to the **Log groups** tab, find <code data-copy>/aws/lambda/omni-api-handler</code> in the list.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-api-handler-06-submit.png" alt="The Create button at the bottom of the log group form" >}}
+
+#### Create the omni-message-normalizer Log Group {#log-group-message-normalizer}
+
+1. On the **Log groups** tab, choose **Create log group** in the upper-right corner.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-03-cw-create.png" alt="The Create log group button in the upper-right corner" >}}
+
+2. In **Log group name**, enter <code data-copy>/aws/lambda/omni-message-normalizer</code>. Check that the part after <code data-copy>/aws/lambda/</code> matches the function name in the table.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-message-normalizer-02-name.png" alt="The Log group name field for the omni-message-normalizer function" >}}
+
+3. Below the group name field, open **Retention setting**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-message-normalizer-03-retention.png" alt="The Retention setting dropdown below the group name" >}}
+
+4. Choose **1 week (7 days)** to set a seven-day retention period.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-message-normalizer-04-seven-days.png" alt="The 1 week (7 days) option in the retention list" >}}
+
+5. Check that **Retention setting** is **1 week (7 days)** and **Log class** is **Standard**. Leave **KMS key ARN** blank and keep **Deletion protection** at its default setting.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-message-normalizer-05-standard.png" alt="The form showing seven-day retention, Standard, the KMS field, and Deletion protection" >}}
+
+6. Scroll to the bottom of the form and choose **Create**. When you return to the **Log groups** tab, find <code data-copy>/aws/lambda/omni-message-normalizer</code> in the list.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-message-normalizer-06-submit.png" alt="The Create button at the bottom of the log group form" >}}
+
+#### Create the omni-outbound-sender Log Group {#log-group-outbound-sender}
+
+1. On the **Log groups** tab, choose **Create log group** in the upper-right corner.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-03-cw-create.png" alt="The Create log group button in the upper-right corner" >}}
+
+2. In **Log group name**, enter <code data-copy>/aws/lambda/omni-outbound-sender</code>. Check that the part after <code data-copy>/aws/lambda/</code> matches the function name in the table.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-outbound-sender-02-name.png" alt="The Log group name field for the omni-outbound-sender function" >}}
+
+3. Below the group name field, open **Retention setting**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-outbound-sender-03-retention.png" alt="The Retention setting dropdown below the group name" >}}
+
+4. Choose **1 week (7 days)** to set a seven-day retention period.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-outbound-sender-04-seven-days.png" alt="The 1 week (7 days) option in the retention list" >}}
+
+5. Check that **Retention setting** is **1 week (7 days)** and **Log class** is **Standard**. Leave **KMS key ARN** blank and keep **Deletion protection** at its default setting.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-outbound-sender-05-standard.png" alt="The form showing seven-day retention, Standard, the KMS field, and Deletion protection" >}}
+
+6. Scroll to the bottom of the form and choose **Create**. When you return to the **Log groups** tab, find <code data-copy>/aws/lambda/omni-outbound-sender</code> in the list.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-outbound-sender-06-submit.png" alt="The Create button at the bottom of the log group form" >}}
+
+#### Create the omni-ws-handler Log Group {#log-group-ws-handler}
+
+1. On the **Log groups** tab, choose **Create log group** in the upper-right corner.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-03-cw-create.png" alt="The Create log group button in the upper-right corner" >}}
+
+2. In **Log group name**, enter <code data-copy>/aws/lambda/omni-ws-handler</code>. Check that the part after <code data-copy>/aws/lambda/</code> matches the function name in the table.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-ws-handler-02-name.png" alt="The Log group name field for the omni-ws-handler function" >}}
+
+3. Below the group name field, open **Retention setting**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-ws-handler-03-retention.png" alt="The Retention setting dropdown below the group name" >}}
+
+4. Choose **1 week (7 days)** to set a seven-day retention period.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-ws-handler-04-seven-days.png" alt="The 1 week (7 days) option in the retention list" >}}
+
+5. Check that **Retention setting** is **1 week (7 days)** and **Log class** is **Standard**. Leave **KMS key ARN** blank and keep **Deletion protection** at its default setting.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-ws-handler-05-standard.png" alt="The form showing seven-day retention, Standard, the KMS field, and Deletion protection" >}}
+
+6. Scroll to the bottom of the form and choose **Create**. When you return to the **Log groups** tab, find <code data-copy>/aws/lambda/omni-ws-handler</code> in the list.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-ws-handler-06-submit.png" alt="The Create button at the bottom of the log group form" >}}
+
+#### Verify the log groups
+
+1. After creating all five groups, return to the **Log groups** tab and enter <code data-copy>/aws/lambda/omni-</code> in the filter box. Compare the five matches with the names in the table.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-09-cw-filter.png" alt="The OmniInbox prefix filter and five matching log groups" >}}
+
+2. Check the **Retention** column. All five rows should show **1 week**. Check the **Log class** column to confirm that all five groups use **Standard**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-10-cw-result.png" alt="The five Lambda log groups and the 1 week retention setting for each" >}}
+
+### 2. Create a topic and subscription in Amazon SNS {#sns-alerts}
+
+Create a topic to send CloudWatch alarm notifications to the team’s alert email address. Both alarms in the following sections use this topic.
+
+#### Open Amazon SNS
+
+1. Enter <code data-copy>SNS</code> in the AWS Management Console search box. Under **Services**, choose **Simple Notification Service**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-01-sns-search.png" alt="Simple Notification Service in the AWS Console search results" >}}
+
+2. In the Amazon SNS navigation pane, choose **Topics**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-02-sns-topics.png" alt="Topics in the Amazon SNS navigation pane" >}}
+
+#### Create a Standard topic
+
+1. On the **Topics** page, choose **Create topic**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-03-sns-create-topic.png" alt="Create topic button on the Topics page" >}}
+
+2. Under **Details**, choose **Standard** for **Type**. For **Name**, enter <code data-copy>omni-alert-topic</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-04-sns-topic-details.png" alt="Standard selected as Type and omni-alert-topic entered as Name" >}}
+
+3. Scroll to the bottom of the page and choose **Create topic**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-05-sns-topic-submit.png" alt="Create topic button at the bottom of the form" >}}
+
+#### Subscribe an email address to alerts
+
+1. Open the <code data-copy>omni-alert-topic</code> topic. On the **Subscriptions** tab, choose **Create subscription**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-06-sns-add-subscription.png" alt="Create subscription button on the omni-alert-topic Subscriptions tab" >}}
+
+2. Check that the **Topic ARN** points to <code data-copy>omni-alert-topic</code>. For **Protocol**, choose **Email**. For **Endpoint**, enter the email address that will receive alerts.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-07-sns-protocol-endpoint.png" alt="Email protocol and the Endpoint field with an example address" >}}
+
+3. Choose **Create subscription**. In the inbox for the address you entered, open the Amazon SNS confirmation email and choose **Confirm subscription**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-08-sns-subscription-submit.png" alt="Create subscription button and the confirmation reminder" >}}
+
+4. Return to the topic’s **Subscriptions** tab and refresh the page. Verify that **Status** shows **Confirmed** and **Protocol** shows **EMAIL**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-09-sns-subscription-confirmed.png" alt="Confirmed EMAIL subscription on omni-alert-topic" >}}
+
+### 3. Create a CloudWatch alarm for the DLQ {#dlq-alarm}
+
+The alarm monitors the <code data-copy>omni-inbound-dlq</code> queue created in section **5.3.2**. CloudWatch sends an SNS notification when the maximum metric value for a one-minute period reaches at least one message.
+
+#### Select the DLQ metric
+
+1. In CloudWatch, open **Alarms** and choose **Create alarm**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-01-dlq-create-alarm.png" alt="Create alarm button in CloudWatch" >}}
+
+2. Under **Data source**, choose **Metrics**. For **Type**, choose **Classic**, then choose **Select metric**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-02-dlq-select-metric.png" alt="Metrics and Classic options with the Select metric button" >}}
+
+3. On the **Browse** tab, scroll through **AWS namespaces** and choose **SQS**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-03-dlq-sqs-namespace.png" alt="SQS in the AWS namespaces list" >}}
+
+4. Choose **Queue Metrics** to browse metrics by **QueueName**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-04-dlq-queue-metrics.png" alt="Queue Metrics in the SQS namespace" >}}
+
+5. Select the row with <code data-copy>omni-inbound-dlq</code> as **QueueName** and <code data-copy>ApproximateNumberOfMessagesVisible</code> as **Metric name**. Choose **Select metric** at the bottom of the dialog.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-05-dlq-visible-metric.png" alt="Selected metric for omni-inbound-dlq" >}}
+
+#### Set the threshold and SNS action
+
+1. Set **Statistic** to **Maximum** and **Period** to **1 minute**. Under **Conditions**, choose **Static**, select **Greater/Equal**, and enter <code data-copy>1</code> as the threshold.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-06-dlq-conditions.png" alt="Maximum over 1 minute and a Greater/Equal threshold of 1" >}}
+
+2. Expand **Additional configuration**. Set **Datapoints to alarm** to **1 out of 1** and **Missing data treatment** to **Treat missing data as good (not breaching threshold)**. Choose **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-07-dlq-missing-data.png" alt="Datapoints to alarm, Missing data treatment, and the Next button" >}}
+
+3. In **Configure actions**, keep **In alarm** selected. Choose **Select an existing SNS topic**, select <code data-copy>omni-alert-topic</code>, then scroll down and choose **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-08-dlq-sns-action.png" alt="In alarm notification to omni-alert-topic" >}}
+
+#### Name and verify the alarm
+
+1. In **Add alarm details**, enter <code data-copy>OmniInbox-DLQ-Messages-Alarm</code> for **Alarm name**, then choose **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-09-dlq-alarm-name.png" alt="Alarm name field and the Next button" >}}
+
+2. In **Preview and create**, verify the **Greater/Equal 1** threshold, **1 out of 1** datapoints, and the **In alarm** notification to <code data-copy>omni-alert-topic</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-10-dlq-preview.png" alt="Preview showing the alarm conditions and SNS action" >}}
+
+3. Scroll to the bottom of the page and choose **Create alarm**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-11-dlq-submit.png" alt="Create alarm button at the bottom of Preview and create" >}}
+
+4. Under **Alarms**, open <code data-copy>OmniInbox-DLQ-Messages-Alarm</code> and check the **Details** tab. The screenshot shows **OK** for **State** and **Actions enabled**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-12-dlq-details.png" alt="DLQ alarm details showing an OK state" >}}
+
+### 4. Create a metric filter for normalizer failures {#normalizer-metric-filter}
+
+The metric filter counts each new log event containing <code data-copy>[NORMALIZER_FAILURE]</code>. CloudWatch uses this metric to evaluate the alarm in the next section.
+
+#### Open Metric filters
+
+1. In CloudWatch, go to **Logs** → **Log Management**, then search for and open <code data-copy>/aws/lambda/omni-message-normalizer</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-01-normalizer-log-group.png" alt="The omni-message-normalizer Log Group search result" >}}
+
+2. On the Log Group details page, open the **Metric filters** tab.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-02-normalizer-filter-tab.png" alt="The Log Group’s Metric filters tab" >}}
+
+3. Choose **Create metric filter**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-03-normalizer-create-filter.png" alt="Create metric filter button" >}}
+
+#### Enter and test the filter pattern
+
+1. For **Filter pattern**, enter <code data-copy>"[NORMALIZER_FAILURE]"</code> with the quotation marks. Under **Test pattern**, choose **Custom log data**. Enter <code data-copy>ERROR [NORMALIZER_FAILURE] Sample normalization error</code> and <code data-copy>INFO Sample message processed</code> on separate lines, then choose **Test pattern**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-04-normalizer-pattern.png" alt="Filter pattern with two lines of custom log data" >}}
+
+2. Check **Results**. Only the line with <code data-copy>[NORMALIZER_FAILURE]</code> matches the pattern. Scroll down and choose **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-05-normalizer-pattern-result.png" alt="Test pattern matches exactly one of the two sample log lines" >}}
+
+#### Assign the metric and verify the result
+
+1. In **Assign metric**, enter <code data-copy>NormalizerFailures</code> for **Filter name** and **Metric name**. Use <code data-copy>OmniInbox</code> for **Metric namespace**. Set **Metric value** to <code data-copy>1</code> and **Default value** to <code data-copy>0</code>. Leave **Unit** and **Dimensions** blank, then choose **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-06-normalizer-assign-metric.png" alt="Filter name, namespace, metric name, and values in Assign metric" >}}
+
+2. In **Review and create**, verify the pattern and metric settings, then choose **Create metric filter**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-07-normalizer-review-filter.png" alt="Filter pattern review and the Create metric filter button" >}}
+
+3. On the **Metric filters** tab, verify that <code data-copy>NormalizerFailures</code> writes to <code data-copy>OmniInbox/NormalizerFailures</code> with a **Metric value** of **1** and a **Default value** of **0**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-08-normalizer-filter-details.png" alt="Configured NormalizerFailures Metric Filter on the Log Group" >}}
+
+### 5. Create a CloudWatch alarm for normalizer failures {#normalizer-alarm}
+
+The alarm uses the total number of matching log events in each five-minute period. One failure in the evaluation period is enough to reach the alarm threshold.
+
+#### Set the alarm conditions
+
+1. On the **Metric filters** tab of <code data-copy>/aws/lambda/omni-message-normalizer</code>, select the <code data-copy>NormalizerFailures</code> filter and choose **Create alarm**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-01-normalizer-create-alarm.png" alt="Selected Metric Filter and Create alarm button" >}}
+
+2. Verify <code data-copy>OmniInbox</code> as **Namespace** and <code data-copy>NormalizerFailures</code> as **Metric name**. Set **Statistic** to **Sum** and **Period** to **5 minutes**. Under **Conditions**, choose **Static**, select **Greater/Equal**, and enter <code data-copy>1</code> as the threshold.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-02-normalizer-alarm-conditions.png" alt="NormalizerFailures with a five-minute Sum and a Greater/Equal threshold of 1" >}}
+
+3. Under **Additional configuration**, set **Datapoints to alarm** to **1 out of 1** and **Missing data treatment** to **Treat missing data as good (not breaching threshold)**. Choose **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-03-normalizer-alarm-missing-data.png" alt="Datapoints to alarm and missing data treatment for the normalizer alarm" >}}
+
+#### Configure notifications and create the alarm
+
+1. In **Configure actions**, choose **In alarm** and **Select an existing SNS topic**. Select <code data-copy>omni-alert-topic</code>, scroll down, and choose **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-04-normalizer-alarm-sns.png" alt="SNS topic for In alarm notifications" >}}
+
+2. For **Alarm name**, enter <code data-copy>OmniInbox-Normalizer-Failures-Alarm</code>, then choose **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-05-normalizer-alarm-name.png" alt="Alarm name field for the normalizer alarm" >}}
+
+3. In **Preview and create**, verify the threshold, number of datapoints, and SNS topic.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-06-normalizer-alarm-review.png" alt="Preview showing the normalizer alarm conditions and SNS action" >}}
+
+4. Scroll to the bottom of the page and choose **Create alarm**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-07-normalizer-alarm-submit.png" alt="Create alarm button at the bottom of Preview and create" >}}
+
+5. Under **Alarms**, open <code data-copy>OmniInbox-Normalizer-Failures-Alarm</code>. On the **Details** tab, verify **Threshold**, **Statistic**, **Period**, and **Actions**. The screenshot shows **OK** for **State** and **Actions enabled**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-08-normalizer-alarm-details.png" alt="Normalizer alarm details showing an OK state" >}}
+
+### 6. Enable access logging for the REST API {#rest-access-logging}
+
+Use the REST API’s `prod` stage from section **5.3.3** to record the method, resource path, HTTP status, and latency of each request.
+
+#### Create the destination Log Group
+
+1. In CloudWatch, open **Logs** → **Log Management**. On the **Log groups** tab, choose **Create log group**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00-api-create-log-group.png" alt="Create log group button in CloudWatch Log Management" >}}
+
+2. Enter <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code> for **Log group name**. Set **Retention setting** to **1 week (7 days)** and **Log class** to **Standard**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00a-rest-log-group-settings.png" alt="Name, retention, and class of the REST Log Group" >}}
+
+3. Scroll to the bottom of the form and choose **Create**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00b-rest-log-group-submit.png" alt="Create button in the REST Log Group form" >}}
+
+#### Configure logging on the prod stage
+
+1. Enter <code data-copy>API Gateway</code> in the AWS Management Console search box. Under **Services**, choose **API Gateway**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-01-api-gateway-search.png" alt="API Gateway in the Services search results" >}}
+
+2. In **APIs**, open <code data-copy>OmniInbox-REST-API</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-02-rest-api-list.png" alt="OmniInbox-REST-API in the APIs list" >}}
+
+3. In the API navigation pane, choose **Stages**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-03-rest-stages.png" alt="Stages item for the REST API" >}}
+
+4. Select the <code data-copy>prod</code> stage. Under **Logs and tracing**, choose **Edit**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-04-rest-stage-edit.png" alt="The prod stage and Logs and tracing Edit button for the REST API" >}}
+
+5. Set **Logging level** to **Errors and info logs**, leave **Data tracing** off, and enable **Access logging**. For **Access log destination ARN**, enter the ARN of <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code>. If the ARN copied from CloudWatch ends with `:*`, remove `:*` before pasting it. Paste the single-line JSON below into **Log format**.
+
+   ```json
+   {"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","resourcePath":"$context.resourcePath","status":"$context.status","responseLatency":"$context.responseLatency","integrationLatency":"$context.integrationLatency","responseLength":"$context.responseLength"}
+   ```
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-05-rest-logging-settings.png" alt="REST API logging form with the destination Log Group and Log format field" >}}
+
+6. Scroll to the bottom of the form and choose **Save**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-07-rest-logging-save.png" alt="Save button at the bottom of the REST API logging form" >}}
+
+#### Verify the access log in CloudWatch
+
+1. On the <code data-copy>prod</code> stage, verify that **Access logging** shows **Active** and points to the Log Group you created.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-06-rest-stage-verified.png" alt="Active access logging on the REST API prod stage" >}}
+
+2. Open the Log Group link under **Access log destination**. In CloudWatch, select a stream whose **Last event time** is close to when you last used OmniInbox.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-08-rest-log-stream.png" alt="Log streams tab of the REST Log Group" >}}
+
+3. Expand a log event to read the JSON. The screenshot shows a <code data-copy>GET</code> request to <code data-copy>/conversations/{conversationId}/messages</code> with a <code data-copy>status</code> of <code data-copy>200</code>. Use <code data-copy>responseLatency</code> and <code data-copy>integrationLatency</code> to inspect the timing of that request.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-09-rest-access-event.png" alt="REST log with GET, status 200, and latency fields" >}}
+
+### 7. Enable custom access logging for the WebSocket API {#websocket-access-logging}
+
+Use the WebSocket API’s `prod` stage from section **5.3.4** to record WebSocket event metadata in CloudWatch Logs.
+
+#### Create the destination Log Group
+
+1. In CloudWatch, open **Logs** → **Log Management**. On the **Log groups** tab, choose **Create log group**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00-api-create-log-group.png" alt="Create log group button in CloudWatch Log Management" >}}
+
+2. Enter <code data-copy>/aws/apigateway/omniinbox-ws-api-prod</code> for **Log group name**. Set **Retention setting** to **1 week (7 days)** and **Log class** to **Standard**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-00a-ws-log-group-settings.png" alt="Name, retention, and class of the WebSocket Log Group" >}}
+
+3. Scroll to the bottom of the form and choose **Create**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-00b-ws-log-group-submit.png" alt="Create button in the WebSocket Log Group form" >}}
+
+#### Configure logging on the prod stage
+
+1. In **APIs**, open <code data-copy>OmniInbox-WebSocket-API</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-01-ws-api-list.png" alt="OmniInbox-WebSocket-API in the APIs list" >}}
+
+2. In the API navigation pane, choose **Stages**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-02-ws-stages.png" alt="Stages item for the WebSocket API" >}}
+
+3. Select the <code data-copy>prod</code> stage. Under **Logs and tracing**, choose **Edit**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-03-ws-stage-edit.png" alt="The prod stage and Logs and tracing Edit button for the WebSocket API" >}}
+
+4. Set **CloudWatch logs** to **Errors and info logs**, leave **Data tracing** off, and enable **Custom access logging**. For **Access log destination ARN**, enter the ARN of <code data-copy>/aws/apigateway/omniinbox-ws-api-prod</code>. If the ARN copied from CloudWatch ends with `:*`, remove `:*` before pasting it. Paste the single-line JSON below into **Log format**.
+
+   ```json
+   {"requestId":"$context.requestId","ip":"$context.identity.sourceIp","requestTime":"$context.requestTime","routeKey":"$context.routeKey","status":"$context.status","connectionId":"$context.connectionId","eventType":"$context.eventType","error":"$context.error.message"}
+   ```
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-04-ws-logging-settings.png" alt="WebSocket API logging form with the destination Log Group and Log format field" >}}
+
+5. Scroll to the bottom of the form and choose **Save changes**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-05-ws-logging-save.png" alt="Save button at the bottom of the WebSocket API logging form" >}}
+
+#### Verify the access log in CloudWatch
+
+1. On the <code data-copy>prod</code> stage, verify that **Custom access logging** shows **Active** and points to the Log Group you created.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-06-ws-stage-verified.png" alt="Active access logging on the WebSocket API prod stage" >}}
+
+2. Under **CloudWatch** → **Log Management**, search for <code data-copy>/aws/apigateway/omniinbox-</code>. Verify **1 week** in the **Retention** column, then open <code data-copy>/aws/apigateway/omniinbox-ws-api-prod</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-07-api-log-group-retention.png" alt="Both access log groups showing a retention of 1 week" >}}
+
+3. In the Log Group, select a stream whose **Last event time** is close to when you last used OmniInbox.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-08-ws-log-stream.png" alt="Log streams tab of the WebSocket Log Group" >}}
+
+4. In **Filter events**, enter <code data-copy>{ $.eventType = "CONNECT" }</code> and press **Enter**. Expand a matching event.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-09-ws-connect-filter.png" alt="Log events filtered to the CONNECT event type" >}}
+
+5. In the JSON, verify <code data-copy>routeKey</code> is <code data-copy>$connect</code>, <code data-copy>eventType</code> is <code data-copy>CONNECT</code>, and <code data-copy>status</code> is <code data-copy>200</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-10-ws-connect-event.png" alt="WebSocket CONNECT event with status 200" >}}
+
 <!-- VI-TRAIL-BEGIN | Vi configures CloudTrail. Trung Nam checks the event and assembles evidence. Both languages use static/images/5-Workshop/5-3-7/. -->
 
 ## Trace configuration changes with AWS CloudTrail {#cloudtrail}
