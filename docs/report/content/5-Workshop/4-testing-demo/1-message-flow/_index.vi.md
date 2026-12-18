@@ -15,7 +15,7 @@ params:
 
 Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận nhìn thấy, rồi kiểm tra lại sau khi tải trang. **HTTP 200 với `QUEUED` chỉ xác nhận Ingest đã đưa yêu cầu vào hàng đợi.** Để kết luận tin đã đến, cần đối chiếu sự kiện WebSocket, nội dung hiển thị và lịch sử đã lưu.
 
-> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt 13/17 bài sau khi kiểm tra Telegram hai chiều. Bốn bài còn lại chờ dữ liệu QA. Mục 5 tách riêng kết quả của bản #11.
+> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt 14/17 bài. MF-08 đã đạt cả ba bài. Còn ba bài chờ dữ liệu QA. Mục 5 ghi riêng kết quả của #11.
 
 > **Bản dùng cho 13 bài đã đạt tại Sydney, ngày 18/12/2026.** CloudFront phục vụ frontend PR #11 (`976d013`), khớp 14 URL trong manifest. Nhóm đối chiếu mã API Handler, Normalizer và Outbound với [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8) ngày 17/12. Hai bài chạy lại dùng bộ kiểm thử [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) trên cùng bản ứng dụng. Phần phân trang của PR #12 chưa được triển khai trong lượt này.
 
@@ -215,6 +215,16 @@ Cho tin mới đến giữa lúc đọc và cập nhật để thử PATCH cũ. 
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/08-status-read-conflict.png" alt="Portal báo 409 và giữ hai tin chưa đọc" >}}
 
+**MF-08 legacy trên #14, 21:55 (UTC+7).** Nhóm đối chiếu tin WebChat ngày 15/12 với biên bản QA trước khi nhận ca. DynamoDB thiếu thuộc tính `version`, còn API trả `version=0`. Mã khách cũ khác quy ước hiện tại nên bản chạy tạm chỉ chọn ca đã xác minh bằng dấu băm của mã hội thoại và mã tin.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-legacy-before-claim.png" alt="Portal trước khi nhận ca WebChat ngày 15/12, một tin đến và chưa có người phụ trách" >}}
+
+A chọn **Nhận ca**. Portal gửi đúng một PATCH với `expectedVersion=0` và `expectedAssignedAgent=unassigned`. API trả 200 cùng `version=1`. B nhận `CONVERSATION_UPDATED` qua WebSocket. Playwright mô phỏng tab ẩn để tránh tự đánh dấu đã đọc. Sau khi tải lại, cả hai phiên thấy cùng người phụ trách, trạng thái `OPEN`, một tin chưa đọc và đúng một bong bóng. Lịch sử và tin xem trước giữ nguyên.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-legacy-after-reload.png" alt="Portal của người nhận ca sau khi tải lại, vẫn một tin ngày 15/12 và nút Hoàn tất" >}}
+
+Ảnh thể hiện giao diện. Nhóm đối chiếu phiên bản qua REST và đọc nhất quán từ DynamoDB. Muốn thử lại bước ghi đầu tiên, chọn một ca QA khác còn thiếu `version`. Bỏ phân công sẽ tăng phiên bản.
+
 ### MF-09. Tin đến trễ, phân trang và sự kiện trùng
 
 Chọn hội thoại thử chưa có chủ với đúng 51 tin chưa đọc, trong đó một tin nằm ngoài trang đầu gồm 50 tin. A nhận ca. Tại B, bấm **Xem tin cũ hơn**. Playwright đặt `visibilityState` của A thành `hidden` rồi tải trang cuối ở A. Khi đã tải đủ 51 tin, kiểm tra `unreadCount` vẫn là 51 và cả hai phiên đều chưa gửi PATCH đánh dấu đã đọc. Khi A hiển thị lại và vẫn mở đúng hội thoại, chỉ A gửi PATCH đưa `unreadCount` về 0. Tải lại để xác nhận kết quả. Khi nghiệm thu giao diện, thử thêm thao tác chuyển tab thật.
@@ -264,7 +274,7 @@ Ngày 18/12/2026 (UTC+7), **cả 11 bài trong lượt đầu đều đạt** tr
 
 Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00:04 sau khi nhận đủ 51 tin. Lúc 21:00:14, kiểm tra lại thấy `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`. MF-09 kết thúc lúc 21:00:30 khi Simulator đã tắt.
 
-**Kết quả sau hai lượt trên #14.** Sau khi xác nhận [E01–E05](../../3-manual-deployment/5-frontend/) lúc 21:16 và hoàn tất hai bài Telegram lúc 21:29, R1812 ghi **13 PASS, 0 FAIL, 4 BLOCKED**. Trong 13 hội thoại QA WebChat đã kiểm tra, chưa có dữ liệu phù hợp cho MF-06 (`FAILED`), MF-08 (thiếu `version`) và hai bài MF-11 (`SENDING`, `UNKNOWN`). Không cộng kết quả giữa hai bản.
+**Tổng hợp trên #14.** Nhóm xác nhận [E01–E05](../../3-manual-deployment/5-frontend/) lúc 21:16, hoàn tất hai bài Telegram lúc 21:29 và MF-08 legacy lúc 21:55 (UTC+7). R1812 ghi **14 PASS, 0 FAIL, 3 BLOCKED**. MF-06 còn thiếu ca `FAILED`. MF-11 còn thiếu hai ca `SENDING` và `UNKNOWN`. Kiểm tra thứ tự ghi GAP C vẫn là việc riêng của backend.
 
 ### Kết quả trước đó trên frontend #11
 

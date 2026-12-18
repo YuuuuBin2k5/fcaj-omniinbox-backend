@@ -15,7 +15,7 @@ params:
 
 Follow one test message from submission to the recipient's screen, then reload the page and check the stored history. **HTTP 200 with `QUEUED` only confirms that Ingest placed the request on the queue.** To verify delivery, match the WebSocket event with the message on screen and the saved history.
 
-> **Frontend #14 in Sydney.** On 18 December 2026, R1812 reached 13 passes out of 17 after the two Telegram checks. Four tests still need QA data. Section 5 lists the #11 results separately.
+> **Frontend #14 in Sydney.** On 18 December 2026, R1812 passed 14 of 17 tests, including all three MF-08 tests. Three tests still need QA data. Section 5 lists the #11 results separately.
 
 > **Release used for the 13 passing Sydney tests on 18 December 2026.** CloudFront served frontend PR #11 (`976d013`), matching the manifest across 14 URLs. On 17 December the team compared API Handler, Normalizer and Outbound code with [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). The two reruns used the [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) test suite against the same application. The PR #12 pagination change was not deployed for this session.
 
@@ -215,6 +215,16 @@ Have a new message arrive between the read and update to exercise a stale PATCH.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/08-status-read-conflict.png" alt="Portal reports 409 and retains two unread messages" >}}
 
+**MF-08 legacy on #14 at 21:55 (UTC+7).** The team matched the 15 December WebChat message to the archived QA record before claiming the conversation. DynamoDB had no `version` attribute and the API returned `version=0`. The old customer key predates the current naming convention. The temporary test copy selected only the verified conversation using hashes of the conversation and message IDs.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-legacy-before-claim.png" alt="Unassigned WebChat conversation with one incoming message from 15 December before the claim" >}}
+
+A selected **Nhận ca** (claim). Portal sent one PATCH with `expectedVersion=0` and `expectedAssignedAgent=unassigned`. The API returned 200 with `version=1`. B received `CONVERSATION_UPDATED` over WebSocket. Playwright simulated a hidden tab to prevent automatic read receipts. After reload both sessions showed the same owner, `OPEN`, one unread message and one bubble. The history and preview were unchanged.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-legacy-after-reload.png" alt="The new owner sees the same single message from 15 December and the resolve action after reload" >}}
+
+The screenshots show the UI. The team checked the version through REST and strongly consistent DynamoDB reads. To repeat the first write, select another verified QA record with no `version` attribute. Releasing this conversation would increment its version.
+
 ### MF-09. Late messages, pagination and repeated events
 
 Choose an unassigned test conversation with exactly 51 unread messages, including one beyond the first page of 50. Have A claim it. In B, select **Xem tin cũ hơn** (load older messages). Playwright sets A’s `visibilityState` to `hidden` and loads the last page in A. With all 51 messages loaded, check that `unreadCount` is still 51 and neither session has sent a mark-read PATCH. When A becomes visible again with the same thread open, only A sends the PATCH that sets `unreadCount` to 0. Reload to confirm the result. Also switch tabs manually when verifying the interface.
@@ -264,7 +274,7 @@ On 18 December 2026 (UTC+7), **all 11 tests in the first session passed** on Clo
 
 Simulator opened at 20:55:56 with authentication required throughout. It closed at 21:00:04 after all 51 messages arrived. A second check at 21:00:14 confirmed `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. MF-09 finished at 21:00:30 with Simulator disabled.
 
-**Results across both #14 sessions.** After [E01–E05](../../3-manual-deployment/5-frontend/) at 21:16 and the two Telegram tests at 21:29, R1812 recorded **13 PASS, 0 FAIL, 4 BLOCKED**. The 13 WebChat QA conversations checked lacked suitable data for MF-06 (`FAILED`), MF-08 (missing `version`) and two MF-11 cases (`SENDING`, `UNKNOWN`). Keep the results for each release separate.
+**Results on #14.** The team verified [E01–E05](../../3-manual-deployment/5-frontend/) at 21:16, completed both Telegram checks at 21:29 and passed MF-08 legacy at 21:55 (UTC+7). R1812 recorded **14 PASS, 0 FAIL, 3 BLOCKED**. MF-06 still needs a `FAILED` case. MF-11 needs separate `SENDING` and `UNKNOWN` cases. The GAP C server write order still requires separate verification.
 
 ### Earlier results on frontend #11
 
