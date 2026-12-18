@@ -87,7 +87,9 @@ For the manual test, use A to reply in the MF-01 conversation using a Vietnamese
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-desktop-replies.png" alt="Telegram Desktop showing two distinct QA replies at 09:28 and 09:30" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-outbound-phone.png" alt="MF-02 · Portal and Telegram side by side with the same reply marker and identifying details hidden" >}}
+**Portal history.** At 20:06 on 18 December 2026 (UTC+7), the team reopened the conversation on CloudFront. Both reply markers match the Telegram Desktop capture above. The two screenshots were taken at different times.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-portal-history.png" alt="Portal history showing both matching Telegram replies at 09:28 and 09:30" >}}
 
 ### MF-03. WebChat, Shopee and Zalo
 
@@ -97,13 +99,37 @@ In B, select each channel in turn, enter a test customer ID and distinct message
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-4/01-r1810-sender-rest.png" alt="R1810 sender showing the simulated WebChat conversation and the webhook POST row in the metrics panel" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-simulator-channels-badge.png" alt="MF-03 · Portal and Simulator showing matching messages and replies with simulated channel badges for WebChat, Shopee and Zalo" >}}
+**Reading back all three channels.** Between 20:04 and 20:05 (UTC+7), the team reloaded each conversation on CloudFront. Each pair below shows Portal followed by the phone in Simulator. Match the question and reply markers on the phone. The composer and send ID on the left are for a future request. No messages were sent during this review. The realtime results in the summary table come from the morning run.
+
+**Display order in PR #11.** Each conversation contains one inbound message and one reply. Portal places the reply first because the outbound key uses the sending device’s clock. Simulator orders the same messages correctly by `createdAt`. For WebChat, the reply was created 4,194 ms after the question, but its key timestamp was 713 ms earlier. Check ordering separately from the message count and `SENT` status. See the [frontend fix](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/14) and verify again after release.
+
+**WebChat**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-portal.png" alt="WebChat on Portal PR #11 with the reply above the question" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-simulator.png" alt="WebChat history on Simulator with the same question and SENT reply" >}}
+
+**Shopee**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-shopee-portal.png" alt="Shopee on Portal PR #11 with the reply above the question" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-shopee-simulator.png" alt="Shopee history on Simulator with the same question and SENT reply" >}}
+
+**Zalo**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-zalo-portal.png" alt="Zalo on Portal PR #11 with the reply above the question" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-zalo-simulator.png" alt="Zalo history on Simulator with the same question and SENT reply" >}}
 
 ### MF-04. Deduplicate by customer
 
 Record the `externalMessageId` and select **Gửi trùng ID (Test chống trùng)** (send duplicate ID). Two requests sharing the channel, `customerId` and external ID must produce one stored message and one unread increment if left unread. Switch customers, re-enter the original ID because the form generates a new one, and send once. The second customer must have a separate message. Check the `channel#customerId#externalMessageId` key against [Section 5.4.3](../3-deduplication-retry-dlq/). Counting UI bubbles alone can conceal duplicate writes.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/04-idempotency-dedup.png" alt="Two requests with one ID produce one stored message for the first customer and a separate message for another customer" >}}
+**Readback.** Two QA customers shared the same external ID. At 20:06 (UTC+7), REST returned one inbound message for each customer. Both conversations had `version=1` and one unread message. The images show persisted history. The MF-04 test at 11:52 checked the duplicate submission.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/04-dedup-customer-a.png" alt="First QA customer with one stored message after duplicate submission" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/04-dedup-customer-b.png" alt="Second QA customer with an independent message using the same external ID" >}}
 
 ## 3. Handle failures
 
@@ -127,6 +153,10 @@ Use a `FAILED` test message from an approved scenario. If you cannot reproduce t
 
 Disconnect only session A and confirm its socket has closed. While A is offline, have B send a Simulator message to the conversation open in A. Reconnect A. Verify a fresh ticket request, a new connection and GET requests for the conversation list and history. The missed message must appear exactly once. Send another message after A displays **Trực tuyến** (online) to confirm real-time delivery over the new socket.
 
+**History after reconnect.** The 20:04 (UTC+7) capture shows exactly three messages, including the initial message and the ones ending in `-miss` and `-live`. Check the original session separately for disconnect and ticket renewal timing.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/07-recovered-history.png" alt="Three messages in MF-07 history after synchronization" >}}
+
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/07-ws-reconnect-resync.png" alt="Portal reconnects, recovers the missed message and receives a new message over WebSocket" >}}
 
 ## 4. Verify HN-19 behavior
@@ -136,6 +166,10 @@ Disconnect only session A and confirm its socket has closed. While A is offline,
 Open a new unassigned conversation with an unread message. Select **Đánh dấu đã đọc** (mark read), **Đánh dấu chưa đọc** (mark unread), **Đánh dấu đã đọc**, **Nhận ca** (claim), **Hoàn tất ca** (resolve) and **Hoàn tác** (undo) in order. With no other writes, six successful PATCH requests restore `OPEN`, set `unreadCount=0` and increase the version by 6. Check that each PATCH uses `expectedVersion` from the snapshot at the time of the action. For resolution with a last-message timestamp and for read-state changes, also inspect `expectedLastMessageAt`. For a legacy record without a version attribute, the API returns 0 and the first successful PATCH advances it to 1. Do not store a literal version of 0 in DynamoDB to simulate this case.
 
 Have a new message arrive between the read and update to exercise a stale PATCH. On 409, verify that the session adopts the current conversation without replaying the stale request. Check two additional cases locally. The client must flag a malformed version or `Number.MAX_SAFE_INTEGER` before sending a PATCH. If a PATCH reaches the API with a missing or invalid `expectedVersion`, the API returns 400. Leave live records unchanged when testing these cases.
+
+**After the conflict.** At 20:04 (UTC+7), REST still returned `version=2` and two unread messages. The screenshot shows the state after reload. The 13:02 run checked HTTP 409 and the PATCH count.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-unread-history.png" alt="MF-08 conversation retaining two unread messages" >}}
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/08-status-read-conflict.png" alt="A stale PATCH is rejected and the session shows the current state with unread preserved" >}}
 
@@ -155,6 +189,10 @@ Two `NEW_MESSAGE` events with the same version but different `messageId` values 
 2. **A new message arrives before an older REST response.** After the reply is stored, have an inbound `NEW_MESSAGE` arrive while the POST response is pending. Rule out an automatic mark-read PATCH. The older response must preserve the newer version, preview and unread count. Reload and check for exactly one stored outbound message.
 
 **Write order on AWS (GAP C).** Work with the backend owner to confirm that the inbound message commits **after Outbound reads the conversation version and before it finishes writing the delivery result**. Verify that unread is preserved and no automatic mark-read PATCH occurred. Leave this check pending if you only observed response order in the browser. The mock writes the reply in one operation and cannot reproduce the interval between DynamoDB accesses.
+
+**MF-10 readback.** At 20:06 (UTC+7), REST returned two inbound messages, one reply, `version=4` and one unread message. The browser blocked an automatic PATCH to preserve the test data. The screenshot shows the same PR #11 ordering issue as MF-03. GAP C requires a separate check of the server-side writes.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-history.png" alt="MF-10 on PR #11 with one reply and one unread message" >}}
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Redacted write sequence and unread count preserved when Outbound completes" >}}
 

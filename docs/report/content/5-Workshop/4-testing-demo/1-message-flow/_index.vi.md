@@ -87,7 +87,9 @@ Khi thử thủ công, tại A trả lời đúng hội thoại MF-01 bằng m�
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-desktop-replies.png" alt="Telegram Desktop nhận hai phản hồi QA có mã khác nhau lúc 09:28 và 09:30" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-outbound-phone.png" alt="MF-02 · Đặt Portal cạnh Telegram để đối chiếu cùng một mã phản hồi, che tên và ID" >}}
+**Đọc lại trên Portal.** Lúc 20:06 ngày 18/12/2026 (UTC+7), nhóm mở lại hội thoại trên CloudFront và đối chiếu hai mã phản hồi với ảnh Telegram Desktop phía trên. Cả hai mã đều khớp. Mỗi ảnh được chụp ở một thời điểm riêng.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-telegram-portal-history.png" alt="Lịch sử Telegram trên Portal với hai phản hồi khớp mã lúc 09:28 và 09:30" >}}
 
 ### MF-03. WebChat, Shopee và Zalo
 
@@ -97,13 +99,37 @@ Tại B, lần lượt chọn từng kênh, nhập mã khách thử và nội du
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-4/01-r1810-sender-rest.png" alt="Tab gửi R1810 với hội thoại WebChat mô phỏng và dòng POST webhook trong bảng đo" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-simulator-channels-badge.png" alt="MF-03 · Portal và Simulator hiển thị tin đến và phản hồi khớp mã, có nhãn Mô phỏng cho WebChat, Shopee và Zalo" >}}
+**Đọc lại trên cả ba kênh.** Từ 20:04 đến 20:05 (UTC+7), nhóm tải lại từng cuộc trò chuyện trên CloudFront. Mỗi cặp ảnh bên dưới gồm Portal và điện thoại trong Simulator. Đối chiếu mã trong câu hỏi và câu trả lời trên điện thoại. Ô soạn tin và mã gửi bên trái là giá trị cho lượt tiếp theo. Phiên đọc lại không gửi tin. Kết quả realtime ở bảng cuối mục được ghi trong lượt thử buổi sáng.
+
+**Thứ tự hiển thị trên bản PR #11.** Cả ba hội thoại đều có một tin đến và một tin đi. Portal xếp phản hồi trước câu hỏi vì thời gian trong khóa tin đi lấy từ đồng hồ máy gửi. Simulator xếp đúng theo `createdAt`. Với WebChat, phản hồi được tạo sau câu hỏi 4.194 ms nhưng mốc trong khóa sớm hơn 713 ms. Khi kiểm tra, đối chiếu riêng thứ tự, số tin và trạng thái `SENT`. Xem [bản sửa frontend](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/14) và xác nhận lại khi nhóm phát hành.
+
+**WebChat**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-portal.png" alt="WebChat trên Portal PR #11 với phản hồi nằm trên câu hỏi" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-simulator.png" alt="Lịch sử WebChat trên Simulator với cùng câu hỏi và phản hồi SENT" >}}
+
+**Shopee**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-shopee-portal.png" alt="Shopee trên Portal PR #11 với phản hồi nằm trên câu hỏi" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-shopee-simulator.png" alt="Lịch sử Shopee trên Simulator với cùng câu hỏi và phản hồi SENT" >}}
+
+**Zalo**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-zalo-portal.png" alt="Zalo trên Portal PR #11 với phản hồi nằm trên câu hỏi" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-zalo-simulator.png" alt="Lịch sử Zalo trên Simulator với cùng câu hỏi và phản hồi SENT" >}}
 
 ### MF-04. Chống trùng theo khách hàng
 
 Ghi lại `externalMessageId` rồi chọn **Gửi trùng ID (Test chống trùng)**. Hai yêu cầu có cùng kênh, `customerId` và mã tin ngoài phải tạo đúng một tin lưu và tăng unread một lần nếu chưa đọc. Đổi khách hàng, nhập lại mã đã ghi vì giao diện tự tạo mã mới, rồi gửi một lần. Khách thứ hai phải có tin riêng. Đối chiếu khóa `channel#customerId#externalMessageId` với [mục 5.4.3](../3-deduplication-retry-dlq/). Chỉ đếm bong bóng trên UI có thể bỏ sót lỗi ghi trùng.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/04-idempotency-dedup.png" alt="Hai lần gửi cùng ID tạo một tin cho khách thử thứ nhất và một tin riêng khi đổi khách" >}}
+**Đối chiếu sau thử.** Hai khách QA dùng chung mã ngoài. Lúc 20:06 (UTC+7), REST trả đúng một tin đến cho mỗi khách. Cả hai hội thoại đều có `version=1` và một tin chưa đọc. Hai ảnh cho thấy lịch sử đã lưu. Số lần gửi trùng được kiểm tra trong bài MF-04 lúc 11:52.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/04-dedup-customer-a.png" alt="Khách QA thứ nhất có một tin dù đã gửi trùng mã" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/04-dedup-customer-b.png" alt="Khách QA thứ hai có một tin riêng với cùng mã ngoài" >}}
 
 ## 3. Xử lý sự cố
 
@@ -127,6 +153,10 @@ Dùng tin thử ở trạng thái `FAILED` theo kịch bản đã duyệt. Nếu
 
 Chỉ ngắt kết nối của A trong phiên thử và xác nhận socket đã đóng. Trong lúc A ngoại tuyến, cho B gửi một tin từ Simulator vào hội thoại A đang mở. Nối lại A. Kiểm tra yêu cầu cấp vé mới, kết nối mới và GET danh sách cùng lịch sử hội thoại. Tin bị lỡ xuất hiện đúng một lần. Gửi thêm một tin khi A đã **Trực tuyến** để xác minh socket mới nhận được sự kiện trực tiếp.
 
+**Lịch sử sau khi kết nối lại.** Ảnh chụp lúc 20:04 (UTC+7) có đúng ba tin, gồm tin đầu, tin có đuôi `-miss` và tin có đuôi `-live`. Để xác nhận thời điểm mất kết nối và cấp vé mới, cần đối chiếu riêng phiên kiểm thử.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/07-recovered-history.png" alt="Ba tin trong lịch sử MF-07 sau đồng bộ" >}}
+
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/07-ws-reconnect-resync.png" alt="Portal kết nối lại, tải bù tin bị lỡ và nhận thêm tin mới qua WebSocket" >}}
 
 ## 4. Kiểm tra riêng cho HN-19
@@ -136,6 +166,10 @@ Chỉ ngắt kết nối của A trong phiên thử và xác nhận socket đã 
 Mở một hội thoại mới chưa có chủ và có tin chưa đọc. Lần lượt chọn **Đánh dấu đã đọc**, **Đánh dấu chưa đọc**, **Đánh dấu đã đọc**, **Nhận ca**, **Hoàn tất ca** rồi **Hoàn tác**. Nếu không có lần ghi khác, sau sáu PATCH thành công, trạng thái trở lại `OPEN`, `unreadCount=0` và version tăng 6. Kiểm tra từng PATCH đều dùng `expectedVersion` của dữ liệu lúc thao tác. Khi hoàn tất ca có thời điểm tin cuối hoặc cập nhật dấu đọc, đối chiếu thêm `expectedLastMessageAt`. Với bản ghi cũ thiếu thuộc tính version, API trả 0 và lần PATCH đầu thành công chuyển lên 1. Không tạo trường version bằng 0 trong DynamoDB để giả lập trường hợp này.
 
 Cho tin mới đến giữa lúc đọc và cập nhật để thử PATCH cũ. Khi nhận 409, kiểm tra phiên đồng bộ hội thoại hiện tại và không phát lại PATCH cũ. Kiểm tra thêm hai trường hợp trên máy. Với version sai kiểu hoặc bằng `Number.MAX_SAFE_INTEGER`, giao diện báo lỗi trước khi gửi PATCH. Nếu API nhận PATCH thiếu `expectedVersion` hoặc có giá trị không hợp lệ, API trả 400. Không sửa dữ liệu thật để tạo các tình huống này.
+
+**Sau xung đột.** Lúc 20:04 (UTC+7), REST vẫn trả `version=2` và hai tin chưa đọc. Ảnh ghi nhận kết quả sau khi tải lại. Mã HTTP 409 và số lần PATCH được kiểm tra trong lượt 13:02.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-unread-history.png" alt="Hội thoại MF-08 còn hai tin chưa đọc" >}}
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/08-status-read-conflict.png" alt="PATCH cũ bị từ chối và phiên hiển thị trạng thái mới mà không làm mất dấu chưa đọc" >}}
 
@@ -155,6 +189,10 @@ Nếu hai `NEW_MESSAGE` cùng version nhưng khác `messageId`, giữ cả hai t
 2. **Tin mới đến trước phản hồi REST cũ.** Khi tin đi đã được lưu, cho tin đến qua `NEW_MESSAGE` trong lúc phản hồi POST còn chờ. Loại trừ PATCH tự đánh dấu đọc. Phản hồi cũ không được hạ version, làm lùi nội dung xem trước hoặc xóa unread mới. Tải lại và kiểm tra chỉ có một bản ghi tin đi.
 
 **Thứ tự ghi trên AWS (GAP C).** Phối hợp với người phụ trách backend để xác nhận tin đến được lưu **sau khi Outbound đọc phiên bản hội thoại và trước khi Outbound ghi xong kết quả gửi**. Kiểm tra unread của tin đến vẫn còn và không có PATCH tự đánh dấu đọc. Nếu chỉ thấy thứ tự phản hồi ở trình duyệt, giữ phần này ở trạng thái chờ kiểm chứng. Mock ghi tin đi trong một thao tác nên không tái hiện được khoảng thời gian giữa hai lần truy cập DynamoDB.
+
+**Đọc lại MF-10.** Lúc 20:06 (UTC+7), REST trả hai tin đến, một phản hồi, `version=4` và một tin chưa đọc. Công cụ chặn PATCH tự động ngay tại trình duyệt để giữ nguyên dữ liệu. Ảnh có cùng lỗi thứ tự trên PR #11 như MF-03. Cần xác nhận GAP C bằng thứ tự ghi phía dịch vụ.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-history.png" alt="MF-10 trên PR #11 có một phản hồi và còn một tin chưa đọc" >}}
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Thứ tự ghi đã ẩn dữ liệu nhạy cảm và số unread được giữ khi Outbound hoàn tất" >}}
 
