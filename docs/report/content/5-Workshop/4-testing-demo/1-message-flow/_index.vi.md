@@ -15,6 +15,8 @@ params:
 
 Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận nhìn thấy, rồi kiểm tra lại sau khi tải trang. **HTTP 200 với `QUEUED` chỉ xác nhận Ingest đã đưa yêu cầu vào hàng đợi.** Để kết luận tin đã đến, cần đối chiếu sự kiện WebSocket, nội dung hiển thị và lịch sử đã lưu.
 
+> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt 11/11 bài đã chạy trong bộ 17 bài. Xem mục 5 để phân biệt kết quả này với lượt #11.
+
 > **Bản dùng cho 13 bài đã đạt tại Sydney, ngày 18/12/2026.** CloudFront phục vụ frontend PR #11 (`976d013`), khớp 14 URL trong manifest. Nhóm đối chiếu mã API Handler, Normalizer và Outbound với [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8) ngày 17/12. Hai bài chạy lại dùng bộ kiểm thử [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) trên cùng bản ứng dụng. Phần phân trang của PR #12 chưa được triển khai trong lượt này.
 
 Trước khi chạy lại, nhờ người phụ trách đối chiếu SHA-256 của toàn bộ ZIP đang triển khai với gói phát hành tương ứng. Từ [thay đổi đóng gói `7080dcf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/7080dcf398ca0571d50b906138bef4da1a5eedbf/docs/hn19-outbound-integration.md), API Handler, Ingest và Outbound dùng chung mã Origin Guard. Chỉ so sánh `index.mjs` có thể bỏ sót thay đổi ở `origin-guard.mjs`. Ghi riêng phiên bản thực tế của từng hàm.
@@ -99,11 +101,13 @@ Tại B, lần lượt chọn từng kênh, nhập mã khách thử và nội du
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-4/01-r1810-sender-rest.png" alt="Tab gửi R1810 với hội thoại WebChat mô phỏng và dòng POST webhook trong bảng đo" >}}
 
-**Đọc lại trên cả ba kênh.** Từ 20:04 đến 20:05 (UTC+7), nhóm tải lại từng cuộc trò chuyện trên CloudFront. Mỗi cặp ảnh bên dưới gồm Portal và điện thoại trong Simulator. Đối chiếu mã trong câu hỏi và câu trả lời trên điện thoại. Ô soạn tin và mã gửi bên trái là giá trị cho lượt tiếp theo. Phiên đọc lại không gửi tin. Kết quả realtime ở bảng cuối mục được ghi trong lượt thử buổi sáng.
+**Đọc lại trên cả ba kênh.** Từ 20:04 đến 20:05 (UTC+7), nhóm tải lại từng cuộc trò chuyện trên CloudFront. Hai ảnh đầu của mỗi kênh lần lượt cho thấy Portal và điện thoại trong Simulator trên #11. Đối chiếu mã trong câu hỏi và câu trả lời trên điện thoại. Ô soạn tin và mã gửi bên trái là giá trị cho lượt tiếp theo. Phiên đọc lại không gửi tin. Kết quả realtime ở bảng cuối mục được ghi trong lượt thử buổi sáng.
 
 **Thứ tự hiển thị trên bản PR #11.** Cả ba hội thoại đều có một tin đến và một tin đi. Portal xếp phản hồi trước câu hỏi vì thời gian trong khóa tin đi lấy từ đồng hồ máy gửi. Simulator xếp đúng theo `createdAt`. Với WebChat, phản hồi được tạo sau câu hỏi 4.194 ms nhưng mốc trong khóa sớm hơn 713 ms. Khi kiểm tra, đối chiếu riêng thứ tự, số tin và trạng thái `SENT`. Xem [bản sửa frontend](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/14).
 
-**Kiểm tra lại trên #14 (`7c272ab`).** Lúc 20:46 ngày 18/12/2026 (UTC+7), đăng nhập Cognito và mở lại ba hội thoại QA trên Portal qua CloudFront. Với WebChat, Shopee và Zalo, giao diện đều đặt câu hỏi trước phản hồi theo `createdAt`. Mỗi lịch sử có hai mã tin riêng, một phản hồi `SENT`, nội dung xem trước khớp và không còn tin chưa đọc. REST trả `200` và `no-store`. Lượt đọc này không gửi tin hoặc PATCH hội thoại. Các ảnh bên dưới ghi nhận bản #11 trước khi sửa. Giữ nguyên kết quả 13/17 của đợt thử trước.
+**Kiểm tra lại trên #14 (`7c272ab`).** Lúc 20:46 ngày 18/12/2026 (UTC+7), đăng nhập Cognito và mở lại ba hội thoại QA trên Portal qua CloudFront. Với WebChat, Shopee và Zalo, giao diện đều đặt câu hỏi trước phản hồi theo `createdAt`. Mỗi lịch sử có hai mã tin riêng, một phản hồi `SENT`, nội dung xem trước khớp và không còn tin chưa đọc. REST trả `200` và `no-store`. Lượt đọc này không gửi tin hoặc PATCH hội thoại.
+
+**Gửi mới trong R1812.** Mỗi kênh có ba ảnh. Hai ảnh đầu là Portal và Simulator trên #11. Ảnh thứ ba là hội thoại QA mới trên Portal #14 sau khi tải lại. Cả ba kênh đều hiển thị câu hỏi trước phản hồi. Playwright kiểm tra riêng sự kiện `NEW_MESSAGE` trên hai Portal và `OUTBOUND_MESSAGE` trên Portal gửi cùng Simulator nhận.
 
 **WebChat**
 
@@ -111,17 +115,29 @@ Tại B, lần lượt chọn từng kênh, nhập mã khách thử và nội du
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-simulator.png" alt="Lịch sử WebChat trên Simulator với cùng câu hỏi và phản hồi SENT" >}}
 
+**Portal #14 sau khi tải lại**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-14.png" alt="WebChat trên Portal #14 sau khi tải lại, câu hỏi nằm trước phản hồi" >}}
+
 **Shopee**
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/03-shopee-portal.png" alt="Shopee trên Portal PR #11 với phản hồi nằm trên câu hỏi" >}}
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/03-shopee-simulator.png" alt="Lịch sử Shopee trên Simulator với cùng câu hỏi và phản hồi SENT" >}}
 
+**Portal #14 sau khi tải lại**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-shopee-14.png" alt="Shopee trên Portal #14 sau khi tải lại, câu hỏi nằm trước phản hồi" >}}
+
 **Zalo**
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/03-zalo-portal.png" alt="Zalo trên Portal PR #11 với phản hồi nằm trên câu hỏi" >}}
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/03-zalo-simulator.png" alt="Lịch sử Zalo trên Simulator với cùng câu hỏi và phản hồi SENT" >}}
+
+**Portal #14 sau khi tải lại**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-zalo-14.png" alt="Zalo trên Portal #14 sau khi tải lại, câu hỏi nằm trước phản hồi" >}}
 
 ### MF-04. Chống trùng theo khách hàng
 
@@ -143,7 +159,9 @@ Mở `#inbox` ở cả hai hồ sơ. Chọn cùng một hội thoại `unassigne
 
 Khi không có thay đổi khác, một yêu cầu trả 200 với version `v+1`, yêu cầu còn lại trả 409 kèm `{ error, conversation }`. Trước khi tải lại trang, kiểm tra phiên thua hiển thị đúng người phụ trách, giữ nháp và trích dẫn nếu có, khóa ô soạn tin và không tự gửi lại PATCH. Sau khi tải lại, đối chiếu người phụ trách và version đã lưu ở cả hai phiên.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/05-assignment-conflict-409.png" alt="Hai PATCH cùng phiên bản cho một kết quả thành công và một 409, giao diện giữ bản nháp ở phiên thua" >}}
+**R1812 · #14.** Hai PATCH cùng dùng `expectedVersion=1`. Một phiên nhận 200, phiên kia nhận 409. Ảnh chụp phiên giữ lại bản nháp.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/05-assignment-conflict-409.png" alt="Phiên không nhận được ca vẫn giữ bản nháp trong ô trả lời đã khóa" >}}
 
 ### MF-06. Chỉ gửi lại khi đã xác nhận thất bại
 
@@ -159,7 +177,11 @@ Chỉ ngắt kết nối của A trong phiên thử và xác nhận socket đã 
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/07-recovered-history.png" alt="Ba tin trong lịch sử MF-07 sau đồng bộ" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/07-ws-reconnect-resync.png" alt="Portal kết nối lại, tải bù tin bị lỡ và nhận thêm tin mới qua WebSocket" >}}
+**R1812 · #14.** Portal mất kết nối sau tin đầu tiên. Khi kết nối lại, Portal tải bù tin thứ hai qua REST và nhận tin thứ ba qua WebSocket.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/07-ws-reconnect-resync.png" alt="Portal cảnh báo mất kết nối khi mới hiển thị tin đầu tiên" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/07-live-after-resync.png" alt="Ba tin sau khi tải bù và nhận tin trực tiếp trên kết nối mới" >}}
 
 ## 4. Kiểm tra riêng cho HN-19
 
@@ -173,7 +195,9 @@ Cho tin mới đến giữa lúc đọc và cập nhật để thử PATCH cũ. 
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/08-unread-history.png" alt="Hội thoại MF-08 còn hai tin chưa đọc" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-status-read-conflict.png" alt="PATCH cũ bị từ chối và phiên hiển thị trạng thái mới mà không làm mất dấu chưa đọc" >}}
+**R1812 · #14.** PATCH dùng phiên bản 1 khi hội thoại đã lên phiên bản 2. Portal nhận 409, giữ hai tin chưa đọc và không gửi lại PATCH.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-status-read-conflict.png" alt="Portal báo 409 và giữ hai tin chưa đọc" >}}
 
 ### MF-09. Tin đến trễ, phân trang và sự kiện trùng
 
@@ -181,7 +205,9 @@ Chọn hội thoại thử chưa có chủ với đúng 51 tin chưa đọc, tro
 
 Nếu hai `NEW_MESSAGE` cùng version nhưng khác `messageId`, giữ cả hai tin. Một sự kiện cũ có thể bổ sung tin chưa thấy nhưng không được hạ version hội thoại. Ghi nhận riêng các thứ tự sự kiện chỉ tái hiện được trong test local. Không dùng việc sửa `sentAtMs` để tạo tin đến trễ vì Normalizer dùng thời điểm nhận của kênh mô phỏng để sắp xếp.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/09-paginated-unread.png" alt="Dấu chưa đọc trước khi tải đủ lịch sử và các mã tin riêng sau khi đồng bộ" >}}
+**R1812 · #14.** Ảnh chụp trước khi nhận ca. Playwright xác nhận hai trang có 50 + 1 mã tin riêng. B không gửi PATCH. A nhận ca ở phiên bản 52, giữ 51 tin chưa đọc khi tab ẩn và chỉ gửi PATCH đánh dấu đã đọc khi tab hiện lại. Sau khi tải lại, phiên A thấy phiên bản 53 và 0 tin chưa đọc. Playwright mô phỏng trạng thái ẩn của tab.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/09-paginated-unread.png" alt="Portal hiển thị 51 tin chưa đọc và nút Xem tin cũ hơn trên trang đầu" >}}
 
 ### MF-10. Tin đến trong lúc gửi phản hồi
 
@@ -196,17 +222,35 @@ Nếu hai `NEW_MESSAGE` cùng version nhưng khác `messageId`, giữ cả hai t
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-history.png" alt="MF-10 trên PR #11 có một phản hồi và còn một tin chưa đọc" >}}
 
+**R1812 · #14.** Playwright giữ phản hồi HTTP tại trình duyệt để WebSocket đến trước. Portal chỉ hiện một bản tin đi, giữ nháp mới và một tin chưa đọc. Vẫn cần bằng chứng thứ tự ghi phía dịch vụ cho GAP C.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-ui-concurrent.png" alt="Một phản hồi đã gửi, một tin chưa đọc và bản nháp mới" >}}
+
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Thứ tự ghi đã ẩn dữ liệu nhạy cảm và số unread được giữ khi Outbound hoàn tất" >}}
 
 ### MF-11. Kết quả gửi chưa xác định
 
 Với `SENDING` hoặc `UNKNOWN`, kiểm tra lịch sử thay vì gửi lại. Với `UNKNOWN`, chọn **Tải lại trạng thái**. Kiểm tra không phát sinh POST gửi tin thứ hai. Nếu người khác đã nhận ca và API trả `409 CONVERSATION_ASSIGNED_TO_OTHER` trước khi ghi tin, giữ nội dung nháp, đồng bộ người phụ trách và dừng gửi.
 
+**R1812 · #14.** Ca đổi chủ trước khi yêu cầu gửi tới API. POST trả 409, Portal giữ nháp và lịch sử không có tin đi. Hai ca `SENDING` và `UNKNOWN` vẫn chờ dữ liệu.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-owner-conflict.png" alt="Ô phản hồi bị khóa và giữ nháp sau khi đổi người phụ trách" >}}
+
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/11-uncertain-delivery.png" alt="Tin chưa xác nhận chỉ có thao tác đồng bộ trạng thái, không có yêu cầu gửi lặp" >}}
 
 ## 5. Ghi kết quả và bàn giao
 
 Mỗi dòng dành cho kết quả AWS thật của bản đã triển khai. Ghi thời gian kèm múi giờ, phiên bản FE/BE, mã thử và sai lệch quan sát được. Tách kết quả theo kênh và từng bài con. Ghi riêng các bài bị chặn hoặc bỏ qua cùng lý do. Chỉ đánh dấu đạt khi có bằng chứng phù hợp.
+
+### R1812 trên frontend #14
+
+Ngày 18/12/2026 (UTC+7), **cả 11 bài đã chạy đều đạt** trên CloudFront `7c272ab`. Lượt này gồm MF-03 trên ba kênh mô phỏng, MF-04, MF-05, MF-07, hai bài MF-08, MF-09, MF-10 và bài đổi chủ MF-11. Ba lỗi 409 đúng dự kiến xảy ra khi nhận ca, đánh dấu đã đọc và gửi phản hồi sau khi đổi chủ.
+
+Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00:04 sau khi nhận đủ 51 tin. Lúc 21:00:14, kiểm tra lại thấy `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`. MF-09 kết thúc lúc 21:00:30 khi Simulator đã tắt.
+
+**Sáu bài chưa chạy trên #14.** MF-01 và MF-02 cần một lượt Telegram riêng. Trong 13 hội thoại QA WebChat đã kiểm tra, chưa tìm thấy dữ liệu phù hợp cho MF-06 (`FAILED`), MF-08 (thiếu `version`) và hai bài MF-11 (`SENDING`, `UNKNOWN`). Công cụ tổng hợp vẫn báo `BLOCKED` cho cả 17 bài do chưa đủ minh chứng E01–E05 trong lượt này. Không cộng kết quả giữa hai bản.
+
+### Kết quả trước đó trên frontend #11
 
 **Ngày 18/12/2026, giờ Việt Nam (UTC+7).** Có minh chứng đạt cho 13/17 bài qua nhiều lượt. Lượt Simulator đầu đạt 8/10. Hai bài MF-08 và MF-10 gặp lỗi bộ chọn khi nhiều hội thoại cùng số tin chưa đọc. Sau khi giới hạn nhãn trong đúng hàng hội thoại, cả hai bài đạt với dữ liệu mới. Số liệu này chưa bao gồm kết quả kiểm tra thứ tự ghi GAP C trên AWS.
 

@@ -15,6 +15,8 @@ params:
 
 Follow one test message from submission to the recipient's screen, then reload the page and check the stored history. **HTTP 200 with `QUEUED` only confirms that Ingest placed the request on the queue.** To verify delivery, match the WebSocket event with the message on screen and the saved history.
 
+> **Frontend #14 in Sydney.** On 18 December 2026, R1812 passed all 11 selected tests in the 17-test suite. Section 5 separates this run from #11.
+
 > **Release used for the 13 passing Sydney tests on 18 December 2026.** CloudFront served frontend PR #11 (`976d013`), matching the manifest across 14 URLs. On 17 December the team compared API Handler, Normalizer and Outbound code with [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). The two reruns used the [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) test suite against the same application. The PR #12 pagination change was not deployed for this session.
 
 Before repeating the test, ask the deployment owner to match the SHA-256 of each deployed ZIP to its release package. Since the [packaging change in `7080dcf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/7080dcf398ca0571d50b906138bef4da1a5eedbf/docs/hn19-outbound-integration.md), API Handler, Ingest and Outbound share the Origin Guard source. Checking `index.mjs` alone can miss changes to `origin-guard.mjs`. Record the deployed revision of each function separately.
@@ -99,11 +101,13 @@ In B, select each channel in turn, enter a test customer ID and distinct message
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-4/01-r1810-sender-rest.png" alt="R1810 sender showing the simulated WebChat conversation and the webhook POST row in the metrics panel" >}}
 
-**Reading back all three channels.** Between 20:04 and 20:05 (UTC+7), the team reloaded each conversation on CloudFront. Each pair below shows Portal followed by the phone in Simulator. Match the question and reply markers on the phone. The composer and send ID on the left are for a future request. No messages were sent during this review. The realtime results in the summary table come from the morning run.
+**Reading back all three channels.** Between 20:04 and 20:05 (UTC+7), the team reloaded each conversation on CloudFront. The first two images for each channel show Portal and the phone in Simulator on #11, respectively. Match the question and reply markers on the phone. The composer and send ID on the left are for a future request. No messages were sent during this review. The realtime results in the summary table come from the morning run.
 
 **Display order in PR #11.** Each conversation contains one inbound message and one reply. Portal places the reply first because the outbound key uses the sending device’s clock. Simulator orders the same messages correctly by `createdAt`. For WebChat, the reply was created 4,194 ms after the question, but its key timestamp was 713 ms earlier. Check ordering separately from the message count and `SENT` status. See the [frontend fix](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/14).
 
-**Recheck on #14 (`7c272ab`).** At 20:46 on 18 December 2026 (UTC+7), the team signed in through Cognito and reopened the three QA conversations on Portal via CloudFront. For WebChat, Shopee and Zalo, each question appeared before its reply in `createdAt` order. Each history contained two unique message IDs, one `SENT` reply, a matching preview and zero unread messages. REST returned `200` and `no-store`. This readback sent no messages or conversation PATCH requests. The screenshots below show #11 before the fix. The previous run total remains 13/17.
+**Recheck on #14 (`7c272ab`).** At 20:46 on 18 December 2026 (UTC+7), the team signed in through Cognito and reopened the three QA conversations on Portal via CloudFront. For WebChat, Shopee and Zalo, each question appeared before its reply in `createdAt` order. Each history contained two unique message IDs, one `SENT` reply, a matching preview and zero unread messages. REST returned `200` and `no-store`. This readback sent no messages or conversation PATCH requests.
+
+**New messages in R1812.** For each channel, the first two screenshots show Portal and Simulator on #11. The third shows a new QA conversation after reloading Portal on #14. The question precedes the reply on all three channels. Playwright separately checked `NEW_MESSAGE` on both Portals and `OUTBOUND_MESSAGE` on the sending Portal and receiving Simulator.
 
 **WebChat**
 
@@ -111,17 +115,29 @@ In B, select each channel in turn, enter a test customer ID and distinct message
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-simulator.png" alt="WebChat history on Simulator with the same question and SENT reply" >}}
 
+**Portal #14 after reload**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-14.png" alt="WebChat on Portal #14 after reload with the question above the reply" >}}
+
 **Shopee**
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/03-shopee-portal.png" alt="Shopee on Portal PR #11 with the reply above the question" >}}
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/03-shopee-simulator.png" alt="Shopee history on Simulator with the same question and SENT reply" >}}
 
+**Portal #14 after reload**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-shopee-14.png" alt="Shopee on Portal #14 after reload with the question above the reply" >}}
+
 **Zalo**
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/03-zalo-portal.png" alt="Zalo on Portal PR #11 with the reply above the question" >}}
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/03-zalo-simulator.png" alt="Zalo history on Simulator with the same question and SENT reply" >}}
+
+**Portal #14 after reload**
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-zalo-14.png" alt="Zalo on Portal #14 after reload with the question above the reply" >}}
 
 ### MF-04. Deduplicate by customer
 
@@ -143,7 +159,9 @@ For a manual test, choose a conversation that is already read to isolate the cla
 
 With no other writes, one request returns 200 with version `v+1` and the other returns 409 with `{ error, conversation }`. Before reloading, check that the losing session shows the current owner, keeps the draft and any quoted message, disables the composer and does not automatically replay the PATCH. After reload, verify the persisted owner and version in both sessions.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/05-assignment-conflict-409.png" alt="Two PATCH requests at the same version yield one success and one 409 with the draft preserved in the losing session" >}}
+**R1812 · #14.** Two PATCH requests used `expectedVersion=1`. One returned 200 and the other 409. The screenshot shows the session that retained the draft.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/05-assignment-conflict-409.png" alt="The agent who lost the claim still sees the draft in the locked editor" >}}
 
 ### MF-06. Retry only a confirmed failure
 
@@ -159,7 +177,11 @@ Disconnect only session A and confirm its socket has closed. While A is offline,
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/07-recovered-history.png" alt="Three messages in MF-07 history after synchronization" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/07-ws-reconnect-resync.png" alt="Portal reconnects, recovers the missed message and receives a new message over WebSocket" >}}
+**R1812 · #14.** Portal disconnected after the first message. On reconnection it retrieved the second message over REST and received the third over WebSocket.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/07-ws-reconnect-resync.png" alt="Portal shows a connection warning with only the first message visible" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/07-live-after-resync.png" alt="All three messages after recovery and live delivery on the new connection" >}}
 
 ## 4. Verify HN-19 behavior
 
@@ -173,7 +195,9 @@ Have a new message arrive between the read and update to exercise a stale PATCH.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/08-unread-history.png" alt="MF-08 conversation retaining two unread messages" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-status-read-conflict.png" alt="A stale PATCH is rejected and the session shows the current state with unread preserved" >}}
+**R1812 · #14.** The PATCH used version 1 after the conversation reached version 2. Portal received 409, retained two unread messages and did not retry.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/08-status-read-conflict.png" alt="Portal reports 409 and retains two unread messages" >}}
 
 ### MF-09. Late messages, pagination and repeated events
 
@@ -181,7 +205,9 @@ Choose an unassigned test conversation with exactly 51 unread messages, includin
 
 Two `NEW_MESSAGE` events with the same version but different `messageId` values must retain both messages. An older event may supply a previously unseen message without rolling back the conversation version. Identify event sequences reproduced only in local tests. Changing `sentAtMs` does not simulate late arrival because Normalizer orders simulated messages by their receipt time.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/09-paginated-unread.png" alt="Unread before history synchronization and distinct message IDs after loading the required pages" >}}
+**R1812 · #14.** The screenshot precedes assignment. Playwright verified 50 + 1 unique messages across two pages. B sent no PATCH. A claimed the conversation at version 52, kept 51 unread while hidden and sent the read PATCH only on becoming visible. Session A showed version 53 and zero unread after reload. Playwright simulated tab visibility.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/09-paginated-unread.png" alt="Portal shows 51 unread messages and the option to load older messages on the first page" >}}
 
 ### MF-10. An inbound message arrives while a reply is pending
 
@@ -196,17 +222,35 @@ Two `NEW_MESSAGE` events with the same version but different `messageId` values 
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-history.png" alt="MF-10 on PR #11 with one reply and one unread message" >}}
 
+**R1812 · #14.** Playwright delayed the HTTP response in the browser so WebSocket arrived first. Portal displayed one reply, preserved the new draft and kept one unread message. GAP C still requires evidence of server write order.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-ui-concurrent.png" alt="One sent reply, one unread message and the new draft" >}}
+
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Redacted write sequence and unread count preserved when Outbound completes" >}}
 
 ### MF-11. Pending sends
 
 For `SENDING` or `UNKNOWN`, check history instead of resending. For `UNKNOWN`, select **Tải lại trạng thái** (reload status). Verify there is no second send POST. If another agent has claimed the conversation and the API returns `409 CONVERSATION_ASSIGNED_TO_OTHER` before recording the message, preserve the draft, synchronize the current owner and stop sending.
 
+**R1812 · #14.** Ownership changed before the reply reached the API. The POST returned 409. Portal kept the draft and history contained no outbound message. The `SENDING` and `UNKNOWN` cases still need test data.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-owner-conflict.png" alt="Locked editor retaining the draft after reassignment" >}}
+
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/11-uncertain-delivery.png" alt="An uncertain message offers a status refresh with no duplicate send request" >}}
 
 ## 5. Record results and hand off evidence
 
 Use each row for actual AWS observations on the deployed release. Include the time and time zone, frontend and backend revisions, test marker and any deviation. Separate results by channel and subtest. Record blocked and skipped tests with reasons. Mark a case as passed only when the supporting evidence is available.
+
+### R1812 on frontend #14
+
+On 18 December 2026 (UTC+7), **all 11 selected tests passed** on CloudFront `7c272ab`. These covered MF-03 on three simulated channels, MF-04, MF-05, MF-07, two MF-08 cases, MF-09, MF-10 and the MF-11 ownership change. Three expected 409 responses occurred during simultaneous claims, a stale read update and a reply after reassignment.
+
+Simulator opened at 20:55:56 with authentication required throughout. It closed at 21:00:04 after all 51 messages arrived. A second check at 21:00:14 confirmed `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. MF-09 finished at 21:00:30 with Simulator disabled.
+
+**Six tests remain unrun on #14.** MF-01 and MF-02 require a separate Telegram session. The 13 WebChat QA conversations checked lacked suitable data for MF-06 (`FAILED`), MF-08 (missing `version`) and two MF-11 cases (`SENDING`, `UNKNOWN`). The acceptance tool still marks all 17 tests `BLOCKED` because this run lacks complete E01–E05 evidence. Keep the results for each release separate.
+
+### Earlier results on frontend #11
 
 **18 December 2026 (UTC+7).** Evidence supports 13 of 17 cases across several runs. Eight of ten Simulator cases passed initially. MF-08 and MF-10 encountered ambiguous unread labels across conversations. After scoping each label to the target row, both passed with fresh test data. The total does not establish the GAP C write order on AWS.
 

@@ -1,0 +1,12 @@
+run,frontend,case,playwright,durationMs,observedAt,webhook200,reply200,reply409,patch200,patch409
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,MF-03 webchat hai chiều,passed,20638,2026-12-18T20:56:20+07:00,1,1,0,0,0
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,MF-03 shopee hai chiều,passed,17277,2026-12-18T20:56:45+07:00,1,1,0,0,0
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,MF-03 zalo hai chiều,passed,15982,2026-12-18T20:57:01+07:00,1,1,0,0,0
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-04 cùng mã ngoài, hai khách",passed,15538,2026-12-18T20:57:18+07:00,3,0,0,0,0
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-05 hai agent cùng nhận ca, 409 giữ nháp",passed,18556,2026-12-18T20:57:38+07:00,1,0,0,1,1
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-07 ngắt Portal, đồng bộ bù rồi nhận realtime",passed,16182,2026-12-18T20:57:56+07:00,3,0,0,0,0
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-08 trạng thái, hoàn tác, dấu đọc và phiên bản",passed,18367,2026-12-18T20:58:16+07:00,1,0,0,6,0
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-08 PATCH cũ trả 409, không phát lại",passed,17212,2026-12-18T20:58:34+07:00,2,0,0,0,1
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-10 WS trước REST, một bong bóng và giữ nháp mới",passed,17174,2026-12-18T20:58:53+07:00,2,1,0,0,0
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-11 đổi chủ trước khi ghi phản hồi, giữ nháp",passed,17021,2026-12-18T20:59:11+07:00,1,0,1,1,0
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-09 phân trang 51 tin, tab ẩn và chủ ca",passed,14102,2026-12-18T21:00:30+07:00,0,0,0,2,0
