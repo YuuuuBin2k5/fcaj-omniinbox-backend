@@ -53,5 +53,5 @@ Ngày 18/12/2026, nhóm chạy bộ kiểm thử luồng tin nhắn R1812 trên 
 ## 4. Các trường hợp cần xác minh thêm
 
 - **Dữ liệu QA cho R1812.** MF-06 cần một tin `FAILED` đủ điều kiện retry. MF-11 cần hai hội thoại riêng có tin `SENDING` và `UNKNOWN`.
-- **MF-10 (GAP C).** Giao diện đạt. Theo đối chiếu CloudWatch của Nhật Anh ngày 18/12 (UTC+7), Outbound kết thúc lúc 13:03:07.150. Normalizer bắt đầu xử lý tin thứ hai lúc 13:03:07.777, sau đó 627 ms. Lượt này chưa tái hiện GAP C. Ảnh mở lại lúc 20:06 chỉ cho thấy lịch sử sau kiểm thử. Backend cần xác minh riêng trường hợp tin đến được lưu giữa lần đọc và lần ghi của Outbound, đồng thời kiểm tra số tin chưa đọc.
+- **MF-10 · GAP C (PARTIAL).** Giao diện đạt. Lần đọc DynamoDB ngày 18/12 ghi nhận hai tin vào, một tin đi, `version=4` và `unreadCount=1`. Hai mốc xử lý do nhóm ghi nhận cách nhau 627 ms nhưng chưa có khóa liên kết trực tiếp cả hai với cùng hội thoại. Ảnh lịch sử và trạng thái cuối chưa chứng minh tin đến được lưu giữa lần đọc và lần ghi của Outbound. Hoài Nam và Duy xác minh riêng, độc lập với ba bài đang chờ dữ liệu.
 - **Bàn giao.** Bổ sung minh chứng Cognito, phân công và rà soát dữ liệu nhạy cảm ở mục 5.4.2, email của DLQ Alarm ở mục 5.4.3 và liên kết video demo hoàn chỉnh ở mục 5.4.4.
