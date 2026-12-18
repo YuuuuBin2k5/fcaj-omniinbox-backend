@@ -11,11 +11,11 @@ params:
   report_section: "5.4.1"
 ---
 
-<!-- Chủ trì: Nhật Anh. Phối hợp: Duy, Trung Nam. Lưu ảnh thật tại static/images/5-Workshop/5-4-1/. Giữ draft cho tới khi điền kết quả AWS và rà soát cả hai ngôn ngữ. -->
+<!-- Chủ trì: Nhật Anh. Phối hợp: Duy, Trung Nam. Giữ bản nháp trong lúc nhóm rà soát hai ngôn ngữ và minh chứng. -->
 
 Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận nhìn thấy, rồi kiểm tra lại sau khi tải trang. **HTTP 200 với `QUEUED` chỉ xác nhận Ingest đã đưa yêu cầu vào hàng đợi.** Để kết luận tin đã đến, cần đối chiếu sự kiện WebSocket, nội dung hiển thị và lịch sử đã lưu.
 
-> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt 14/17 bài. MF-08 đã đạt cả ba bài. Còn ba bài chờ dữ liệu QA. Mục 5 ghi riêng kết quả của #11.
+> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt **17/17 bài Playwright** trên CloudFront `7c272ab`. Kết quả bao phủ 11 kịch bản MF-01 đến MF-11. Thứ tự ghi của hai Lambda trong MF-10 (GAP C) vẫn cần xác minh riêng.
 
 > **Bản dùng cho 13 bài đã đạt tại Sydney, ngày 18/12/2026.** CloudFront phục vụ frontend PR #11 (`976d013`), khớp 14 URL trong manifest. Nhóm đối chiếu mã API Handler, Normalizer và Outbound với [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8) ngày 17/12. Hai bài chạy lại dùng bộ kiểm thử [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) trên cùng bản ứng dụng. Phần phân trang của PR #12 chưa được triển khai trong lượt này.
 
@@ -61,12 +61,14 @@ Giữ một worker, không bật trace, video, ảnh chụp tự động, debug,
 
 ### Dữ liệu cần chuẩn bị
 
-Với WebChat chuẩn bị sẵn, dùng hội thoại thử riêng trong 50 hội thoại đầu. Chọn `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$`, tên hiển thị `QA <customerId>`. Không sửa trực tiếp DynamoDB để tạo ca. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md) trước khi chọn dữ liệu.
+Với các ca WebChat cần dữ liệu có sẵn, chọn hội thoại QA riêng trong 50 hội thoại đầu. Dùng `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$` và tên hiển thị `QA <customerId>`. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md). Không sửa hội thoại hiện có để ép trạng thái.
+
+**Chuẩn bị ba ca cuối của R1812.** Một người được phân quyền đã dùng bộ QA R3 để tạo ba hội thoại WebChat mới bằng một giao dịch có điều kiện, mỗi ca gồm một tin đến và một tin đi. Nhóm đối chiếu cả 9 bản ghi với kế hoạch, kiểm tra 50 hội thoại mới nhất trên chỉ mục `gsi-all-by-time` và tìm đủ ba ca ở trang đầu Portal. Chạy riêng `SENDING`, `UNKNOWN`, rồi mới đến `FAILED` sau khi lưu minh chứng ban đầu. Ba bài này dùng dữ liệu có sẵn, không cần bật Ingest cho Simulator.
 
 | Ca tự động | Điều kiện bổ sung |
 | --- | --- |
 | MF-01, MF-02 | Đặt `OMNI_CHAT_ID` là ID cuộc trò chuyện thử riêng, gồm 5–16 chữ số và không bắt đầu bằng 0. Mỗi bài dùng `OMNI_MARKER` mới khớp `^qa-[a-z0-9-]{8,40}$`. Khi thấy `TELEGRAM_READY`, gửi mã một lần trong 90 giây. MF-02 cần ca chưa có chủ và `OMNI_SEND_TELEGRAM=ONCE`. |
-| MF-06 | `OMNI_CUSTOMER` chỉ tới ca `OPEN` với một tin chưa đọc, preview `qa-in-0` và đúng một tin đi `FAILED` có nội dung `qa-reply-<customerId>`. Xác nhận quyền gửi lại, nguyên nhân lỗi đã được xử lý và `OMNI_RETRY_FAILED=ONCE`. |
+| MF-06 | Dùng `OMNI_CUSTOMER` cho ca `OPEN` chưa có người nhận, một tin chưa đọc, preview `qa-in-0` và đúng một tin đi `FAILED` có nội dung `qa-reply-<customerId>`. Chỉ đặt `OMNI_RETRY_FAILED=ONCE` khi chạy Playwright trực tiếp sau khi được duyệt. Với QA R3, để biến này chưa đặt. `Run-One.ps1` tự đặt biến sau khi xác nhận. |
 | MF-08 legacy | `OMNI_LEGACY` chỉ tới ca chưa có chủ, thiếu thuộc tính `version`. |
 | MF-09 | Đổi `OMNI_CUSTOMER` sang ca chưa có chủ với đúng 51 tin chưa đọc. |
 | MF-11 | Chọn hai ca riêng qua `OMNI_SENDING` và `OMNI_UNKNOWN`. Mỗi ca có một tin đi `qa-reply-<customerId>` ở trạng thái tương ứng trong trang lịch sử mới nhất. |
@@ -181,9 +183,19 @@ Khi không có thay đổi khác, một yêu cầu trả 200 với version `v+1`
 
 ### MF-06. Chỉ gửi lại khi đã xác nhận thất bại
 
-Dùng tin thử ở trạng thái `FAILED` theo kịch bản đã duyệt. Nếu chưa có điều kiện tái hiện an toàn, ghi rõ lý do và để ca này chờ. Không thay token bot để tạo lỗi. Kiểm tra lần gửi lỗi không xóa unread hoặc thay nội dung xem trước. Sau khi nguyên nhân đã được xử lý, chọn **Thử lại tin này** một lần. Yêu cầu phải có `retryOfMessageId`. Khi gửi thành công, cùng `messageId` chuyển sang `SENT` và người nhận chỉ nhận một tin.
+1. Dùng ca thử đã xác nhận gửi thất bại. Lưu `messageId` gốc để đối chiếu, chụp trạng thái ban đầu và che thông tin nhận diện. Không đổi token bot để gây lỗi.
+2. Xác nhận tin chưa được giao, nguyên nhân lỗi đã được xử lý và người phụ trách đã duyệt. Chọn một cách chạy, thủ công **hoặc** Playwright. Khi chạy thủ công, chỉ chọn **Thử lại tin này** một lần. Khi chạy Playwright, để bài thử tự nhấn nút. Nếu hết thời gian chờ hoặc chưa rõ kết quả, dừng và đối chiếu lịch sử.
+3. Kiểm tra đúng một POST tới `/prod/messages/reply` với `retryOfMessageId` bằng mã tin gốc. Trên socket Portal, tìm `OUTBOUND_MESSAGE` có cùng mã và trạng thái `SENT`. Tải lại, mở hội thoại và kiểm tra chỉ một bản ghi có mã đó, một bong bóng tin đi và không còn nút thử lại.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/06-retry-failed-message.png" alt="Cùng một mã tin trước và sau khi thử lại, từ FAILED sang SENT" >}}
+**Trước khi gửi lại · R1812.** Hội thoại `OPEN`, chưa có người nhận, `version=1`, còn một tin chưa đọc và nội dung xem trước là `qa-in-0`. Lịch sử có đúng một tin đi `FAILED`.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/06-failed-before-retry.png" alt="WebChat chưa có người nhận, còn một tin chưa đọc và nút Thử lại tin này dưới phản hồi lỗi" >}}
+
+**Sau khi gửi lại · R1812.** [Bài MF-06](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/flows.spec.js#L96-L117) xác nhận đúng một POST và cùng `messageId` trên WebSocket và trong lịch sử sau khi tải lại. Một phiên Portal độc lập cũng nhận sự kiện `SENT`. A đã nhận ca, trạng thái chuyển sang `IN_PROGRESS`, `version=3` và `unreadCount=0`. Lịch sử trả về một tin đến và một tin đi. DynamoDB vẫn có đủ 9 bản ghi QA R3, không phát sinh tin mới.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/06-sent-after-retry.png" alt="Portal hiển thị Đã ghi mô phỏng dưới một phản hồi, ca đang xử lý và không còn tin chưa đọc" >}}
+
+Hậu tố `-failed` trong tên ca giữ nguyên sau khi gửi lại. Dấu kiểm và dòng **Đã ghi mô phỏng** cho biết WebChat đã ghi nhận phản hồi. Ca này chỉ kiểm tra kênh mô phỏng trên AWS.
 
 ### MF-07. Đồng bộ sau khi mất kết nối
 
@@ -256,13 +268,21 @@ Nếu hai `NEW_MESSAGE` cùng version nhưng khác `messageId`, giữ cả hai t
 
 ### MF-11. Kết quả gửi chưa xác định
 
-Với `SENDING` hoặc `UNKNOWN`, kiểm tra lịch sử thay vì gửi lại. Với `UNKNOWN`, chọn **Tải lại trạng thái**. Kiểm tra không phát sinh POST gửi tin thứ hai. Nếu người khác đã nhận ca và API trả `409 CONVERSATION_ASSIGNED_TO_OTHER` trước khi ghi tin, giữ nội dung nháp, đồng bộ người phụ trách và dừng gửi.
+Khi gặp `SENDING` hoặc `UNKNOWN`, đồng bộ lịch sử và kiểm tra mã tin trước khi quyết định bước tiếp theo. [Hai bài Playwright](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/flows.spec.js#L289-L310) đều ghi nhận thêm GET lịch sử, một bong bóng phản hồi và **0 POST** tới `/prod/messages/reply`. Portal không hiện nút thử lại ở cả hai ca.
 
-**R1812 · #14.** Ca đổi chủ trước khi yêu cầu gửi tới API. POST trả 409, Portal giữ nháp và lịch sử không có tin đi. Hai ca `SENDING` và `UNKNOWN` vẫn chờ dữ liệu.
+**Đổi người phụ trách.** Nếu API trả `409 CONVERSATION_ASSIGNED_TO_OTHER` trước khi ghi tin, giữ bản nháp, đồng bộ người phụ trách và dừng gửi. Trong R1812, Portal giữ nháp trong ô đã khóa và lịch sử sau khi tải lại không có tin đi.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/11-owner-conflict.png" alt="Ô phản hồi bị khóa và giữ nháp sau khi đổi người phụ trách" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-uncertain-delivery.png" alt="Tin chưa xác nhận chỉ có thao tác đồng bộ trạng thái, không có yêu cầu gửi lặp" >}}
+**SENDING.** Tải lại Portal rồi mở đúng hội thoại. Trong R1812, lịch sử vẫn có một tin đi cùng mã, trạng thái `SENDING`. Không bấm gửi thêm trong lúc chờ kết quả.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-sending.png" alt="Một phản hồi WebChat đang gửi tới kênh mô phỏng, không có nút thử lại" >}}
+
+**UNKNOWN.** Chọn **Tải lại trạng thái**. Trong R1812, lần đọc lại sau bài thử vẫn ghi nhận đúng tin gốc ở trạng thái `UNKNOWN`. Bài đạt vì Portal đồng bộ mà không gửi trùng. Kết quả giao tin vẫn chưa xác định.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-unknown.png" alt="Cảnh báo chưa xác nhận được kết quả gửi trên WebChat và nút Tải lại trạng thái" >}}
+
+> **Lưu ý trên #14.** Cảnh báo `UNKNOWN` ghi “Telegram” cả khi thử WebChat. Nhãn kênh và trường `channel=webchat` trong lịch sử xác nhận đúng kênh của ảnh này.
 
 ## 5. Ghi kết quả và bàn giao
 
@@ -274,7 +294,15 @@ Ngày 18/12/2026 (UTC+7), **cả 11 bài trong lượt đầu đều đạt** tr
 
 Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00:04 sau khi nhận đủ 51 tin. Lúc 21:00:14, kiểm tra lại thấy `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`. MF-09 kết thúc lúc 21:00:30 khi Simulator đã tắt.
 
-**Tổng hợp trên #14.** Nhóm xác nhận [E01–E05](../../3-manual-deployment/5-frontend/) lúc 21:16, hoàn tất hai bài Telegram lúc 21:29 và MF-08 legacy lúc 21:55 (UTC+7). R1812 ghi **14 PASS, 0 FAIL, 3 BLOCKED**. MF-06 còn thiếu ca `FAILED`. MF-11 còn thiếu hai ca `SENDING` và `UNKNOWN`. Kiểm tra thứ tự ghi GAP C vẫn là việc riêng của backend.
+**Kết quả trên #14.** Sau khi xác nhận [E01–E05](../../3-manual-deployment/5-frontend/) lúc 21:16, nhóm hoàn tất hai bài Telegram lúc 21:29 và MF-08 legacy lúc 21:55, nâng tổng số lên 14/17. Ba bài WebChat dưới đây hoàn tất R1812 với **17 PASS, 0 FAIL, 0 SKIPPED, 0 BLOCKED**.
+
+| Bài | Giờ ghi kết quả (UTC+7) | Thời lượng Playwright | POST phản hồi | Kết quả |
+| --- | --- | --- | --- | --- |
+| MF-11 · SENDING | 23:44:57 | 12 335 ms | 0 | Một tin đi sau khi tải lại. |
+| MF-11 · UNKNOWN | 23:46:05 | 11 777 ms | 0 | Tải lại trạng thái, không gửi trùng. MF-11 đạt 3/3. |
+| MF-06 · FAILED | 23:57:21 | 14 766 ms | 1 | Cùng mã tin chuyển sang SENT. MF-06 đạt 1/1. |
+
+Ảnh của ba ca QA R3 được chụp trong các phiên chỉ đọc riêng. Số POST lấy từ kiểm tra của Playwright. Thời lượng cả bài bao gồm đăng nhập và thao tác giao diện. Dùng lượt R1810 cho [độ trễ tại mục 5.4.4](../4-performance-demo-video/). GAP C vẫn cần minh chứng thứ tự ghi trên AWS.
 
 ### Kết quả trước đó trên frontend #11
 
@@ -287,12 +315,12 @@ Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00
 | MF-03 | Đạt 3/3 | 11:51–11:52 | WebChat, Shopee và Zalo mô phỏng đều nhận tin hai chiều trên đúng socket. Lịch sử mỗi ca có một tin đến và một tin đi. |
 | MF-04 | Đạt | 11:52 | Gửi trùng chỉ lưu một tin. Hai khách khác nhau dùng cùng mã vẫn có lịch sử riêng. |
 | MF-05 | Đạt | 11:53 | Hai lần nhận ca đồng thời trả 200 và 409. Bản nháp còn nguyên và hai phiên thống nhất chủ ca sau tải lại. |
-| MF-06 | Chờ dữ liệu | — | Thiếu ca `FAILED` đủ điều kiện gửi lại một lần. |
+| MF-06 | Chưa chạy trên #11 | — | Khi đó chưa có ca `FAILED` đủ điều kiện gửi lại. |
 | MF-07 | Đạt | 11:53 | Sau khi kết nối lại, Portal tải bù tin bị lỡ và nhận tin tiếp theo đúng một lần. |
 | MF-08 | Đạt 2/3 | 11:54, 13:02 | Sáu PATCH đưa phiên bản từ 1 lên 7. PATCH cũ trả 409 một lần, còn 2 tin chưa đọc. Chờ ca legacy thiếu `version`. |
 | MF-09 | Đạt | 14:57 | R1809, 50 + 1 tin duy nhất. B không gửi PATCH. A giữ 51 chưa đọc khi tab ẩn, về 0 khi hiện lại. Hai phiên đọc lại cùng chủ ca và version 53. |
 | MF-10 | Đạt UI | 13:02–13:03 | Một phản hồi, một bong bóng, giữ nháp mới và unread 1 sau tải lại. GAP C đạt kiểm thử backend cục bộ, chưa xác minh thứ tự ghi trên AWS. |
-| MF-11 | Đạt 1/3 | 11:55 | Đổi chủ trả 409 và giữ nháp. Lịch sử không có tin đi. Chờ hai ca `SENDING` và `UNKNOWN`. |
+| MF-11 | Đạt 1/3 | 11:55 | Đổi chủ trả 409 và giữ nháp. Lịch sử không có tin đi. Hai ca `SENDING` và `UNKNOWN` được kiểm tra sau trên #14. |
 
 **[Dữ liệu MF-09 trong R1809](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L220-L249).** Sau khi nhận đủ 51 sự kiện, nhóm đặt lại hai bảng đo và chuyển sang hội thoại khác để đo hiệu năng. Với ca MF-09, nhận ca đưa `version` từ 51 lên 52. Khi tab A hiện lại, PATCH đánh dấu đã đọc gửi `expectedVersion=52` cùng mốc tin cuối. Sau khi tải lại, cả hai phiên đều thấy `version=53`, `unreadCount=0` và 51 mã tin khác nhau. Playwright mô phỏng trạng thái ẩn của tab. Thao tác chuyển tab thủ công vẫn cần kiểm tra riêng.
 

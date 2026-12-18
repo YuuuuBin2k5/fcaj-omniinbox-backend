@@ -11,11 +11,11 @@ params:
   report_section: "5.4.1"
 ---
 
-<!-- Owner: Nhật Anh. Contributors: Duy, Trung Nam. Save real screenshots in static/images/5-Workshop/5-4-1/. Keep this draft until AWS results are recorded and both languages have been reviewed. -->
+<!-- Owner: Nhật Anh. Contributors: Duy, Trung Nam. Keep this page in draft while the team reviews both languages and the evidence. -->
 
 Follow one test message from submission to the recipient's screen, then reload the page and check the stored history. **HTTP 200 with `QUEUED` only confirms that Ingest placed the request on the queue.** To verify delivery, match the WebSocket event with the message on screen and the saved history.
 
-> **Frontend #14 in Sydney.** On 18 December 2026, R1812 passed 14 of 17 tests, including all three MF-08 tests. Three tests still need QA data. Section 5 lists the #11 results separately.
+> **Frontend #14 in Sydney.** On 18 December 2026, R1812 passed **17/17 Playwright tests** on CloudFront `7c272ab`, covering MF-01 through MF-11. The order of the two Lambda writes in MF-10 (GAP C) still requires separate verification.
 
 > **Release used for the 13 passing Sydney tests on 18 December 2026.** CloudFront served frontend PR #11 (`976d013`), matching the manifest across 14 URLs. On 17 December the team compared API Handler, Normalizer and Outbound code with [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). The two reruns used the [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) test suite against the same application. The PR #12 pagination change was not deployed for this session.
 
@@ -61,12 +61,14 @@ Keep one worker and the supplied reporter. Leave tracing, video, automatic scree
 
 ### Prepare the test data
 
-Choose separate WebChat test conversations within the first 50 entries for cases that require existing data. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Avoid direct DynamoDB edits. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md) before selecting records.
+For tests that require existing WebChat data, select separate QA conversations on the first page of 50. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md). Leave existing conversations unchanged when preparing test states.
+
+**Preparing the last three R1812 tests.** One authorized operator used the R3 QA toolkit to create three WebChat conversations in a single conditional transaction. Each had one inbound and one outbound message. The team matched all nine records to the plan and found all three conversations in the latest 50 entries of `gsi-all-by-time` and on the first Portal page. Run `SENDING` and `UNKNOWN` separately, then run `FAILED` after saving the initial evidence. These tests use existing records and require no change to the Ingest Simulator flag.
 
 | Automated case | Additional requirements |
 | --- | --- |
 | MF-01, MF-02 | Set `OMNI_CHAT_ID` to the private test chat ID, using 5–16 digits with no leading zero. Use a fresh `OMNI_MARKER` matching `^qa-[a-z0-9-]{8,40}$` for each test. After `TELEGRAM_READY`, send it once within 90 seconds. MF-02 requires an unassigned chat and `OMNI_SEND_TELEGRAM=ONCE`. |
-| MF-06 | Point `OMNI_CUSTOMER` to an `OPEN` case with one unread message, preview `qa-in-0` and exactly one `FAILED` outbound message containing `qa-reply-<customerId>`. Confirm retry permission, resolve the cause and set `OMNI_RETRY_FAILED=ONCE`. |
+| MF-06 | Point `OMNI_CUSTOMER` to an unassigned `OPEN` case with one unread message, preview `qa-in-0` and exactly one `FAILED` outbound message containing `qa-reply-<customerId>`. Set `OMNI_RETRY_FAILED=ONCE` only for an approved direct Playwright run. With QA R3, leave it unset. `Run-One.ps1` sets it after confirmation. |
 | MF-08 legacy | Set `OMNI_LEGACY` to an unassigned conversation missing the `version` attribute. |
 | MF-09 | Change `OMNI_CUSTOMER` to an unassigned case with exactly 51 unread messages. |
 | MF-11 | Choose distinct cases with `OMNI_SENDING` and `OMNI_UNKNOWN`. Each must have an outbound `qa-reply-<customerId>` in the corresponding state on the latest history page. |
@@ -181,9 +183,19 @@ With no other writes, one request returns 200 with version `v+1` and the other r
 
 ### MF-06. Retry only a confirmed failure
 
-Use a `FAILED` test message from an approved scenario. If you cannot reproduce the condition safely, record the limitation and leave the case pending. Do not change the bot token to induce failure. Check that the failure preserved unread and preview. After resolving the cause, select **Thử lại tin này** (retry this message) once. Verify that the request includes `retryOfMessageId`. A successful retry updates the same `messageId` to `SENT` and delivers exactly one message to the recipient.
+1. Use a test message with a confirmed delivery failure. Keep its original `messageId` for comparison, capture the initial state and mask identifying details. Never change the bot token to induce failure.
+2. Confirm that the message was never delivered, the cause has been resolved and the operator has approval. Choose either a manual run or Playwright. For a manual test, select **Thử lại tin này** (retry this message) once. For a Playwright run, let the test click the button. If the request times out or the result is unclear, stop and check history.
+3. Verify exactly one POST to `/prod/messages/reply` with `retryOfMessageId` equal to the original ID. On the Portal socket, look for `OUTBOUND_MESSAGE` with the same ID and status `SENT`. Reload and reopen the conversation. Check for one record with that ID, one outbound bubble and no retry button.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/06-retry-failed-message.png" alt="The same message ID before and after retry, changing from FAILED to SENT" >}}
+**Before retry · R1812.** The conversation was `OPEN` and unassigned, with `version=1`, one unread message and preview `qa-in-0`. History contained exactly one `FAILED` outbound message.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/06-failed-before-retry.png" alt="Unassigned WebChat conversation with one unread message and a retry button under the failed reply" >}}
+
+**After retry · R1812.** The [MF-06 test](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/flows.spec.js#L96-L117) verified one POST and the same `messageId` in the WebSocket event and reloaded history. An independent Portal session also received the `SENT` event. Agent A owned the conversation, now `IN_PROGRESS` with `version=3` and `unreadCount=0`. History returned one inbound and one outbound message. DynamoDB still held the nine R3 records with no additional message.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/06-sent-after-retry.png" alt="Portal shows one recorded simulated reply, an in-progress conversation and zero unread messages" >}}
+
+The test name keeps its `-failed` suffix. The check mark and **Đã ghi mô phỏng** (recorded in the simulator) confirm that WebChat recorded the reply. This test covers the simulated channel on AWS.
 
 ### MF-07. Recover after disconnection
 
@@ -256,13 +268,21 @@ Two `NEW_MESSAGE` events with the same version but different `messageId` values 
 
 ### MF-11. Pending sends
 
-For `SENDING` or `UNKNOWN`, check history instead of resending. For `UNKNOWN`, select **Tải lại trạng thái** (reload status). Verify there is no second send POST. If another agent has claimed the conversation and the API returns `409 CONVERSATION_ASSIGNED_TO_OTHER` before recording the message, preserve the draft, synchronize the current owner and stop sending.
+For `SENDING` or `UNKNOWN`, refresh history and check the message ID before deciding what to do next. [Both Playwright tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/flows.spec.js#L289-L310) recorded an additional history GET, one reply bubble and **zero POST requests** to `/prod/messages/reply`. Neither case showed a retry button.
 
-**R1812 · #14.** Ownership changed before the reply reached the API. The POST returned 409. Portal kept the draft and history contained no outbound message. The `SENDING` and `UNKNOWN` cases still need test data.
+**Ownership change.** If the API returns `409 CONVERSATION_ASSIGNED_TO_OTHER` before recording the reply, preserve the draft, refresh the owner and stop sending. In R1812, Portal kept the draft in the locked editor and reloaded history contained no outbound message.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/11-owner-conflict.png" alt="Locked editor retaining the draft after reassignment" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-uncertain-delivery.png" alt="An uncertain message offers a status refresh with no duplicate send request" >}}
+**SENDING.** Reload Portal and reopen the conversation. In R1812, history still contained one outbound message with the same ID and status `SENDING`. Wait for the result without sending another reply.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-sending.png" alt="A single WebChat reply being sent to the simulated channel with no retry button" >}}
+
+**UNKNOWN.** Select **Tải lại trạng thái** (reload status). A separate read after the R1812 test found the same message still marked `UNKNOWN`. The test passed because Portal refreshed history without resending. Delivery remains unconfirmed.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-unknown.png" alt="WebChat shows a delivery warning and a button to refresh the message status" >}}
+
+> **Wording in #14.** The `UNKNOWN` warning mentions Telegram even for WebChat. The channel badge and `channel=webchat` in history identify the channel in this screenshot.
 
 ## 5. Record results and hand off evidence
 
@@ -274,7 +294,15 @@ On 18 December 2026 (UTC+7), **all 11 tests in the first session passed** on Clo
 
 Simulator opened at 20:55:56 with authentication required throughout. It closed at 21:00:04 after all 51 messages arrived. A second check at 21:00:14 confirmed `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. MF-09 finished at 21:00:30 with Simulator disabled.
 
-**Results on #14.** The team verified [E01–E05](../../3-manual-deployment/5-frontend/) at 21:16, completed both Telegram checks at 21:29 and passed MF-08 legacy at 21:55 (UTC+7). R1812 recorded **14 PASS, 0 FAIL, 3 BLOCKED**. MF-06 still needs a `FAILED` case. MF-11 needs separate `SENDING` and `UNKNOWN` cases. The GAP C server write order still requires separate verification.
+**Results on #14.** After verifying [E01–E05](../../3-manual-deployment/5-frontend/) at 21:16, the team completed both Telegram tests at 21:29 and MF-08 legacy at 21:55, bringing the total to 14/17. The three WebChat tests below brought R1812 to **17 PASS, 0 FAIL, 0 SKIPPED, 0 BLOCKED**.
+
+| Test | Result recorded (UTC+7) | Playwright duration | Reply POSTs | Result |
+| --- | --- | --- | --- | --- |
+| MF-11 · SENDING | 23:44:57 | 12 335 ms | 0 | One outbound message after reload. |
+| MF-11 · UNKNOWN | 23:46:05 | 11 777 ms | 0 | Status refreshed without resending. MF-11 passed 3/3. |
+| MF-06 · FAILED | 23:57:21 | 14 766 ms | 1 | The same message changed to SENT. MF-06 passed 1/1. |
+
+The team captured the three R3 cases in separate read-only sessions. POST counts come from Playwright assertions. Test durations include login and UI actions. Use R1810 for [latency in Section 5.4.4](../4-performance-demo-video/). GAP C still requires evidence of server write order on AWS.
 
 ### Earlier results on frontend #11
 
@@ -287,12 +315,12 @@ Simulator opened at 20:55:56 with authentication required throughout. It closed 
 | MF-03 | Passed 3/3 | 11:51–11:52 | WebChat, Shopee and Zalo simulations each delivered through the correct sockets. Each history contained one inbound and one outbound message. |
 | MF-04 | Passed | 11:52 | One record for a duplicate. Two customers sharing an external ID retained separate histories. |
 | MF-05 | Passed | 11:53 | Concurrent claims returned 200 and 409. The draft survived and both sessions agreed on ownership after reload. |
-| MF-06 | Pending | — | Requires a `FAILED` conversation eligible for one retry. |
+| MF-06 | Not run on #11 | — | No eligible `FAILED` conversation was available at the time. |
 | MF-07 | Passed | 11:53 | After reconnect, the Portal retrieved the missed message and displayed the next live message once. |
 | MF-08 | Passed 2/3 | 11:54, 13:02 | Six PATCH requests advanced version 1 to 7. One stale PATCH returned 409 and preserved both unread messages. The legacy case still requires a missing `version` attribute. |
 | MF-09 | Passed | 14:57 | R1809, 50 + 1 unique messages. B sent no PATCH. A retained 51 unread while hidden, then cleared them on becoming visible. Both sessions read the same owner and version 53. |
 | MF-10 | UI passed | 13:02–13:03 | One reply and one bubble. The new draft survived the delayed response and unread stayed at 1 after reload. GAP C passed locally. AWS write order remains unverified. |
-| MF-11 | Passed 1/3 | 11:55 | Ownership change returned 409 and retained the draft. No outbound record was created. `SENDING` and `UNKNOWN` still need separate test conversations. |
+| MF-11 | Passed 1/3 | 11:55 | Reassignment returned 409. Portal kept the draft and history contained no outbound record. The team later tested `SENDING` and `UNKNOWN` on #14. |
 
 **[MF-09 data in R1809](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L220-L249).** After all 51 events arrived, the team reset both meters and used a separate conversation for the performance run. Claiming the MF-09 conversation advanced `version` from 51 to 52. When A became visible, the mark-read PATCH sent `expectedVersion=52` and the original last-message timestamp. Both sessions showed `version=53`, `unreadCount=0` and 51 distinct message IDs after reload. Playwright simulated tab visibility. Manual tab switching still requires a separate check.
 

@@ -1,0 +1,18 @@
+run,frontend,case,playwright,durationMs,reporterRunAtUTC
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,MF-03 webchat hai chiều,passed,20638,2026-12-18T13:56:20.591Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,MF-03 shopee hai chiều,passed,17277,2026-12-18T13:57:01.353Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,MF-03 zalo hai chiều,passed,15982,2026-12-18T13:57:01.353Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-04 cùng mã ngoài, hai khách",passed,15538,2026-12-18T13:57:18.488Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-05 hai agent cùng nhận ca, 409 giữ nháp",passed,18556,2026-12-18T13:57:38.801Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-07 ngắt Portal, đồng bộ bù rồi nhận realtime",passed,16182,2026-12-18T13:57:56.881Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-08 trạng thái, hoàn tác, dấu đọc và phiên bản",passed,18367,2026-12-18T13:58:34.150Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-08 PATCH cũ trả 409, không phát lại",passed,17212,2026-12-18T13:58:34.150Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-10 WS trước REST, một bong bóng và giữ nháp mới",passed,17174,2026-12-18T13:58:53.157Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-11 đổi chủ trước khi ghi phản hồi, giữ nháp",passed,17021,2026-12-18T13:59:11.831Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-09 phân trang 51 tin, tab ẩn và chủ ca",passed,14102,2026-12-18T14:00:30.917Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,MF-01 Telegram vào Portal,passed,31437,2026-12-18T14:28:16.963Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,MF-02 Portal trả lời Telegram một lần,passed,41913,2026-12-18T14:29:40.011Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-08 legacy thiếu version, lần ghi đầu tiên",passed,20253,2026-12-18T14:55:07.887Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-11 SENDING chỉ đồng bộ, không gửi lại",passed,12335,2026-12-18T16:44:57.403Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,"MF-11 UNKNOWN chỉ đồng bộ, không gửi lại",passed,11777,2026-12-18T16:46:05.771Z
+R1812,7c272abbc822b615d032222dd658bf69f4382d75,MF-06 retry đúng một tin FAILED đã chuẩn bị,passed,14766,2026-12-18T16:57:21.628Z
