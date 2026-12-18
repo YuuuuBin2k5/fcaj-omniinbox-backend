@@ -1,6 +1,6 @@
 ---
 title: "Frontend UI"
-date: 2026-12-08
+date: 2026-12-18
 weight: 5
 chapter: false
 pre: " <b> 5.3.5 </b> "
@@ -11,11 +11,11 @@ params:
   report_section: "5.3.5"
 ---
 
-<!-- Owner: Nhật Anh. Contributor: Duy. Keep this draft until the CloudFront build is verified, real screenshots are in static/images/5-Workshop/5-3-5/ and both languages have been reviewed. -->
+<!-- Owner: Nhật Anh. Contributor: Duy. Keep this draft until the screenshots in static/images/5-Workshop/5-3-5/ and both language editions have been reviewed. -->
 
 Run **Agent Portal** and **Customer Simulator** locally, configure Amazon Cognito sign-in, then build the frontend for Sydney (`ap-southeast-2`). Telegram is the only live channel. Shopee, Zalo and WebChat carry the **Mô phỏng** (simulated) badge even when AWS processes their messages.
 
-> **Handoff on 17 December 2026.** [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11) merged into `main` at `976d013`. Two clean builds produced the same 13 files with identical hashes. The pre-release CloudFront check still found PR #7 (`6a1d087`), which already includes `expectedVersion`. Acceptance requires evidence of #11 on CloudFront, Cognito sign-in and live message flows.
+> **Release verified on 18 December 2026.** CloudFront served frontend [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11) at `976d013`. Two clean builds produced the same 13 files with identical hashes. The team verified Cognito sign-in in two independent sessions, account switching and two-way messaging. The PR #7 package (`6a1d087`) was retained for rollback.
 
 ## 1. Choose how to run the app
 
@@ -111,7 +111,7 @@ Zip the **contents** of `dist/` with `index.html` at the archive root and 12 fil
 
 | Purpose | Web archive | Manifest | ZIP SHA-256 | HTML SHA-256 |
 | --- | --- | --- | --- | --- |
-| Candidate #11 | `frontend-976d013.zip` | `build-manifest.json` | `bd057c91c61f` | `d80c8a90c3d8` |
+| Released #11 | `frontend-976d013.zip` | `build-manifest.json` | `bd057c91c61f` | `d80c8a90c3d8` |
 | Rollback #7 | `rollback-6a1d087.zip` | `rollback-manifest.json` | `11ba90c0ac95` | `bab0e5f15ac0` |
 
 The table shows the first 12 characters of each digest to identify the 17 December packages. Verify the full SHA-256 values in the manifest for your build. If you have the `HN19-main-976d013` handoff, run these commands with Python 3.10 or later from the directory containing `verify.py`. Both commands read local files only.
@@ -133,6 +133,12 @@ The #11 build passed 87/87 unit tests. Offline Chromium loaded the landing page,
 ## 5. Verify the CloudFront deployment
 
 On 17 December 2026 at about 20:17 (UTC+7), the team checked `/`, `/index.html` and 12 assets at `SGN50-P4`. All 14 URLs matched **#7** in two uncompressed runs and one run requesting gzip. This observation applies only to that edge location and time. The `/prod/*` behavior used `Managed-CachingDisabled` and `Default (*)` used `Managed-CachingOptimized`.
+
+**After the PR #11 release**, at 07:31 on 18 December 2026 (UTC+7), the team checked 14 URLs at `HAN51-P2` against the `976d013` manifest. All 28 checks passed across `identity` and `gzip`. Both `/` and `/index.html` returned `no-cache,max-age=0,must-revalidate`. All 12 assets returned `public,max-age=31536000,immutable`. The root and the HTML path refer to the same file, giving 14 URLs for 13 files.
+
+**Reading after an account switch.** During E05 at 08:56, two sessions made 11 GET and two PATCH requests on a QA conversation. All 13 returned HTTP 200 with `no-store` and no `Age` header. The second session saw the change on its first read. The team restored the original business status. See [messaging results](../../4-testing-demo/1-message-flow/) and [access checks](../../4-testing-demo/2-auth-access-security/).
+
+**Post-test check for R1809.** CloudFront continued to serve #11. The team used the test suite at `d81e307` (PR #13) to check a 51-message history and the #11 metrics panel to measure [20 simulated WebChat messages](../../4-testing-demo/4-performance-demo-video/). At 14:56:41 (UTC+7), the team confirmed that Ingest was back to `ALLOW_SIMULATOR=false` with `REQUIRE_SIMULATOR_AUTH=true` throughout. Keep `VITE_SIMULATOR_WEBHOOK_AUTH=true` in the build. This flag tells the browser to authenticate Simulator requests. Ingest controls whether it accepts them.
 
 With this handoff, use `python verify.py baseline --live` before the switch or after restoring #7. Run `python verify.py candidate --live` **only after releasing #11**. These commands read public static files. Check HTTP 200, MIME types, SHA-256 after decompression and cache headers for both `identity` and `gzip` requests. For #7, review any `CACHE_MISMATCH` warning even if the command succeeds. For #11, a cache policy mismatch fails verification. If HTML or assets differ, stop write tests and notify the release owner. Open **Developer Tools → Network** before signing in.
 

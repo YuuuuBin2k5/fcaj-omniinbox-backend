@@ -1,6 +1,6 @@
 ---
 title: "Hiệu năng & Video"
-date: 2026-12-08
+date: 2026-12-18
 weight: 4
 chapter: false
 pre: " <b> 5.4.4 </b> "
@@ -11,11 +11,11 @@ params:
   report_section: "5.4.4"
 ---
 
-<!-- Trung Nam chủ trì, Nhật Anh phối hợp. Giữ draft đến khi có dữ liệu Sydney, video và bản rà soát VI/EN. Ảnh dùng chung trong static/images/5-Workshop/5-4-4/. -->
+<!-- Trung Nam chủ trì, Nhật Anh phối hợp. Giữ draft để bổ sung video, ảnh trong static/images/5-Workshop/5-4-4/ và duyệt cả hai bản. -->
 
 Khi gửi một tin WebChat, bạn cần trả lời ba câu hỏi. Mất bao lâu để Simulator nhận phản hồi từ API? Khi nào Portal nhận sự kiện? Mỗi hàm Lambda chạy trong bao lâu? Trong bài này, bạn thu hai tệp CSV trên cùng máy và đối chiếu với CloudWatch tại Sydney (`ap-southeast-2`).
 
-> **Chờ số liệu AWS và video demo.** Hướng dẫn dựa trên [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11), commit `976d013`. Các con số trong ví dụ mô tả cách tổ chức lượt đo và tính phân vị. Bảng kết quả chỉ dành cho lần chạy thật đã xác minh phiên bản.
+> **Sydney, 18/12/2026.** Đã đo 20 tin WebChat trên [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11) tại `976d013`. Dữ liệu lấy từ hai tệp CSV cùng lượt R1809. Thời lượng bài Playwright không được dùng để tính độ trễ từng tin. Đã đối chiếu với CloudWatch. Video demo đang chờ bổ sung.
 
 ## 1. Chọn đúng phép đo
 
@@ -44,6 +44,10 @@ npm run test:e2e -- performance.spec.js --workers=1
 2. Xác nhận E01–E05 và thử WebChat hai chiều theo [MF-03 ở mục 5.4.1](../1-message-flow/). Chỉ gửi dữ liệu thử trong thời gian đã duyệt. Kiểm tra `VITE_SIMULATOR_WEBHOOK_AUTH=true`, `REQUIRE_SIMULATOR_AUTH=true` và nhờ người phụ trách xác nhận `ALLOW_SIMULATOR=true` cho lượt thử. Ghi lại giá trị ban đầu.
 3. Dùng hai hồ sơ trình duyệt độc lập trên cùng máy để hai phiên dùng chung đồng hồ. Giữ quy ước MF-03. **A nhận ở Portal, B gửi từ Simulator**. [Hướng dẫn frontend](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) gọi hai tab theo thứ tự ngược lại. Đặt tên tệp theo vai trò.
 4. Đặt mã lượt đo. Ghi giờ bắt đầu và kết thúc kèm múi giờ, môi trường, trình duyệt, mạng, số tab, số người gửi đồng thời, kênh, kích thước tin, nhịp gửi, số lần dự kiến và khoảng chờ sau tin cuối. Chọn lúc ít lưu lượng khác để nhận diện đúng các tin thử.
+
+**Lượt R1809.** Sau khi nhận đủ 51 sự kiện của MF-09, nhóm đặt lại bộ đo trong cả hai tab và dùng hội thoại khác. Một phiên gửi tuần tự 20 tin WebChat, mỗi tin 8 byte ASCII. Sau mỗi phản hồi `QUEUED`, chờ tối thiểu 600 ms trước tin tiếp theo. Hai lần bắt đầu gửi liên tiếp cách nhau 900–1.354 ms, trung vị 932 ms. Khoảng quan sát sau phản hồi cuối là 10 giây.
+
+Bộ [tổng hợp kết quả của PR #12](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/scripts/acceptance/README.md) chạy trên máy. Đặt tên tệp của B là `sender.csv`, của A là `receiver.csv`. Với bản mô phỏng `local-e2e`, nhóm đã ghép đủ 20 cặp. Bảng ở phần 5 chỉ ghi các mẫu `http` đã xác minh trên AWS.
 
 ## 3. Thu hai tệp CSV
 
@@ -88,18 +92,25 @@ Kiểm tra đủ dòng trong khoảng đo và tách lưu lượng khác nếu c�
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-4/03-lambda-report.png" alt="Kết quả Logs Insights theo hàm và khoảng đo, hiện Duration và Init Duration khi có, đã che thông tin nhận diện" >}}
 
-### Kết quả AWS đang chờ thu thập
+### Kết quả AWS tại Sydney, R1809
 
-Mỗi lượt dùng một bảng gắn với mã lượt và cấu hình ở bước 2. Dấu **—** là chưa có số liệu. Với WS, ghi số tin duy nhất và chênh lệch so với số gửi. Với Lambda, thêm dòng theo từng hàm và phiên bản. Ghi riêng số lỗi, timeout, yêu cầu đang chờ và trường hợp chưa xác định trong cột cuối.
+Chromium 151.0.7922.34, hai phiên độc lập trên cùng máy. Lượt gửi ngày 18/12/2026 từ 14:56:13.723 đến 14:56:33.418 (UTC+7). Ghép đúng 20/20 mẫu theo kênh và mốc gửi. Không thiếu tin, không có mẫu dư, lỗi, timeout hay yêu cầu đang chờ. Loại một GET và 20 sự kiện Portal nền của B khỏi hai phép đo. Chỉ dùng số liệu này cho tải tuần tự đã mô tả.
 
 | Phép đo | Tổng / thành công | p50 (ms) | p95 (ms) | Sai lệch và dữ liệu nguồn |
 | --- | --- | --- | --- | --- |
-| REST webhook WebChat | — | — | — | Chờ CSV người gửi |
-| WS WebChat → Portal | — | — | — | Chờ CSV người nhận |
-| Lambda cold | — | — | — | Chờ REPORT |
-| Lambda warm | — | — | — | Chờ REPORT |
+| REST webhook WebChat | 20/20 | 242,7 | 582,9 | B gửi, HTTP 200 QUEUED |
+| WS WebChat → Portal | 20/20 | 291 | 700 | A nhận 20 NEW_MESSAGE duy nhất |
+| Ingest warm | 20/20 | 13,51 | 55,99 | HTTP 200 QUEUED, ghép theo thời gian |
+| Normalizer warm | 20/20 | 99,36 | 145,02 | 20 lô, mỗi lô thành công một bản ghi |
+| Lambda cold | 0 mẫu | — | — | Không thấy Init Duration trong 40 dòng đã ghép |
 
-Lưu CSV và bản trích log đã làm sạch trong `docs/report/evidence/`, ví dụ `5-4-4-manual-YYYY-MM-DD-R01-sender.csv` và `5-4-4-manual-YYYY-MM-DD-R01-receiver.csv`. Ghi nguồn, người thu thập và cấu hình vào bảng minh chứng. So sánh trước và sau tối ưu với cùng tải. Tách riêng môi trường CDK. Nhờ người phụ trách khôi phục và xác nhận cờ Simulator sau đợt thử.
+**Đối chiếu CloudWatch.** Trong khoảng 07:56:13.673–07:56:43.610 UTC, mỗi hàm có 23 dòng `REPORT`. Ghép `clientSentAtMs` với lịch sử để lấy `createdAt` do Ingest ghi. Ba dòng đầu của mỗi hàm có trước tin đo đầu tiên. Ghép 20 dòng còn lại theo thời gian phía AWS. Đây là phép đối chiếu theo thời gian, chưa có mã truy vết xuyên suốt. Không lấy giờ AWS trừ giờ máy khách để tính độ trễ.
+
+Trong R1809, mỗi mốc `createdAt` khớp với đúng một `REPORT` Ingest sau đó 8–56 ms. Nhóm tìm lần chạy Normalizer có thời điểm bắt đầu ước tính (giờ `REPORT` trừ `Duration`) trong 150 ms tiếp theo sau mỗi `REPORT` Ingest. Mỗi lần chỉ có một kết quả và không dùng lại dòng nào. Đối chiếu mã yêu cầu với `NORMALIZER_BATCH_END` xác nhận 20 lô đều xử lý thành công một bản ghi. Chưa xác minh giới hạn kích thước lô đã cấu hình. Các khoảng thời gian trên chỉ áp dụng cho lượt này.
+
+Hai hàm `omni-webhook-ingest` và `omni-message-normalizer` dùng `$LATEST`, Node.js 22.x, arm64, 256 MB, timeout 5 giây khi kiểm tra. Mỗi hàm có 20 mẫu warm theo quy ước ở trên. Dùng hạng 10 và 19 cho p50 và p95 của `Duration`. Chi tiết nằm trong `5-4-4-manual-2026-12-18-R1809-lambda.csv`. Nhãn `$LATEST` không xác định duy nhất commit đã triển khai.
+
+Lưu CSV và bản trích log đã làm sạch trong `docs/report/evidence/`, `5-4-4-manual-2026-12-18-R1809-sender.csv` và `5-4-4-manual-2026-12-18-R1809-receiver.csv`. Ghi nguồn, người thu thập và cấu hình vào bảng minh chứng. So sánh trước và sau tối ưu với cùng tải. Tách riêng môi trường CDK. Nhờ người phụ trách khôi phục và xác nhận cờ Simulator sau đợt thử.
 
 ## 6. Video demo
 

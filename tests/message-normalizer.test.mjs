@@ -51,7 +51,7 @@ function createNormalizerDdbMock({
           savedConv = { ...savedConv, status: concurrentStatus };
           throw Object.assign(new Error("Concurrent conversation update"), {
             name: "TransactionCanceledException",
-            CancellationReasons: [{ Code: "None" }, { Code: "ConditionalCheckFailed" }],
+            CancellationReasons: [{ Code: "None" }, { Code: "ConditionalCheckFailed" }, { Code: "None" }],
           });
         }
         const u = cmd.input.TransactItems[1].Update;
@@ -66,6 +66,7 @@ function createNormalizerDdbMock({
           status: u.ExpressionAttributeValues[":st"],
           assignedAgent: savedConv?.assignedAgent || "unassigned",
           unreadCount: (savedConv?.unreadCount || 0) + 1,
+          version: u.ExpressionAttributeValues[":nextVersion"],
         };
         return {};
       }
@@ -133,7 +134,11 @@ test("processes Telegram update atomically, strips gsi1pk on WS broadcast, and d
 
   assert.deepEqual(res, { batchItemFailures: [] });
   assert.equal(calls.transact.length, 1);
-  assert.equal(calls.update[0].ExpressionAttributeValues[":done"], "DONE");
+  assert.equal(calls.transact[0].TransactItems.length, 3);
+  const done = calls.transact[0].TransactItems[2].Update;
+  assert.equal(done.ExpressionAttributeValues[":done"], "DONE");
+  assert.equal(done.ExpressionAttributeValues[":owner"], calls.put[0].Item.ownerToken);
+  assert.equal(calls.update.length, 0);
   assert.equal(wsPayloads.length, 1);
   assert.equal(wsPayloads[0].event, "NEW_MESSAGE");
   assert.equal(wsPayloads[0].conversation.gsi1pk, undefined);
@@ -380,7 +385,7 @@ test("same-second Telegram message after agent outbound reply reopens RESOLVED -
   assert.ok(putMsg.Put.Item.createdAt > "2024-11-22T08:30:05.450Z");
 });
 
-test("uses 20s STALE_LOCK_MS and skips simulator-only WS connections during broadcast", async () => {
+test("claims new locks and skips simulator-only WS connections during broadcast", async () => {
   const delivered = [];
   const { ddbClient, calls } = createNormalizerDdbMock({
     connections: [
@@ -413,7 +418,8 @@ test("uses 20s STALE_LOCK_MS and skips simulator-only WS connections during broa
     ],
   });
 
-  assert.equal(calls.put[0].ExpressionAttributeValues[":staleBefore"], nowMs - 20_000);
+  assert.equal(calls.put[0].ConditionExpression, "attribute_not_exists(messageKey)");
+  assert.equal(calls.put[0].Item.lockedAt, nowMs);
   assert.deepEqual(delivered, ["conn-portal"]);
 });
 

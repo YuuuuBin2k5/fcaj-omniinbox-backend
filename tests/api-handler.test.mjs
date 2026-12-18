@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, resolveAgentId } from "../functions/omni-api-handler/index.mjs";
+import { createHandler as createHandlerWithRealOriginGuard, resolveAgentId } from "../functions/omni-api-handler/index.mjs";
+
+// Business unit tests assume a verified origin.
+// Real Origin Guard behavior is tested separately.
+const createHandler = (deps = {}) =>
+  createHandlerWithRealOriginGuard({
+    ...deps,
+    verifyOrigin: deps.verifyOrigin ?? (async () => null),
+  });
 
 const AUTH_CONTEXT = {
   authorizer: { claims: { email: "agent.minh@omniinbox.local" } },
@@ -61,6 +69,7 @@ test("GET /conversations queries gsi-all-by-time, strips gsi1pk, and returns nex
   assert.equal(queries[0].Limit, 25);
   assert.equal(body.nextToken, null);
   assert.equal(body.conversations[0].gsi1pk, undefined);
+  assert.equal(body.conversations[0].version, 0);
 });
 
 test("GET /conversations/{conversationId}/messages decodes %23 and reverses newest-first order", async () => {
@@ -130,6 +139,7 @@ test("PATCH /conversations/{id} returns 409 with current conversation (without g
     body: JSON.stringify({
       assignedAgent: "agent.minh@omniinbox.local",
       expectedAssignedAgent: "unassigned",
+      expectedVersion: 0,
     }),
   });
 
@@ -151,6 +161,7 @@ test("PATCH validates bad payload and broadcasts CONVERSATION_UPDATED on success
               conversationId: "CONV#shopee#u1",
               gsi1pk: "CONV",
               status: "RESOLVED",
+              version: cmd.input.ExpressionAttributeValues[":nextVersion"],
               assignedAgent: "agent.minh@omniinbox.local",
             },
           };
@@ -182,12 +193,14 @@ test("PATCH validates bad payload and broadcasts CONVERSATION_UPDATED on success
     resource: "/conversations/{conversationId}",
     requestContext: AUTH_CONTEXT,
     pathParameters: { conversationId: "CONV#shopee#u1" },
-    body: JSON.stringify({ status: "RESOLVED" }),
+    body: JSON.stringify({ status: "RESOLVED", expectedVersion: 0 }),
   });
   assert.equal(ok.statusCode, 200);
   assert.equal(broadcasts.length, 1);
   assert.equal(broadcasts[0].event, "CONVERSATION_UPDATED");
   assert.equal(broadcasts[0].conversation.gsi1pk, undefined);
+  assert.equal(broadcasts[0].conversation.version, 1);
+  assert.equal(JSON.parse(ok.body).conversation.version, 1);
 });
 
 test("POST /ws-ticket writes 60s one-time WSTICKET# with UUID-safe agent claim", async () => {
@@ -257,7 +270,7 @@ test("PATCH enforces expectedLastMessageAt guard and CONVERSATION_UPDATED skips 
             err.name = "ConditionalCheckFailedException";
             throw err;
           }
-          return { Attributes: { conversationId: "CONV#telegram#1", status: "IN_PROGRESS", unreadCount: 0 } };
+          return { Attributes: { conversationId: "CONV#telegram#1", status: "IN_PROGRESS", unreadCount: 0, version: cmd.input.ExpressionAttributeValues[":nextVersion"] } };
         }
         if (cmd.constructor.name === "GetCommand") {
           return {
@@ -291,7 +304,7 @@ test("PATCH enforces expectedLastMessageAt guard and CONVERSATION_UPDATED skips 
     resource: "/conversations/{conversationId}",
     requestContext: AUTH_CONTEXT,
     pathParameters: { conversationId: "CONV%23telegram%231" },
-    body: JSON.stringify({ unreadCount: 0, expectedLastMessageAt: "2026-11-27T10:00:00.000Z" }),
+    body: JSON.stringify({ unreadCount: 0, expectedLastMessageAt: "2026-11-27T10:00:00.000Z", expectedVersion: 0 }),
   });
   assert.equal(stale.statusCode, 409);
 
@@ -300,7 +313,7 @@ test("PATCH enforces expectedLastMessageAt guard and CONVERSATION_UPDATED skips 
     resource: "/conversations/{conversationId}",
     requestContext: AUTH_CONTEXT,
     pathParameters: { conversationId: "CONV%23telegram%231" },
-    body: JSON.stringify({ status: "IN_PROGRESS" }),
+    body: JSON.stringify({ status: "IN_PROGRESS", expectedVersion: 0 }),
   });
   assert.equal(ok.statusCode, 200);
   assert.deepEqual(sentConnections, ["conn-portal"]);
@@ -370,6 +383,7 @@ test("supports HTTP v2 routeKey, base64 body, >50-char assignedAgent, and skips 
               conversationId: "CONV#telegram#1",
               assignedAgent: longEmail,
               status: "IN_PROGRESS",
+              version: cmd.input.ExpressionAttributeValues[":nextVersion"],
             },
           };
         }
@@ -392,7 +406,7 @@ test("supports HTTP v2 routeKey, base64 body, >50-char assignedAgent, and skips 
     }),
   });
 
-  const payload = JSON.stringify({ assignedAgent: longEmail, status: "IN_PROGRESS" });
+  const payload = JSON.stringify({ assignedAgent: longEmail, status: "IN_PROGRESS", expectedAssignedAgent: "unassigned", expectedVersion: 0 });
   const res = await handler({
     routeKey: "PATCH /conversations/{conversationId}",
     requestContext: {

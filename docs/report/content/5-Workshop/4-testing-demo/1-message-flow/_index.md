@@ -1,6 +1,6 @@
 ---
 title: "Message Flow"
-date: 2026-12-08
+date: 2026-12-18
 weight: 1
 chapter: false
 pre: " <b> 5.4.1 </b> "
@@ -15,9 +15,7 @@ params:
 
 Follow one test message from submission to the recipient's screen, then reload the page and check the stored history. **HTTP 200 with `QUEUED` only confirms that Ingest placed the request on the queue.** To verify delivery, match the WebSocket event with the message on screen and the saved history.
 
-> **Sydney check on 17 December 2026 (`ap-southeast-2`).** The team verified each Lambda ZIP against its SHA-256 in the console. The `index.mjs` files for API Handler, Normalizer and Outbound matched [HN-19 integration commit `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). Backend `main` at `828c6f6` did not include those changes. The integration revision passed 109/109 local tests and 5/5 separate concurrent writer checks.
->
-> At handoff, CloudFront served PR #7 (`6a1d087`). It supports `expectedVersion` but lacks the MF-10 bubble fix from PR #8 and the new metrics panel from PR #11. Record AWS observations against the release actually tested. Acceptance of `976d013` is pending evidence.
+> **Sydney release on 18 December 2026.** CloudFront served frontend PR #11 (`976d013`), matching the manifest across 14 URLs. On 17 December the team compared API Handler, Normalizer and Outbound code with [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). The two reruns used the [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) test suite against the same application. The PR #12 pagination change was not deployed for this session.
 
 Before repeating the test, ask the deployment owner to match the SHA-256 of each deployed ZIP to its release package. Since the [packaging change in `7080dcf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/7080dcf398ca0571d50b906138bef4da1a5eedbf/docs/hn19-outbound-integration.md), API Handler, Ingest and Outbound share the Origin Guard source. Checking `index.mjs` alone can miss changes to `origin-guard.mjs`. Record the deployed revision of each function separately.
 
@@ -47,7 +45,7 @@ If the Telegram webhook returns 403, record MF-01 and MF-02 as blocked. You can 
 
 ### Run Playwright on AWS during an approved test window
 
-You can also follow the MF steps below manually. For [Playwright on Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/README.md), first verify the #11 deployment as described in Section 5.3.5. The suite opens two independent Cognito sessions. Signing in can change read state, and sending messages or issuing PATCH requests writes live data.
+You can also follow the MF steps below manually. For [Playwright on Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/README.md), first verify the #11 deployment as described in Section 5.3.5. The suite opens two independent Cognito sessions. Signing in can change read state, and sending messages or issuing PATCH requests writes live data.
 
 1. Point `OMNI_MANIFEST` to the `build-manifest.json` that matches the deployed release. The suite checks the hashes and sizes of files loaded by the browser. Verify all 14 URLs, cache settings, OAC and Lambda revisions separately.
 2. Load `OMNI_A_USER`, `OMNI_A_PASSWORD`, `OMNI_B_USER` and `OMNI_B_PASSWORD` from secure storage into the process environment. Use distinct test accounts that have completed the initial password change. Keep values out of command lines, `VITE_*`, Git and screenshots.
@@ -61,7 +59,7 @@ Keep one worker and the supplied reporter. Leave tracing, video, automatic scree
 
 ### Prepare the test data
 
-Choose separate WebChat test conversations within the first 50 entries for cases that require existing data. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Avoid direct DynamoDB edits. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/README.md) before selecting records.
+Choose separate WebChat test conversations within the first 50 entries for cases that require existing data. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Avoid direct DynamoDB edits. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/README.md) before selecting records.
 
 | Automated case | Additional requirements |
 | --- | --- |
@@ -103,7 +101,7 @@ Record the `externalMessageId` and select **Gửi trùng ID (Test chống trùng
 
 Open `#inbox` in both profiles. Select the same `unassigned` conversation, record version `v` and compose a draft in each session. Have both agents select **Nhận ca** (claim) nearly simultaneously. Verify that both PATCH requests actually sent `expectedVersion=v` and `expectedAssignedAgent=unassigned`. If either session received the WebSocket update before clicking, repeat with a fresh conversation.
 
-For a manual test, choose a conversation that is already read to isolate the claim from automatic mark-read. The [Playwright test](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/flows.spec.js#L57-L93) marks both tabs as hidden and releases both claim requests together. If the winning tab sends an additional mark-read PATCH, compare responses in write order. That update can increment `version` again.
+For a manual test, choose a conversation that is already read to isolate the claim from automatic mark-read. The [Playwright test](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L57-L94) marks both tabs as hidden and releases both claim requests together. If the winning tab sends an additional mark-read PATCH, compare responses in write order. That update can increment `version` again.
 
 With no other writes, one request returns 200 with version `v+1` and the other returns 409 with `{ error, conversation }`. Before reloading, check that the losing session shows the current owner, keeps the draft and any quoted message, disables the composer and does not automatically replay the PATCH. After reload, verify the persisted owner and version in both sessions.
 
@@ -141,7 +139,7 @@ Two `NEW_MESSAGE` events with the same version but different `messageId` values 
 
 ### MF-10. An inbound message arrives while a reply is pending
 
-**Portal display.** Check both scenarios in the [MF-10 tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e/conflicts.spec.js#L75-L145). The [AWS Playwright case](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/flows.spec.js#L235-L270) holds the POST response in the browser to exercise both scenarios. Record which ordering the test controlled.
+**Portal display.** Check both scenarios in the [MF-10 tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e/conflicts.spec.js#L75-L145). The [AWS Playwright case](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L251-L287) holds the POST response in the browser to exercise both scenarios. Record which ordering the test controlled.
 
 1. **WebSocket arrives before the REST response.** Send one reply. Count exactly one bubble while sending, when `OUTBOUND_MESSAGE` arrives and when the POST completes. Portal matches the `messageId` derived from `requestId` within the same conversation to replace the temporary bubble. While the **Đang gửi…** (sending) button is disabled, type a new draft. After the POST completes, the new draft must remain intact and the network log must show only one send request.
 2. **A new message arrives before an older REST response.** After the reply is stored, have an inbound `NEW_MESSAGE` arrive while the POST response is pending. Rule out an automatic mark-read PATCH. The older response must preserve the newer version, preview and unread count. Reload and check for exactly one stored outbound message.
@@ -160,19 +158,43 @@ For `SENDING` or `UNKNOWN`, check history instead of resending. For `UNKNOWN`, s
 
 Use each row for actual AWS observations on the deployed release. Include the time and time zone, frontend and backend revisions, test marker and any deviation. Separate results by channel and subtest. Record blocked and skipped tests with reasons. Mark a case as passed only when the supporting evidence is available.
 
-| Case | AWS result | Time and test marker | Evidence |
+**18 December 2026 (UTC+7).** Evidence supports 13 of 17 cases across several runs. Eight of ten Simulator cases passed initially. MF-08 and MF-10 encountered ambiguous unread labels across conversations. After scoping each label to the target row, both passed with fresh test data. The total does not establish the GAP C write order on AWS.
+
+| Case | AWS result | Time (UTC+7) | Observations and limitations |
 | --- | --- | --- | --- |
-| MF-01 | Pending verification | — | — |
-| MF-02 | Pending verification | — | — |
-| MF-03 | Pending verification | — | — |
-| MF-04 | Pending verification | — | — |
-| MF-05 | Pending verification | — | — |
-| MF-06 | Pending verification | — | — |
-| MF-07 | Pending verification | — | — |
-| MF-08 | Pending verification | — | — |
-| MF-09 | Pending verification | — | — |
-| MF-10 | Pending verification | — | — |
-| MF-11 | Pending verification | — | — |
+| MF-01 | Passed | 09:25–09:30 | Telegram → Portal, verified `NEW_MESSAGE` and history after reload. |
+| MF-02 | Passed | 09:25–09:30 | The device received the reply. One approved follow-up verified `OUTBOUND_MESSAGE` on the second Portal. |
+| MF-03 | Passed 3/3 | 11:51–11:52 | WebChat, Shopee and Zalo simulations each delivered through the correct sockets. Each history contained one inbound and one outbound message. |
+| MF-04 | Passed | 11:52 | One record for a duplicate. Two customers sharing an external ID retained separate histories. |
+| MF-05 | Passed | 11:53 | Concurrent claims returned 200 and 409. The draft survived and both sessions agreed on ownership after reload. |
+| MF-06 | Pending | — | Requires a `FAILED` conversation eligible for one retry. |
+| MF-07 | Passed | 11:53 | After reconnect, the Portal retrieved the missed message and displayed the next live message once. |
+| MF-08 | Passed 2/3 | 11:54, 13:02 | Six PATCH requests advanced version 1 to 7. One stale PATCH returned 409 and preserved both unread messages. The legacy case still requires a missing `version` attribute. |
+| MF-09 | Passed | 14:57 | R1809, 50 + 1 unique messages. B sent no PATCH. A retained 51 unread while hidden, then cleared them on becoming visible. Both sessions read the same owner and version 53. |
+| MF-10 | UI passed | 13:02–13:03 | One reply and one bubble. The new draft survived the delayed response and unread stayed at 1 after reload. GAP C passed locally. AWS write order remains unverified. |
+| MF-11 | Passed 1/3 | 11:55 | Ownership change returned 409 and retained the draft. No outbound record was created. `SENDING` and `UNKNOWN` still need separate test conversations. |
+
+**[MF-09 data in R1809](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L220-L249).** After all 51 events arrived, the team reset both meters and used a separate conversation for the performance run. Claiming the MF-09 conversation advanced `version` from 51 to 52. When A became visible, the mark-read PATCH sent `expectedVersion=52` and the original last-message timestamp. Both sessions showed `version=53`, `unreadCount=0` and 51 distinct message IDs after reload. Playwright simulated tab visibility. Manual tab switching still requires a separate check.
+
+### Telegram evidence collected by Duy
+
+Verify end-to-end two-way messaging on the AWS `manual-demo` environment (Sydney `ap-southeast-2`, CloudFront `dm57eupshw0mv.cloudfront.net`, FE PR #11 `976d013`): real Telegram inbound messages flowing through webhook → SQS → Normalizer → DynamoDB and pushed to the Portal over WebSocket, agent claim/update events (`CONVERSATION_UPDATED`), and real outbound replies delivered back to Telegram (`OUTBOUND`, `deliveredVia: "telegram"`).
+
+| ID/scenario | Preconditions and input | Expected result | Actual result (18 Dec 2026) | Evidence |
+| --- | --- | --- | --- | --- |
+| **MF-TG-01 – Real Telegram Inbound** | Send `TEST` from the Telegram app to the bot configured with the CloudFront webhook | Stored in `OmniMessages` (`direction: INBOUND`, `status: RECEIVED`) and displayed in real time on the Portal (`Telegram · Thật`) | **Pass:** Portal displayed `TEST` (`06:02`, `Telegram · Thật`) and `OmniMessages` recorded `INBOUND` / `RECEIVED` at `2026-12-17T23:02:51.000Z` | `5-4-1/01-telegram-inbound-portal-realtime.png`, `5-4-1/03-telegram-two-way-dynamodb-messages.png` |
+| **MF-TG-02 – Real-time conversation update (`CONVERSATION_UPDATED`)** | Authenticated agent connected to WebSocket (`wss://.../prod?ticket=...`) claims or updates the conversation in the Portal | WebSocket pushes `{"event":"CONVERSATION_UPDATED",...}` to connected clients | **Pass:** DevTools Network → WS Messages received `CONVERSATION_UPDATED` with `assignedAgent`, `status`, and `unreadCount` at `06:05:15.460` | `5-4-1/02-websocket-conversation-updated.png` |
+| **MF-TG-03 – Real Telegram Outbound** | Reply `Reply` from the Portal to the Telegram conversation | `omni-outbound-sender` delivers via Telegram Bot API and persists `OmniMessages` (`direction: OUTBOUND`, `status: SENT`, `deliveredVia: "telegram"`) | **Pass:** `OmniMessages` recorded `OUTBOUND` / `SENT` / `deliveredVia: "telegram"` / `content: "Reply"` at `2026-12-17T23:04:04.311Z` | `5-4-1/03-telegram-two-way-dynamodb-messages.png` |
+
+Duy recorded these three steps in a separate run from 06:02 to 06:05 on 18 December 2026 (UTC+7). Timestamps ending in `Z` use UTC. The three steps do not add to the 17 MF tests. The WebSocket screenshot shows `CONVERSATION_UPDATED`. The team verified `OUTBOUND_MESSAGE` on the second Portal during MF-02 after 09:25.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-portal-realtime.png" alt="OmniInbox Portal showing real inbound Telegram message (TEST) on FE PR #11" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-websocket-conversation-updated.png" alt="Browser DevTools WebSocket Messages capturing real-time CONVERSATION_UPDATED event" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-telegram-two-way-dynamodb-messages.png" alt="DynamoDB OmniMessages query confirming both INBOUND and OUTBOUND Telegram records (deliveredVia: telegram, status: SENT)" >}}
+
+No functional issues occurred during the real two-way Telegram and WebSocket verification on 18 December 2026.
 
 ### Measure latency and save CSV files for Section 5.4.4
 

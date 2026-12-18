@@ -1,6 +1,6 @@
 ---
 title: "Metrics & Demo"
-date: 2026-12-08
+date: 2026-12-18
 weight: 4
 chapter: false
 pre: " <b> 5.4.4 </b> "
@@ -11,11 +11,11 @@ params:
   report_section: "5.4.4"
 ---
 
-<!-- Trung Nam leads this section with Nhật Anh. Keep as draft until Sydney measurements, video and bilingual review are complete. Shared images go in static/images/5-Workshop/5-4-4/. -->
+<!-- Owner: Trung Nam. Contributor: Nhật Anh. Keep this draft pending the video, screenshots in static/images/5-Workshop/5-4-4/ and review of both language editions. -->
 
 Sending one WebChat message raises three questions. How long does Simulator wait for the API response? When does Portal receive the event? How long does each Lambda function run? In this exercise, you collect two CSV files on the same computer and compare them with CloudWatch records in Sydney (`ap-southeast-2`).
 
-> **AWS measurements and demo video pending.** This guide follows [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11), commit `976d013`. The examples illustrate how to plan a run and calculate percentiles. Reserve the results table for a live run on a verified release.
+> **Sydney, 18 December 2026.** The team measured 20 WebChat messages on [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11) at `976d013` using paired CSV files from run R1809. Playwright test durations are excluded from message latency. The team checked the samples against CloudWatch. The demo video is pending.
 
 ## 1. Choose the right measurement
 
@@ -44,6 +44,10 @@ npm run test:e2e -- performance.spec.js --workers=1
 2. Confirm E01–E05 and verify two-way WebChat using [MF-03 in Section 5.4.1](../1-message-flow/). Send test data only during the agreed window. Check `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. Ask the owner to confirm `ALLOW_SIMULATOR=true` for the run. Record the original setting.
 3. Use two independent browser profiles on the same computer so both sessions share a clock. Follow the MF-03 convention. **A receives in Portal and B sends from Simulator**. The [frontend guide](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) labels the tabs in the opposite order. Name each export by role.
 4. Assign a run ID. Record start and end times with the time zone, environment, browser, network, tab count, concurrent senders, channel, message size, sending interval, planned attempts and observation window after the final send. Choose a quiet period so you can identify the test traffic.
+
+**Run R1809.** After receiving all 51 events for MF-09, the team reset both meters and used a separate conversation. One session sent 20 WebChat messages sequentially, each with an eight-byte ASCII body. The sender waited at least 600 ms after each `QUEUED` response before sending again. Actual start intervals ranged from 900 to 1,354 ms with a median of 932 ms. The observation period lasted 10 seconds after the final response.
+
+The [PR #12 reporting tool](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/scripts/acceptance/README.md) runs locally. Name B's file `sender.csv` and A's file `receiver.csv`. The `local-e2e` rehearsal matched all 20 pairs. Reserve the table in Part 5 for verified AWS measurements in `http` mode.
 
 ## 3. Collect two CSV files
 
@@ -88,18 +92,25 @@ Check coverage for the entire run and isolate unrelated traffic where possible. 
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-4/03-lambda-report.png" alt="Logs Insights results for one function and run window, showing Duration and Init Duration where present, with identifiers hidden" >}}
 
-### AWS results pending collection
+### AWS results in Sydney, R1809
 
-Use one table per run, identified by the run ID and configuration from step 2. A **—** means no measurement is available. For WS, report unique receipts and the difference from send attempts. For Lambda, add rows per function and revision. List errors, timeouts, pending requests and unresolved outcomes separately in the final column.
+Chromium 151.0.7922.34, two independent sessions on the same computer. Messages were sent on 18 December 2026 from 14:56:13.723 to 14:56:33.418 (UTC+7). All 20 pairs matched by channel and send time with no missing or extra messages, errors, timeouts or pending requests. One GET and 20 events from B’s background Portal were excluded from these measurements. These measurements cover this sequential workload only.
 
 | Measurement | Total / successful | p50 (ms) | p95 (ms) | Discrepancies and source data |
 | --- | --- | --- | --- | --- |
-| REST WebChat webhook | — | — | — | Sender CSV pending |
-| WS WebChat → Portal | — | — | — | Receiver CSV pending |
-| Lambda cold | — | — | — | REPORT pending |
-| Lambda warm | — | — | — | REPORT pending |
+| REST WebChat webhook | 20/20 | 242.7 | 582.9 | Sender B, HTTP 200 QUEUED |
+| WS WebChat → Portal | 20/20 | 291 | 700 | A received 20 unique NEW_MESSAGE events |
+| Ingest warm | 20/20 | 13.51 | 55.99 | HTTP 200 QUEUED, matched by time |
+| Normalizer warm | 20/20 | 99.36 | 145.02 | 20 batches, one successful record each |
+| Lambda cold | 0 samples | — | — | No Init Duration in the 40 matched records |
 
-Store sanitized CSV files and log extracts under `docs/report/evidence/`, for example `5-4-4-manual-YYYY-MM-DD-R01-sender.csv` and `5-4-4-manual-YYYY-MM-DD-R01-receiver.csv`. Record the source, collector and configuration in the evidence index. Compare optimization runs against the baseline under the same workload. Keep CDK results separate. Ask the owner to restore and verify the original Simulator setting after testing.
+**CloudWatch comparison.** Each function had 23 `REPORT` records from 07:56:13.673 to 07:56:43.610 UTC. We matched `clientSentAtMs` to the stored messages to recover the server timestamp `createdAt` from Ingest. The first three records for each function preceded the first measured message. We matched the remaining 20 records by AWS timestamps. There was no end-to-end trace ID. We used only the client clock for end-to-end latency.
+
+In R1809 each `createdAt` matched one Ingest `REPORT` 8–56 ms later. For each Ingest `REPORT`, the team looked for a Normalizer invocation whose estimated start time (its `REPORT` timestamp minus `Duration`) fell in the next 150 ms. Each match was unique. Matching request IDs against `NORMALIZER_BATCH_END` confirmed one successful record in each of the 20 batches. The configured batch limit was not verified. These time windows apply only to this run.
+
+At the time of inspection, `omni-webhook-ingest` and `omni-message-normalizer` used `$LATEST`, Node.js 22.x, arm64, 256 MB and a five-second timeout. All 20 samples per function qualified as warm under the convention above. We used ranks 10 and 19 of `Duration` for p50 and p95. See `5-4-4-manual-2026-12-18-R1809-lambda.csv` for the individual samples. The `$LATEST` label does not identify a unique deployed commit.
+
+Store sanitized CSV files and log extracts under `docs/report/evidence/`, `5-4-4-manual-2026-12-18-R1809-sender.csv` and `5-4-4-manual-2026-12-18-R1809-receiver.csv`. Record the source, collector and configuration in the evidence index. Compare optimization runs against the baseline under the same workload. Keep CDK results separate. Ask the owner to restore and verify the original Simulator setting after testing.
 
 ## 6. Demo video
 

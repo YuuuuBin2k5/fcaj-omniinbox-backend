@@ -10,6 +10,8 @@
     "verify": "node scripts/verify-lambdas.mjs",
     "test": "node --test tests/*.test.mjs",
     "package": "node scripts/package-lambdas.mjs",
+    "package:nam": "node scripts/package-lambdas.mjs --nam-only",
+    "package:normalizer": "node scripts/package-lambdas.mjs --normalizer-only",
     "package:core": "node scripts/package-lambdas.mjs --core-only",
     "check": "node scripts/verify-lambdas.mjs && node --test tests/*.test.mjs"
   },

@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { SSMClient } from "@aws-sdk/client-ssm";
+import { createOriginGuard } from "./origin-guard.mjs";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
   DynamoDBDocumentClient,
@@ -89,7 +91,7 @@ function parseBody(event, allowEmpty = false) {
 const publicConversation = (item) => {
   if (!item) return item;
   const { gsi1pk, lastMessageId, ...rest } = item;
-  return rest;
+  return { ...rest, version: item.version === undefined ? 0 : item.version };
 };
 
 export function createHandler(deps = {}) {
@@ -100,6 +102,12 @@ export function createHandler(deps = {}) {
       marshallOptions: { removeUndefinedValues: true },
     });
   const now = deps.now || Date.now;
+  const ssm = deps.ssmClient || new SSMClient({});
+  const verifyOrigin = deps.verifyOrigin || createOriginGuard({
+    ssm,
+    parameterName: env.ORIGIN_VERIFY_PARAM?.trim(),
+    now,
+  });
   const uuid = deps.randomUUID || randomUUID;
   const createWsClient =
     deps.createWsClient ||
@@ -114,6 +122,7 @@ export function createHandler(deps = {}) {
 
   const corsHeaders = {
     "Content-Type": "application/json",
+    "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
     "Access-Control-Allow-Headers": "Content-Type,Authorization",
     "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS",
@@ -287,10 +296,32 @@ export function createHandler(deps = {}) {
     }
     if (!updates.length) throw new HttpError(400, "Nothing to update");
 
+    // Strict v1 contract. Do not deploy until every writer and the UI support it.
+    const expectedVersion = body.expectedVersion;
+    if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0 ||
+        expectedVersion >= Number.MAX_SAFE_INTEGER) {
+      throw new HttpError(400, "expectedVersion must be a non-negative safe integer below MAX_SAFE_INTEGER");
+    }
+    if (body.assignedAgent !== undefined && body.expectedAssignedAgent === undefined) {
+      throw new HttpError(400, "expectedAssignedAgent is required when changing assignment");
+    }
+    names["#ver"] = "version";
+    values[":nextVersion"] = expectedVersion + 1;
+    updates.push("#ver = :nextVersion");
     let condition = "attribute_exists(conversationId)";
+    if (expectedVersion === 0) {
+      condition += " AND attribute_not_exists(#ver)";
+    } else {
+      condition += " AND #ver = :expectedVersion";
+      values[":expectedVersion"] = expectedVersion;
+    }
     if (body.expectedAssignedAgent !== undefined) {
+      const expectedAgent = body.expectedAssignedAgent;
+      if (typeof expectedAgent !== "string" || !expectedAgent.trim() || expectedAgent.length > 128) {
+        throw new HttpError(400, "Invalid expectedAssignedAgent");
+      }
       condition += " AND assignedAgent = :expected";
-      values[":expected"] = String(body.expectedAssignedAgent);
+      values[":expected"] = expectedAgent;
     }
     if (body.expectedLastMessageAt !== undefined) {
       condition += " AND lastMessageAt = :expectedLma";
@@ -359,6 +390,13 @@ export function createHandler(deps = {}) {
   }
 
   return async (event = {}) => {
+    const originStatus = await verifyOrigin(event);
+    if (originStatus !== null) {
+      return json(originStatus, {
+        error: originStatus === 403 ? "Forbidden" : "Service unavailable",
+      });
+    }
+
     const method = (event.httpMethod || event.requestContext?.http?.method || "").toUpperCase();
     const routeResource =
       event.resource ||

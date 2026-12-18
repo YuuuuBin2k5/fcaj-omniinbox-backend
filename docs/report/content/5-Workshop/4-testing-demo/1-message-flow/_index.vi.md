@@ -1,6 +1,6 @@
 ---
 title: "Luồng tin nhắn"
-date: 2026-12-08
+date: 2026-12-18
 weight: 1
 chapter: false
 pre: " <b> 5.4.1 </b> "
@@ -15,9 +15,7 @@ params:
 
 Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận nhìn thấy, rồi kiểm tra lại sau khi tải trang. **HTTP 200 với `QUEUED` chỉ xác nhận Ingest đã đưa yêu cầu vào hàng đợi.** Để kết luận tin đã đến, cần đối chiếu sự kiện WebSocket, nội dung hiển thị và lịch sử đã lưu.
 
-> **Mốc kiểm tra ngày 17/12/2026 tại Sydney (`ap-southeast-2`).** Nhóm đã đối chiếu SHA-256 của từng gói Lambda với Console. Tệp `index.mjs` của API Handler, Normalizer và Outbound khớp [bản tích hợp HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). Backend `main` tại `828c6f6` chưa có thay đổi này. Bản tích hợp đã qua 109/109 bài local và 5/5 ca kiểm tra ghi đồng thời riêng.
->
-> Tại thời điểm bàn giao, CloudFront phục vụ PR #7 (`6a1d087`). Bản này có `expectedVersion` nhưng thiếu sửa lỗi bong bóng MF-10 của PR #8 và bảng đo mới của PR #11. Chỉ ghi kết quả AWS cho bản thực tế đã kiểm tra. Phần nghiệm thu `976d013` còn chờ minh chứng.
+> **Bản chạy tại Sydney, ngày 18/12/2026.** CloudFront phục vụ frontend PR #11 (`976d013`), khớp 14 URL trong manifest. Nhóm đối chiếu mã API Handler, Normalizer và Outbound với [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8) ngày 17/12. Hai bài chạy lại dùng bộ kiểm thử [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) trên cùng bản ứng dụng. Phần phân trang của PR #12 chưa được triển khai trong lượt này.
 
 Trước khi chạy lại, nhờ người phụ trách đối chiếu SHA-256 của toàn bộ ZIP đang triển khai với gói phát hành tương ứng. Từ [thay đổi đóng gói `7080dcf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/7080dcf398ca0571d50b906138bef4da1a5eedbf/docs/hn19-outbound-integration.md), API Handler, Ingest và Outbound dùng chung mã Origin Guard. Chỉ so sánh `index.mjs` có thể bỏ sót thay đổi ở `origin-guard.mjs`. Ghi riêng phiên bản thực tế của từng hàm.
 
@@ -47,7 +45,7 @@ Nếu webhook Telegram trả 403, ghi MF-01 và MF-02 là bị chặn. Có thể
 
 ### Chạy Playwright trên AWS trong đợt thử đã duyệt
 
-Các bước MF bên dưới cũng có thể thực hiện thủ công. Nếu dùng [Playwright cho Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/README.md), kiểm tra đúng bản #11 theo mục 5.3.5 trước khi chạy. Bộ test mở hai phiên Cognito độc lập. Đăng nhập có thể làm thay đổi dấu đã đọc, còn gửi tin và PATCH sẽ ghi dữ liệu thật.
+Các bước MF bên dưới cũng có thể thực hiện thủ công. Nếu dùng [Playwright cho Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/README.md), kiểm tra đúng bản #11 theo mục 5.3.5 trước khi chạy. Bộ test mở hai phiên Cognito độc lập. Đăng nhập có thể làm thay đổi dấu đã đọc, còn gửi tin và PATCH sẽ ghi dữ liệu thật.
 
 1. Đặt `OMNI_MANIFEST` trỏ tới `build-manifest.json` khớp với bản đã triển khai. Bộ test kiểm tra hash và kích thước những tệp trình duyệt tải. Vẫn phải kiểm tra riêng 14 URL, cache, OAC và phiên bản Lambda.
 2. Nạp `OMNI_A_USER`, `OMNI_A_PASSWORD`, `OMNI_B_USER` và `OMNI_B_PASSWORD` vào môi trường tiến trình từ nơi lưu bí mật. Hai tài khoản thử phải khác nhau và đã hoàn tất đổi mật khẩu lần đầu. Không đưa giá trị vào câu lệnh, `VITE_*`, Git hoặc ảnh chụp.
@@ -61,7 +59,7 @@ Giữ một worker, không bật trace, video, ảnh chụp tự động, debug,
 
 ### Dữ liệu cần chuẩn bị
 
-Với WebChat chuẩn bị sẵn, dùng hội thoại thử riêng trong 50 hội thoại đầu. Chọn `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$`, tên hiển thị `QA <customerId>`. Không sửa trực tiếp DynamoDB để tạo ca. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/README.md) trước khi chọn dữ liệu.
+Với WebChat chuẩn bị sẵn, dùng hội thoại thử riêng trong 50 hội thoại đầu. Chọn `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$`, tên hiển thị `QA <customerId>`. Không sửa trực tiếp DynamoDB để tạo ca. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/README.md) trước khi chọn dữ liệu.
 
 | Ca tự động | Điều kiện bổ sung |
 | --- | --- |
@@ -103,7 +101,7 @@ Ghi lại `externalMessageId` rồi chọn **Gửi trùng ID (Test chống trùn
 
 Mở `#inbox` ở cả hai hồ sơ. Chọn cùng một hội thoại `unassigned`, ghi nhận version `v` và soạn nháp ở cả hai phiên. Cho cả hai bấm **Nhận ca** gần như đồng thời. Kiểm tra cả hai PATCH thực sự gửi `expectedVersion=v` và `expectedAssignedAgent=unassigned`. Nếu một phiên đã nhận cập nhật qua WebSocket trước khi bấm, thử lại với ca mới.
 
-Để tách thao tác nhận ca khỏi thao tác tự đánh dấu đã đọc, dùng hội thoại đã đọc khi thử thủ công. [Bài Playwright](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/flows.spec.js#L57-L93) đặt cả hai tab ở trạng thái ẩn rồi cho hai PATCH nhận ca đi cùng lúc. Nếu tab của người nhận ca gửi thêm PATCH đánh dấu đã đọc, đối chiếu từng phản hồi theo thứ tự ghi. Thao tác này có thể tăng `version` thêm một lần.
+Để tách thao tác nhận ca khỏi thao tác tự đánh dấu đã đọc, dùng hội thoại đã đọc khi thử thủ công. [Bài Playwright](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L57-L94) đặt cả hai tab ở trạng thái ẩn rồi cho hai PATCH nhận ca đi cùng lúc. Nếu tab của người nhận ca gửi thêm PATCH đánh dấu đã đọc, đối chiếu từng phản hồi theo thứ tự ghi. Thao tác này có thể tăng `version` thêm một lần.
 
 Khi không có thay đổi khác, một yêu cầu trả 200 với version `v+1`, yêu cầu còn lại trả 409 kèm `{ error, conversation }`. Trước khi tải lại trang, kiểm tra phiên thua hiển thị đúng người phụ trách, giữ nháp và trích dẫn nếu có, khóa ô soạn tin và không tự gửi lại PATCH. Sau khi tải lại, đối chiếu người phụ trách và version đã lưu ở cả hai phiên.
 
@@ -141,7 +139,7 @@ Nếu hai `NEW_MESSAGE` cùng version nhưng khác `messageId`, giữ cả hai t
 
 ### MF-10. Tin đến trong lúc gửi phản hồi
 
-**Hiển thị trên Portal.** Kiểm tra hai tình huống trong [bộ test MF-10](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e/conflicts.spec.js#L75-L145). [Bài Playwright trên AWS](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e-aws/flows.spec.js#L235-L270) giữ phản hồi POST ở trình duyệt để kiểm tra cả hai tình huống. Ghi rõ thứ tự nào do bài thử điều khiển.
+**Hiển thị trên Portal.** Kiểm tra hai tình huống trong [bộ test MF-10](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e/conflicts.spec.js#L75-L145). [Bài Playwright trên AWS](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L251-L287) giữ phản hồi POST ở trình duyệt để kiểm tra cả hai tình huống. Ghi rõ thứ tự nào do bài thử điều khiển.
 
 1. **WebSocket đến trước phản hồi REST.** Gửi một tin. Đếm đúng một bong bóng khi đang gửi, khi nhận `OUTBOUND_MESSAGE` và khi POST hoàn tất. Portal đối chiếu `messageId` tạo từ `requestId` trong cùng hội thoại để thay bong bóng tạm. Trong lúc chờ, nút **Đang gửi…** bị khóa nhưng vẫn có thể gõ nháp tiếp. Khi POST hoàn tất, nháp mới phải còn nguyên và chỉ có một yêu cầu gửi.
 2. **Tin mới đến trước phản hồi REST cũ.** Khi tin đi đã được lưu, cho tin đến qua `NEW_MESSAGE` trong lúc phản hồi POST còn chờ. Loại trừ PATCH tự đánh dấu đọc. Phản hồi cũ không được hạ version, làm lùi nội dung xem trước hoặc xóa unread mới. Tải lại và kiểm tra chỉ có một bản ghi tin đi.
@@ -160,19 +158,43 @@ Với `SENDING` hoặc `UNKNOWN`, kiểm tra lịch sử thay vì gửi lại. V
 
 Mỗi dòng dành cho kết quả AWS thật của bản đã triển khai. Ghi thời gian kèm múi giờ, phiên bản FE/BE, mã thử và sai lệch quan sát được. Tách kết quả theo kênh và từng bài con. Ghi riêng các bài bị chặn hoặc bỏ qua cùng lý do. Chỉ đánh dấu đạt khi có bằng chứng phù hợp.
 
-| Mã | Kết quả AWS | Thời điểm và mã thử | Minh chứng |
+**Ngày 18/12/2026, giờ Việt Nam (UTC+7).** Có minh chứng đạt cho 13/17 bài qua nhiều lượt. Lượt Simulator đầu đạt 8/10. Hai bài MF-08 và MF-10 gặp lỗi bộ chọn khi nhiều hội thoại cùng số tin chưa đọc. Sau khi giới hạn nhãn trong đúng hàng hội thoại, cả hai bài đạt với dữ liệu mới. Số liệu này chưa bao gồm kết quả kiểm tra thứ tự ghi GAP C trên AWS.
+
+| Mã | Kết quả AWS | Giờ (UTC+7) | Quan sát và giới hạn |
 | --- | --- | --- | --- |
-| MF-01 | Chờ kiểm chứng | — | — |
-| MF-02 | Chờ kiểm chứng | — | — |
-| MF-03 | Chờ kiểm chứng | — | — |
-| MF-04 | Chờ kiểm chứng | — | — |
-| MF-05 | Chờ kiểm chứng | — | — |
-| MF-06 | Chờ kiểm chứng | — | — |
-| MF-07 | Chờ kiểm chứng | — | — |
-| MF-08 | Chờ kiểm chứng | — | — |
-| MF-09 | Chờ kiểm chứng | — | — |
-| MF-10 | Chờ kiểm chứng | — | — |
-| MF-11 | Chờ kiểm chứng | — | — |
+| MF-01 | Đạt | 09:25–09:30 | Telegram → Portal, nhận `NEW_MESSAGE` và đọc lại lịch sử. |
+| MF-02 | Đạt | 09:25–09:30 | Thiết bị nhận phản hồi. Xác nhận `OUTBOUND_MESSAGE` ở Portal thứ hai bằng một phản hồi bổ sung được duyệt. |
+| MF-03 | Đạt 3/3 | 11:51–11:52 | WebChat, Shopee và Zalo mô phỏng đều nhận tin hai chiều trên đúng socket. Lịch sử mỗi ca có một tin đến và một tin đi. |
+| MF-04 | Đạt | 11:52 | Gửi trùng chỉ lưu một tin. Hai khách khác nhau dùng cùng mã vẫn có lịch sử riêng. |
+| MF-05 | Đạt | 11:53 | Hai lần nhận ca đồng thời trả 200 và 409. Bản nháp còn nguyên và hai phiên thống nhất chủ ca sau tải lại. |
+| MF-06 | Chờ dữ liệu | — | Thiếu ca `FAILED` đủ điều kiện gửi lại một lần. |
+| MF-07 | Đạt | 11:53 | Sau khi kết nối lại, Portal tải bù tin bị lỡ và nhận tin tiếp theo đúng một lần. |
+| MF-08 | Đạt 2/3 | 11:54, 13:02 | Sáu PATCH đưa phiên bản từ 1 lên 7. PATCH cũ trả 409 một lần, còn 2 tin chưa đọc. Chờ ca legacy thiếu `version`. |
+| MF-09 | Đạt | 14:57 | R1809, 50 + 1 tin duy nhất. B không gửi PATCH. A giữ 51 chưa đọc khi tab ẩn, về 0 khi hiện lại. Hai phiên đọc lại cùng chủ ca và version 53. |
+| MF-10 | Đạt UI | 13:02–13:03 | Một phản hồi, một bong bóng, giữ nháp mới và unread 1 sau tải lại. GAP C đạt kiểm thử backend cục bộ, chưa xác minh thứ tự ghi trên AWS. |
+| MF-11 | Đạt 1/3 | 11:55 | Đổi chủ trả 409 và giữ nháp. Lịch sử không có tin đi. Chờ hai ca `SENDING` và `UNKNOWN`. |
+
+**[Dữ liệu MF-09 trong R1809](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L220-L249).** Sau khi nhận đủ 51 sự kiện, nhóm đặt lại hai bảng đo và chuyển sang hội thoại khác để đo hiệu năng. Với ca MF-09, nhận ca đưa `version` từ 51 lên 52. Khi tab A hiện lại, PATCH đánh dấu đã đọc gửi `expectedVersion=52` cùng mốc tin cuối. Sau khi tải lại, cả hai phiên đều thấy `version=53`, `unreadCount=0` và 51 mã tin khác nhau. Playwright mô phỏng trạng thái ẩn của tab. Thao tác chuyển tab thủ công vẫn cần kiểm tra riêng.
+
+### Minh chứng Telegram của Duy
+
+Xác minh luồng tin nhắn hai chiều từ đầu đến cuối trên môi trường AWS `manual-demo` (Sydney `ap-southeast-2`, CloudFront `dm57eupshw0mv.cloudfront.net`, FE PR #11 `976d013`): nhận tin Telegram thật qua webhook → SQS → Normalizer → DynamoDB & đẩy thời gian thực qua WebSocket lên Portal, nhân viên nhận ca/cập nhật hội thoại (`CONVERSATION_UPDATED`) và gửi phản hồi ngược lại cho khách trên Telegram (`OUTBOUND`, `deliveredVia: "telegram"`).
+
+| Mã/kịch bản | Điều kiện và đầu vào | Kết quả mong đợi | Kết quả thực tế (18/12/2026) | Minh chứng |
+| --- | --- | --- | --- | --- |
+| **MF-TG-01 – Telegram thật chiều đến (Inbound)** | Nhắn tin `TEST` từ ứng dụng Telegram tới bot đã đăng ký webhook qua CloudFront | Tin lưu `OmniMessages` (`direction: INBOUND`, `status: RECEIVED`) và hiển thị tức thì trên Portal (`Telegram · Thật`) | **Đạt:** Portal hiển thị tin `TEST` (`06:02`, `Telegram · Thật`) và `OmniMessages` ghi nhận `INBOUND` / `RECEIVED` lúc `2026-12-17T23:02:51.000Z` | `5-4-1/01-telegram-inbound-portal-realtime.png`, `5-4-1/03-telegram-two-way-dynamodb-messages.png` |
+| **MF-TG-02 – Cập nhật hội thoại thời gian thực (`CONVERSATION_UPDATED`)** | Nhân viên đăng nhập Cognito, mở kết nối WebSocket (`wss://.../prod?ticket=...`) và thao tác nhận ca / cập nhật hội thoại trên Portal | WebSocket đẩy frame JSON `{"event":"CONVERSATION_UPDATED",...}` tới client đang mở | **Đạt:** DevTools Network → WS Messages nhận frame `CONVERSATION_UPDATED` chứa `assignedAgent`, `status`, `unreadCount` lúc `06:05:15.460` | `5-4-1/02-websocket-conversation-updated.png` |
+| **MF-TG-03 – Telegram thật chiều đi (Outbound)** | Trả lời `Reply` từ Portal cho hội thoại Telegram thật | `omni-outbound-sender` gửi qua Telegram Bot API và ghi `OmniMessages` (`direction: OUTBOUND`, `status: SENT`, `deliveredVia: "telegram"`) | **Đạt:** `OmniMessages` ghi nhận `OUTBOUND` / `SENT` / `deliveredVia: "telegram"` / `content: "Reply"` lúc `2026-12-17T23:04:04.311Z` | `5-4-1/03-telegram-two-way-dynamodb-messages.png` |
+
+Duy thực hiện ba bước trên trong một lượt riêng từ 06:02 đến 06:05 ngày 18/12/2026 (UTC+7). Các mốc kết thúc bằng `Z` trong bảng là giờ UTC. Ba bước này không cộng thêm vào 17 bài MF. Ảnh WebSocket ghi nhận `CONVERSATION_UPDATED`. Nhóm xác nhận `OUTBOUND_MESSAGE` trên Portal thứ hai trong lượt MF-02 sau 09:25.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/01-telegram-inbound-portal-realtime.png" alt="Portal OmniInbox hiển thị tin nhắn Telegram thật chiều đến (TEST) trên bản FE PR #11" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/02-websocket-conversation-updated.png" alt="DevTools WebSocket Messages ghi nhận sự kiện CONVERSATION_UPDATED thời gian thực" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-telegram-two-way-dynamodb-messages.png" alt="Truy vấn DynamoDB OmniMessages xác nhận cả hai chiều INBOUND và OUTBOUND (deliveredVia: telegram, status: SENT)" >}}
+
+Chưa ghi nhận lỗi chức năng trong đợt kiểm thử Telegram thật hai chiều và WebSocket ngày 18/12/2026.
 
 ### Đo độ trễ và lưu CSV cho mục 5.4.4
 

@@ -1,6 +1,6 @@
 ---
 title: "Giao diện Frontend"
-date: 2026-12-08
+date: 2026-12-18
 weight: 5
 chapter: false
 pre: " <b> 5.3.5 </b> "
@@ -11,11 +11,11 @@ params:
   report_section: "5.3.5"
 ---
 
-<!-- Chủ trì: Nhật Anh. Phối hợp: Duy. Giữ bản nháp đến khi kiểm tra bản chạy trên CloudFront, bổ sung ảnh thật trong static/images/5-Workshop/5-3-5/ và rà soát cả hai ngôn ngữ. -->
+<!-- Nhật Anh chủ trì, Duy phối hợp. Giữ draft để bổ sung ảnh thật trong static/images/5-Workshop/5-3-5/ và duyệt cả hai bản. -->
 
 Trong phần này, bạn chạy **Agent Portal** và **Customer Simulator** trên máy, cấu hình đăng nhập Amazon Cognito rồi tạo bản build cho Sydney (`ap-southeast-2`). Telegram là kênh thật duy nhất. Shopee, Zalo và WebChat có nhãn **Mô phỏng**, kể cả khi tin nhắn đi qua AWS.
 
-> **Mốc bàn giao ngày 17/12/2026.** [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11) đã vào `main` tại `976d013`. Hai lần build sạch cho cùng 13 tệp và cùng mã băm. Khi kiểm tra trước phát hành, CloudFront vẫn phục vụ bản PR #7 (`6a1d087`) có `expectedVersion`. Cần xác minh bản #11 trên CloudFront, đăng nhập Cognito và luồng tin thật trước khi nghiệm thu.
+> **Bản đã kiểm tra ngày 18/12/2026.** CloudFront phục vụ frontend [PR #11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/11) tại `976d013`. Hai lần build sạch cho cùng 13 tệp và cùng mã băm. Nhóm đã kiểm tra đăng nhập Cognito bằng hai phiên riêng, đổi tài khoản và gửi tin hai chiều. Gói PR #7 (`6a1d087`) được giữ để khôi phục.
 
 ## 1. Chọn cách chạy
 
@@ -111,7 +111,7 @@ Nén **nội dung** của `dist/` với `index.html` ở gốc ZIP và 12 tệp 
 
 | Vai trò | Gói web | Manifest | SHA-256 của ZIP | SHA-256 của HTML |
 | --- | --- | --- | --- | --- |
-| Đề xuất #11 | `frontend-976d013.zip` | `build-manifest.json` | `bd057c91c61f` | `d80c8a90c3d8` |
+| Đã phát hành #11 | `frontend-976d013.zip` | `build-manifest.json` | `bd057c91c61f` | `d80c8a90c3d8` |
 | Khôi phục #7 | `rollback-6a1d087.zip` | `rollback-manifest.json` | `11ba90c0ac95` | `bab0e5f15ac0` |
 
 Bảng dùng 12 ký tự đầu để nhận diện gói ngày 17/12. Khi xác minh, dùng toàn bộ SHA-256 trong manifest của đúng lần build. Nếu có bộ bàn giao `HN19-main-976d013`, chạy hai lệnh sau tại thư mục chứa `verify.py` với Python 3.10 trở lên. Cả hai lệnh chỉ đọc tệp local.
@@ -133,6 +133,12 @@ Gói #11 đã qua 87/87 bài kiểm thử đơn vị. Chromium ngoại tuyến �
 ## 5. Kiểm tra trên CloudFront
 
 Ngày 17/12/2026, khoảng 20:17 (UTC+7), nhóm kiểm tra `/`, `/index.html` và 12 asset tại `SGN50-P4`. Cả 14 URL khớp **bản #7** qua hai lượt không nén và một lượt yêu cầu gzip. Kết quả này chỉ áp dụng cho điểm phân phối và thời điểm đó. Behavior `/prod/*` dùng `Managed-CachingDisabled`, còn `Default (*)` dùng `Managed-CachingOptimized`.
+
+**Sau khi phát hành PR #11**, lúc 07:31 ngày 18/12/2026 (UTC+7), nhóm đối chiếu 14 URL tại `HAN51-P2` với manifest `976d013`. Mỗi URL được kiểm tra ở hai chế độ `identity` và `gzip`. Cả 28 lần kiểm tra đều đạt. Hai đường dẫn `/` và `/index.html` trả `no-cache,max-age=0,must-revalidate`. Cả 12 asset trả `public,max-age=31536000,immutable`. Có 14 URL vì trang chủ và đường dẫn HTML cùng tham chiếu một tệp.
+
+**Đọc sau khi đổi tài khoản.** Trong bài E05 lúc 08:56, hai phiên thực hiện 11 GET và 2 PATCH trên một hội thoại QA. Cả 13 yêu cầu trả HTTP 200, `no-store`, không có `Age`. Phiên thứ hai thấy thay đổi ngay lần đọc đầu tiên. Nhóm đã khôi phục trạng thái nghiệp vụ của ca thử. Xem [kết quả nhắn tin](../../4-testing-demo/1-message-flow/) và [kiểm tra truy cập](../../4-testing-demo/2-auth-access-security/).
+
+**Kiểm tra sau đợt thử R1809.** Bản chạy trên CloudFront vẫn là #11. Nhóm dùng bộ kiểm thử ở `d81e307` (PR #13) để kiểm tra lịch sử 51 tin và dùng bảng đo của #11 cho [20 tin WebChat mô phỏng](../../4-testing-demo/4-performance-demo-video/). Lúc 14:56:41 (UTC+7), nhóm xác nhận Ingest đã trở về `ALLOW_SIMULATOR=false` và vẫn giữ `REQUIRE_SIMULATOR_AUTH=true`. Giữ `VITE_SIMULATOR_WEBHOOK_AUTH=true` trong bản build. Cờ này yêu cầu trình duyệt gửi thông tin xác thực khi thử, còn Ingest quyết định có nhận tin mô phỏng hay không.
 
 Với bộ bàn giao trên, dùng `python verify.py baseline --live` trước khi chuyển hoặc sau khi khôi phục #7. **Chỉ sau khi phát hành #11**, chạy `python verify.py candidate --live`. Các lệnh này đọc tệp tĩnh công khai. Kiểm tra HTTP 200, MIME, SHA-256 sau giải nén và header cache ở cả hai chế độ `identity` và `gzip`. Với #7, `CACHE_MISMATCH` là cảnh báo cần rà lại dù lệnh trả về thành công. Với #11, sai chính sách cache khiến bước xác minh thất bại. Nếu HTML hoặc asset sai, dừng thử ghi và báo người phụ trách. Mở **Developer Tools → Network** trước khi đăng nhập.
 
