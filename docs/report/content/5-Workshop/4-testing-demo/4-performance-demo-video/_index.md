@@ -130,7 +130,7 @@ R1809 had 40 warm samples. R1810 had 37 warm samples and three cold samples. The
 
 In **CloudWatch → Logs Insights**, select Sydney and **11:44:47–11:45:11 UTC on 18 December 2026**. Select both log groups, `/aws/lambda/omni-webhook-ingest` and `/aws/lambda/omni-message-normalizer`. Record the revision, runtime, architecture, memory, timeout and SQS batch settings when available. Both functions had 256 MB in R1810. The `REPORT` records alone cannot identify the backend commit.
 
-The team captured figures 03–06 after disabling Simulator. The “R1810 · WebChat mô phỏng” label covers the masked AWS account details.
+The team captured figures 03–06 after disabling Simulator. A blurred mask covers the AWS account area in the upper-right corner.
 
 ```text
 filter @type = "REPORT"

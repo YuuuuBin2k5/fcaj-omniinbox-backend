@@ -130,7 +130,7 @@ R1809 có 40 mẫu warm. R1810 có 37 mẫu warm và 3 mẫu cold. Bảng sau li
 
 Trong **CloudWatch → Logs Insights**, chọn Sydney và khoảng **11:44:47–11:45:11 UTC ngày 18/12/2026**. Chọn cả hai nhóm log `/aws/lambda/omni-webhook-ingest` và `/aws/lambda/omni-message-normalizer`. Ghi phiên bản, runtime, kiến trúc, bộ nhớ, timeout và cấu hình lô SQS nếu xác minh được. Cả hai hàm ở R1810 có 256 MB. Riêng `REPORT` chưa cho biết commit backend.
 
-Ảnh 03–06 chụp sau khi tắt Simulator. Nhóm che thông tin tài khoản và đặt nhãn “R1810 · WebChat mô phỏng” trên vùng đã che.
+Nhóm chụp ảnh 03–06 sau khi tắt Simulator. Vùng tài khoản AWS ở góc trên bên phải được che mờ.
 
 ```text
 filter @type = "REPORT"
