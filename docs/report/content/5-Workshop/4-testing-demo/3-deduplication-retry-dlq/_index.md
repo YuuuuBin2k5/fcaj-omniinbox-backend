@@ -114,6 +114,17 @@ In **CloudWatch → Metrics**, align UTC windows for Lambda Errors, Throttles, D
 
 **Check monitoring.** Use `[NORMALIZER_FAILURE]` for the alarm filter and `NORMALIZER_RECORD_FAILED` to correlate attempts. Both lines can describe one failure. For the DLQ check Maximum ≥ 1 over one minute, 1 of 1, with missing data treated as `notBreaching`. To verify notification, match the retry timeline to DLQ arrival, an ALARM transition and a sanitized SNS email. An OK state alone cannot establish delivery.
 
+**Match SNS email to CloudWatch.** Open the two AWS Notifications emails dated 14 December 2026 for `OmniInbox-Normalizer-Failures-Alarm` in Sydney. Compare **State Change** and **Timestamp** with the Alarm’s **History** tab. Gmail shows local time to the minute in Vietnam. The message body uses UTC.
+
+| Run | OK → ALARM in email (UTC) | Gmail (UTC+7) | Return to OK in History (UTC+7) |
+| --- | --- | --- | --- |
+| A | 14:21:47 | 21:21 | 21:28:47 |
+| B | 15:29:47 | 22:29 | 22:36:47 |
+
+Both emails match the Normalizer Alarm history. The team created the DLQ Alarm on 17 December 2026. Its transition and email delivery still require separate verification.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-3/543-07-normalizer-sns-email-received.png" alt="Two SNS emails showing the Normalizer Alarm changing from OK to ALARM in Sydney" >}}
+
 **Read each series separately.** In Graphed metrics, choose a one-minute period. Use Sum for sent and deleted counts and Maximum for visible, in-flight and delayed counts. Two series showing 1 at 09:57 UTC do not mean two messages were in the DLQ. The stacked height cannot tell you the retry count.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-3/annotated/en/543-09-sqs-metrics.png" alt="CloudWatch on 17 December 2026, 09:55–10:05 UTC. This window is separate from HN-14 fault testing and the 11:52 UTC REST sample." >}}
