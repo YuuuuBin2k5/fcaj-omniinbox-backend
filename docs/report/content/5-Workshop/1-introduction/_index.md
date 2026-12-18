@@ -9,6 +9,7 @@ params:
   owner: "Vi"
   contributors: ["Hoài Nam","Duy","Nhật Anh"]
   report_section: "5.1"
+  screenshot_revision: "955c7cbaa70a"
 ---
 
 ## 1. Scope & Goals
@@ -24,7 +25,7 @@ OmniInbox is sized for a small online store (**2 support agents, ~6,000 messages
 
 Regional resources run in Sydney (ap-southeast-2), fronted by Amazon CloudFront and AWS WAF Global (managed in us-east-1). The numbered paths 1–13 in the diagram operate as follows:
 
-![OmniInbox System Architecture](/images/5-Workshop/5-1/omniinbox-architecture.png?v=955c7cbaa70a)
+{{< workshop-screenshot src="images/5-Workshop/5-1/omniinbox-architecture.png" alt="OmniInbox System Architecture" >}}
 
 1. **Webhook ingestion at the edge:** Telegram Bot (live) and the Simulator (Shopee, Zalo, WebChat) send webhooks through AWS WAF Global and Amazon CloudFront (REST/webhooks uncached) to Amazon API Gateway (REST) and the webhook intake Lambda.
 2. **Asynchronous queueing:** The intake Lambda validates the origin header and secret from SSM Parameter Store, enqueues the message into Amazon SQS (Inbound message queue), and returns immediately; messages failing after 5 receive attempts move to the Dead-letter queue (DLQ).
