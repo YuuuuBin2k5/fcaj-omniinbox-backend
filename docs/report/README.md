@@ -27,7 +27,7 @@ report/
 │       ├── 5-cost-optimization/ # 5.5. Chi phí & tối ưu (1 trang gộp) — Vi
 │       ├── 6-manual-cleanup/ # 5.6. Dọn dẹp (1 trang gộp) — Trung Nam
 │       └── 7-cdk-recreation/ # 5.7. Tái tạo bằng CDK (5.7.1–5.7.3) — Vi
-├── layouts/shortcodes/             # Hiển thị ảnh ngay trong bước hướng dẫn
+├── layouts/                        # Shortcode ảnh và cách Hugo hiển thị ảnh Markdown trong Workshop
 ├── static/
 │   ├── images/                    # Sơ đồ Proposal và ảnh theo mục Workshop
 │   ├── css/                       # Giao diện Workshop
@@ -79,11 +79,13 @@ Trang mở đầu phần 5: [VI](content/5-Workshop/_index.vi.md) · [EN](conten
 - 5.6 là runbook cần review trước CDK, không bắt buộc xóa bản manual để viết xong báo cáo. Ghi rõ phần chưa thực thi.
 - Hướng dẫn nội bộ trong HTML comment và TODO là để người viết sử dụng; xóa/hoàn thiện trước khi công bố. Dùng cùng thuật ngữ VI/EN theo guide Trung Nam.
 
-Ví dụ chèn ảnh **sau khi đã lưu file thật** (đường dẫn web):
+Dùng shortcode `workshop-screenshot` cho ảnh mới ở cả hai bản VI/EN. Ghi đường dẫn từ thư mục `static/`, bắt đầu bằng `images/`. Giữ cùng tên tệp và dịch phần `alt` cho từng bản.
 
 ```markdown
-![Cấu hình Cognito User Pool](/images/5-Workshop/5-3-1/01-cognito-pool.png)
+{{< workshop-screenshot src="images/5-Workshop/5-3-1/cognito-user-pools.png" alt="Mục User pools trong thanh bên của Amazon Cognito" >}}
 ```
+
+Nếu cần đổi phiên bản ảnh, đặt `params.screenshot_revision` trong phần đầu trang. Shortcode tự thêm `?v=` vào URL sau khi kiểm tra tệp. Với ảnh Markdown cũ trong mục 5, giữ `layouts/5-workshop/_markup/render-image.html` khi ghép website để Hugo thêm đường dẫn gốc của website cho các URL bắt đầu bằng `/images/`.
 
 ## Ghép vào website báo cáo
 

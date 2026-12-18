@@ -9,6 +9,7 @@ params:
   owner: "Vi"
   contributors: ["Hoài Nam","Duy","Nhật Anh"]
   report_section: "5.1"
+  screenshot_revision: "955c7cbaa70a"
 ---
 
 ## 1. Phạm vi và mục tiêu
@@ -24,7 +25,7 @@ Hệ thống được thiết kế cho cửa hàng trực tuyến quy mô nhỏ 
 
 Các tài nguyên theo vùng đặt tại Sydney (ap-southeast-2), kết hợp Amazon CloudFront và AWS WAF Global (quản lý tại us-east-1) ở tầng biên. Các đường kết nối đánh số 1–13 trên sơ đồ hoạt động như sau:
 
-![Kiến trúc hệ thống OmniInbox](/images/5-Workshop/5-1/omniinbox-architecture.png?v=955c7cbaa70a)
+{{< workshop-screenshot src="images/5-Workshop/5-1/omniinbox-architecture.png" alt="Kiến trúc hệ thống OmniInbox" >}}
 
 1. **Tiếp nhận webhook qua tầng biên:** Telegram Bot (kênh thật) và Simulator (Shopee, Zalo, WebChat) gửi tin nhắn qua AWS WAF Global và Amazon CloudFront (nhánh REST/webhooks không cache) tới Amazon API Gateway (REST) rồi vào Lambda tiếp nhận webhook.
 2. **Đẩy tin vào hàng đợi:** Lambda tiếp nhận kiểm tra origin header và secret từ SSM Parameter Store, sau đó đẩy tin vào Amazon SQS (Inbound message queue) và trả phản hồi ngay; tin xử lý lỗi sau 5 lần nhận sẽ chuyển sang Dead-letter queue (DLQ).

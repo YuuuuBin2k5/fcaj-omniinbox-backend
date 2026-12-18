@@ -43,7 +43,6 @@ input[type="month"]:focus,
 input[type="time"]:focus,
 input[type="week"]:focus,
 select[multiple="multiple"]:focus {
-  border-color: none;
   box-shadow: none;
 }
 
@@ -162,8 +161,8 @@ div.notices p:first-child:before {
   position: absolute;
   top: 2px;
   color: #fff;
-  font-family: "Font Awesome\ 5 Free";
-  content: #f06a;
+  font-family: "Font Awesome 5 Free", sans-serif;
+  content: "\f06a";
   font-weight: 900; /* Fix version 5.0.9 */
   left: 10px;
 }
@@ -212,10 +211,6 @@ a.ui-button:active,
 
 .ui-widget-header {
   border: 1px solid #eeeeee;
-}
-
-.hljs {
-  background-color: none;
 }
 
 pre {
