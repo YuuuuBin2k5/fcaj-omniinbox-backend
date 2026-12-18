@@ -11,16 +11,47 @@ params:
   report_section: "5.6"
 ---
 
-<!-- KHUNG BÁO CÁO — chưa ghi nhận đã thực hiện.
-Chủ trì: Trung Nam. Phối hợp: Vi, Hoài Nam, Duy, Nhật Anh.
-Viết cùng bản EN; thay TODO bằng nội dung và bằng chứng thật.
-Ảnh: static/images/5-Workshop/5-6/ (tính từ docs/report).
--->
+**Trạng thái ngày 18/12/2026 · Bản nháp chờ owner rà soát.** Giữ môi trường `manual-demo` tại Sydney (`ap-southeast-2`) đến hết thời gian demo và chấm bài. Vi và các owner sẽ chốt ngày dọn. Các bước dưới đây chưa thực hiện trên AWS.
 
-## Thứ tự dọn dẹp
+## 1. Chốt dữ liệu và thứ tự dọn
 
-TODO: Ghi rõ runbook xóa tài nguyên `manual-demo` theo đúng thứ tự phụ thuộc (ngừng webhook/CloudFront & WAF → API Gateway & Lambda → SQS & DynamoDB → Cognito, SSM, IAM → CloudWatch/SNS/CloudTrail), phân biệt giữ lại hay xóa các tài nguyên dùng chung và ngày giữ demo trước khi xóa.
+1. Trung Nam và từng owner đối chiếu tên, ARN, tài khoản, Region và phạm vi dùng chung. Ghi quyết định **giữ** hoặc **xóa** cho từng tài nguyên. Nếu còn người dùng, giữ tài nguyên và ghi người phụ trách cùng ngày xem lại.
+2. Lưu minh chứng ngay trong kỳ retention **7 ngày** của bảy Log Group ở [mục 5.3.7](../3-manual-deployment/7-monitoring-cloudtrail/). Lưu bản trích đã che định danh và bí mật, khoảng thời gian kèm múi giờ, cấu hình và nơi lưu. Kiểm tra mở lại được dữ liệu cần cho báo cáo, video và đối chiếu chi phí.
+3. Sau khi nhóm chốt dừng demo, Nhật Anh và Duy ngừng Simulator, webhook và lưu lượng thử. Hoài Nam đối chiếu queue, DLQ, tác vụ đang xử lý và dữ liệu cần giữ trước khi dừng consumer. Duy và Vi phối hợp xử lý các liên kết CloudFront, WAF, OAC; owner của từng API và Lambda xác nhận nguồn đã ngừng ghi. Giữ monitoring trong suốt bước này.
+4. Khi các owner xác nhận đã thu xong dữ liệu, xử lý lần lượt **hai Alarm → Metric Filter → bảy Log Group → SNS Topic**. Owner của CloudTrail và log bucket chốt thời hạn lưu audit riêng.
 
-## Kiểm tra tài nguyên còn lại
+## 2. Hai Alarm, Metric Filter và SNS Topic
 
-TODO: Đối chiếu Tag Editor / Resource Groups / Billing sau khi dọn dẹp, ghi rõ phần nào đã xóa và phần nào chưa thực thi hoặc được giữ lại có chủ đích.
+| Tài nguyên và mục đích | Phụ thuộc | Dữ liệu cần lưu | Cách dọn sau khi chốt | Cách xác minh |
+| --- | --- | --- | --- | --- |
+| `OmniInbox-DLQ-Messages-Alarm` cảnh báo tin vào DLQ | `omni-inbound-dlq` → `AWS/SQS/ApproximateNumberOfMessagesVisible` → Alarm → `omni-alert-topic` | Details, History, action và kết quả xử lý DLQ. Maximum ≥ 1, 1/1 kỳ 1 phút. | Khi Hoài Nam đã ghi nhận tình trạng queue, mở **CloudWatch → Alarms**, chọn đúng tên rồi **Actions → Delete**. | Tìm theo tên đầy đủ trong **All alarms**. Ghi thời điểm và kết quả. |
+| `OmniInbox-Normalizer-Failures-Alarm` cảnh báo lỗi chuẩn hóa | Metric Filter → `OmniInbox/NormalizerFailures` → Alarm → cùng SNS Topic | Details, History, action và bằng chứng email nếu đã kiểm thử. Sum ≥ 1, 1/1 kỳ 5 phút. | Sau lần đối chiếu cuối, xóa đúng Alarm này trong **All alarms**, trước khi gỡ filter. | Tìm lại đúng tên Alarm và lưu kết quả. |
+| Metric Filter `NormalizerFailures` đếm log lỗi | Log Group `/aws/lambda/omni-message-normalizer` → filter → metric dùng bởi Alarm trên | Pattern `"[NORMALIZER_FAILURE]"`, namespace, metric name, value 1 và default 0. | Mở Log Group → **Metric filters**. Sau khi gỡ Alarm, chọn đúng filter rồi **Delete**. | Kiểm tra danh sách filter ngay trên Log Group trước khi xóa Log Group. |
+| SNS Topic `omni-alert-topic` gửi cảnh báo qua email | Hai Alarm, email subscription và mọi publisher khác dùng cùng ARN | ARN, protocol, trạng thái subscription, thời gian và bằng chứng email thực nhận nếu có. Che địa chỉ nhận. | Sau khi gỡ hai Alarm, kiểm tra publisher khác, chủ subscription và thông báo còn chờ. Nếu Topic dành riêng cho demo, vào **SNS → Topics**, chọn đúng ARN rồi **Delete**. | Tìm lại Topic và kiểm tra **Subscriptions** theo ARN cũ. Ghi các subscription hay tài nguyên dùng chung cần theo dõi. |
+
+Ở lần kiểm tra 5.3.7, cả hai Alarm hiển thị **OK**, action bật và SNS có subscription **Confirmed**. Minh chứng email thực nhận khi Alarm kích hoạt vẫn chờ kiểm thử. Với cả hai Alarm, dữ liệu thiếu được xử lý là **not breaching**.
+
+## 3. Bảy Log Group
+
+Mỗi dòng dưới đây áp dụng cùng hai thao tác tại Sydney.
+
+- **Dọn Log Group:** Khi owner xác nhận nguồn đã dừng và bản trích log đã lưu đọc được, mở **CloudWatch → Logs → Log Management**, chọn đúng tên trong bảng rồi **Delete log group**. Với Normalizer, đối chiếu kết quả gỡ Metric Filter ở phần 2 trước.
+- **Xác minh Log Group:** Tìm lại tên đầy đủ trong **Log Management**. Sau khi owner hoàn tất dọn nguồn, kiểm tra lần nữa xem Log Group có được tạo lại. Nếu xuất hiện lại, ghi nhận và cùng owner tìm nguồn còn ghi.
+
+| Log Group | Mục đích | Phụ thuộc cần xử lý trước | Dữ liệu cần lưu |
+| --- | --- | --- | --- |
+| `/aws/lambda/omni-webhook-ingest` | Tiếp nhận webhook | Hoài Nam, Duy · `omni-webhook-ingest` · Webhook, Simulator | HTTP QUEUED và REPORT Ingest của R1809 |
+| `/aws/lambda/omni-message-normalizer` | Chuẩn hóa từng lô tin | Hoài Nam · `omni-message-normalizer` · SQS event source mapping, Metric Filter | REPORT R1809, kết quả lô và log retry/lỗi nếu có |
+| `/aws/lambda/omni-api-handler` | Xử lý yêu cầu REST | Hoài Nam · `omni-api-handler` · REST API prod | Một yêu cầu QA với thời điểm, mã kết quả và thời lượng |
+| `/aws/lambda/omni-ws-handler` | Xử lý kết nối WebSocket | Duy · `omni-ws-handler` · WebSocket API prod | Kết quả kết nối/ngắt kết nối, mã trạng thái và thời điểm |
+| `/aws/lambda/omni-outbound-sender` | Gửi phản hồi ra kênh | Duy · `omni-outbound-sender` · Outbound integration | Kết quả gửi QA và lỗi gửi lại nếu có |
+| `/aws/apigateway/omniinbox-rest-api-prod` | Access log REST | Hoài Nam · Stage `prod` của OmniInbox-REST-API đã gỡ hoặc đổi access log destination | Mẫu GET, resourcePath, status, responseLatency và integrationLatency |
+| `/aws/apigateway/omniinbox-ws-api-prod` | Access log WebSocket | Duy · Stage `prod` của OmniInbox-WebSocket-API đã gỡ hoặc đổi access log destination | Mẫu routeKey, eventType, status và thời điểm |
+
+## 4. Bàn giao và kiểm tra tồn dư
+
+Vi rà soát tài nguyên dùng chung, CloudTrail, log bucket, IAM và Billing. Hoài Nam bổ sung REST, Lambda, event source mapping, SQS/DLQ, DynamoDB và backup. Duy bổ sung bot, WebSocket, outbound và hosting. Nhật Anh bổ sung cách dừng Simulator, lưu frontend build và gỡ cấu hình demo. Mỗi owner ghi một dòng cho mỗi tài nguyên vào `docs/CleanUp.md`.
+
+Sau ngày dọn, Trung Nam đối chiếu từng tên/ARN trong Console với bảng bàn giao và nguồn lực có tag trong Resource Groups/Tag Editor. Ghi kết quả **đã xóa**, **giữ đến ngày…** hoặc **còn sót**, kèm giờ kiểm tra, người kiểm tra và liên kết minh chứng. Khi Billing cập nhật, Vi đối chiếu chi phí mới theo dịch vụ và kỳ sử dụng. Ghi riêng kết quả dọn môi trường CDK ở mục 5.7.3.
+
+Xóa Log Group sẽ xóa vĩnh viễn các log event đã lưu. Xóa SNS Topic cũng xóa các subscription của Topic. [AWS CloudWatch Logs](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DeleteLogGroup.html) · [Amazon SNS](https://docs.aws.amazon.com/sns/latest/api/API_DeleteTopic.html)

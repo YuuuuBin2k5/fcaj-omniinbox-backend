@@ -11,16 +11,47 @@ params:
   report_section: "5.6"
 ---
 
-<!-- REPORT SCAFFOLD — execution has not been recorded.
-Owner: Trung Nam. Contributors: Vi, Hoài Nam, Duy, Nhật Anh.
-Keep the VI version aligned; replace TODO with actual content and evidence.
-Images: static/images/5-Workshop/5-6/ (relative to docs/report).
--->
+**Status on 18 December 2026 · Draft for owner review.** Retain the Sydney `manual-demo` environment (`ap-southeast-2`) through the demo and grading period. Vi and the owners will agree on the cleanup date. The AWS cleanup steps below are pending.
 
-## Cleanup Order
+## 1. Preserve the evidence and agree on the order
 
-TODO: Document the dependency-ordered runbook for cleaning up `manual-demo` resources (disable webhook/CloudFront & WAF → API Gateway & Lambda → SQS & DynamoDB → Cognito, SSM, IAM → CloudWatch/SNS/CloudTrail), noting shared resources and demo retention dates.
+1. Trung Nam and each owner check resource names, ARNs, account, Region and shared use. Record **retain** or **delete** for each resource. For resources still in use, name the owner and record a review date.
+2. Save evidence within the **seven-day** retention period of the seven Log Groups in [section 5.3.7](../3-manual-deployment/7-monitoring-cloudtrail/). Record sanitized log excerpts, the time window and time zone, configuration and storage location. Reopen the evidence needed for the report, video and cost review.
+3. Once the team agrees to end the demo, Nhật Anh and Duy stop Simulator, webhook and test traffic. Hoài Nam reconciles the queue, DLQ, in-flight work and data to retain before stopping consumers. Duy and Vi coordinate CloudFront, WAF and OAC dependencies. Each API and Lambda owner confirms its log source has stopped. Keep monitoring active during this stage.
+4. Once owners confirm evidence collection is complete, remove the **two Alarms → Metric Filter → seven Log Groups → SNS Topic**, in that order. The CloudTrail and log bucket owner sets a separate audit retention date.
 
-## Remaining Resources Check
+## 2. Two Alarms, Metric Filter and SNS Topic
 
-TODO: Verify via Tag Editor / Resource Groups / Billing after cleanup, clearly distinguishing deleted resources, retained items, and any steps not yet executed.
+| Resource and purpose | Dependencies | Evidence to retain | Cleanup after sign-off | Verification |
+| --- | --- | --- | --- | --- |
+| `OmniInbox-DLQ-Messages-Alarm` detects messages in the DLQ | `omni-inbound-dlq` → `AWS/SQS/ApproximateNumberOfMessagesVisible` → Alarm → `omni-alert-topic` | Details, History, action and queue disposition. Maximum ≥ 1 for 1 of 1 one-minute periods. | Once Hoài Nam records the queue state, open **CloudWatch → Alarms**, select the exact name and choose **Actions → Delete**. | Search **All alarms** for the exact name. Record the result and timestamp. |
+| `OmniInbox-Normalizer-Failures-Alarm` detects normalization failures | Metric Filter → `OmniInbox/NormalizerFailures` → Alarm → same SNS Topic | Details, History, action and email delivery evidence if tested. Sum ≥ 1 for 1 of 1 five-minute periods. | After the final review, delete this Alarm in **All alarms** before removing its filter. | Search for the exact Alarm name and record the result. |
+| Metric Filter `NormalizerFailures` counts failure events | `/aws/lambda/omni-message-normalizer` → filter → metric used by the Alarm above | Pattern `"[NORMALIZER_FAILURE]"`, namespace, metric name, value 1 and default 0. | Open the Log Group → **Metric filters**. Once the Alarm is removed, select the filter and choose **Delete**. | Check the filter list on that Log Group before deleting the group. |
+| SNS Topic `omni-alert-topic` delivers email alerts | Both Alarms, email subscriptions and any other publisher using this ARN | ARN, protocol, subscription status, timestamp and actual delivery evidence if available. Mask addresses. | After removing both Alarms, check for other publishers, subscription owners and outstanding notifications. For a dedicated demo Topic, select its ARN in **SNS → Topics** and choose **Delete**. | Look up the Topic and check **Subscriptions** for its former ARN. Record any shared resources requiring follow-up. |
+
+At the 5.3.7 check, both Alarms showed **OK** with actions enabled and SNS showed a **Confirmed** subscription. End-to-end email delivery on an alarm transition is pending. Both Alarms treat missing data as **not breaching**.
+
+## 3. Seven Log Groups
+
+Apply both steps below to each row in Sydney.
+
+- **Remove the Log Group:** Once the owner confirms logging has stopped and the saved excerpts can be opened, open **CloudWatch → Logs → Log Management**, select the exact name and choose **Delete log group**. For Normalizer, first verify filter removal in part 2.
+- **Verify the Log Group:** Search **Log Management** for its full name. Check again once the owner finishes retiring the source. If the group reappears, record it and identify the active source with the owner.
+
+| Log Group | Purpose | Dependency to retire first | Evidence to retain |
+| --- | --- | --- | --- |
+| `/aws/lambda/omni-webhook-ingest` | Webhook intake | Hoài Nam, Duy · `omni-webhook-ingest` · Webhook, Simulator | HTTP QUEUED and R1809 Ingest REPORT records |
+| `/aws/lambda/omni-message-normalizer` | Message batch processing | Hoài Nam · `omni-message-normalizer` · SQS event source mapping, Metric Filter | R1809 REPORT records, batch outcomes and available retry or failure events |
+| `/aws/lambda/omni-api-handler` | REST request handling | Hoài Nam · `omni-api-handler` · REST API prod | One QA request with timestamp, outcome and duration |
+| `/aws/lambda/omni-ws-handler` | WebSocket connection handling | Duy · `omni-ws-handler` · WebSocket API prod | Connection and disconnect outcomes, status and timestamps |
+| `/aws/lambda/omni-outbound-sender` | Outbound replies | Duy · `omni-outbound-sender` · Outbound integration | QA delivery outcome and any retry errors |
+| `/aws/apigateway/omniinbox-rest-api-prod` | REST access logs | Hoài Nam · `prod` stage of OmniInbox-REST-API removed or its access log destination changed | Sample GET, resourcePath, status, responseLatency and integrationLatency |
+| `/aws/apigateway/omniinbox-ws-api-prod` | WebSocket access logs | Duy · `prod` stage of OmniInbox-WebSocket-API removed or its access log destination changed | Sample routeKey, eventType, status and timestamp |
+
+## 4. Owner handoff and residual checks
+
+Vi reviews shared resources, CloudTrail, the log bucket, IAM and Billing. Hoài Nam covers REST, Lambda, event source mappings, SQS/DLQ, DynamoDB and backups. Duy covers the bot, WebSocket, outbound delivery and hosting. Nhật Anh covers stopping Simulator, preserving the frontend build and removing demo settings. Each owner records one row per resource in `docs/CleanUp.md`.
+
+After cleanup, Trung Nam reconciles each name/ARN in the service console against the handoff inventory and tagged resources in Resource Groups/Tag Editor. Record **deleted**, **retain until…** or **still present**, with verification time, reviewer and evidence link. When Billing updates, Vi checks new charges by service and usage period. Record CDK environment cleanup separately in section 5.7.3.
+
+Deleting a Log Group permanently deletes its stored log events. Deleting an SNS Topic also deletes its subscriptions. [AWS CloudWatch Logs](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DeleteLogGroup.html) · [Amazon SNS](https://docs.aws.amazon.com/sns/latest/api/API_DeleteTopic.html)
