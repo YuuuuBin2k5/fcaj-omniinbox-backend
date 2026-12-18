@@ -20,6 +20,29 @@ params:
 3. Once the team agrees to end the demo, Nhật Anh and Duy stop Simulator, webhook and test traffic. Hoài Nam reconciles the queue, DLQ, in-flight work and data to retain before stopping consumers. Duy and Vi coordinate CloudFront, WAF and OAC dependencies. Each API and Lambda owner confirms its log source has stopped. Keep monitoring active during this stage.
 4. Once owners confirm evidence collection is complete, remove the **two Alarms → Metric Filter → seven Log Groups → SNS Topic**, in that order. The CloudTrail and log bucket owner sets a separate audit retention date.
 
+### Frontend handoff before retiring hosting
+
+Nhật Anh retains the Sydney builds and evidence. Duy can retire hosting once grading ends, the team confirms it no longer needs the demo or rollback, and the owners reconcile all in-flight work.
+
+1. **End the test run.** Stop sending from Simulator and stop the test runners. Wait for outstanding requests to settle. If delivery is uncertain, check the history and the recipient before deciding whether to resend. Stop measurement and export the CSV from both tabs before signing out.
+2. **Close each session.** Sign out of each Portal session, close all Portal and Simulator tabs, and stop `npm run dev:aws` if running. Check that the test browser no longer sends webhooks, requests tickets or reconnects to WebSocket. Ask the Ingest owner to reload the configuration and confirm `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. Closing a browser only stops traffic from that machine.
+3. **Preserve the release.** Keep separate copies of PR #11 (`976d013`) and the #7 rollback (`6a1d087`), both manifests with public build inputs, cache metadata, sanitized CSV files and approved evidence. Verify the SHA-256 of each ZIP and each file inside it. Exclude browser profiles, session data and `.env` files from the handoff.
+4. **Remove demo settings.** Once the evidence is safe, remove test variables from the process and Sydney settings from the dedicated demo copy. Run `npm run dev` with `VITE_USE_MOCK=true` and check that it makes no requests to the Sydney API, Cognito or WebSocket. For a CDK test, build separately from that stack’s outputs.
+
+Record the stop time, archive custodian and retention decision in `docs/CleanUp.md`. Before removing S3 backups, Duy checks which object versions are needed for rollback.
+
+### Retire the backend after stopping producers
+
+Hoài Nam checks the account, Region, `prod` stage and each ARN with Vi. Save stage settings, Lambda package hashes, sanitized logs and queue state first. Duy confirms the status of the webhook, WebSocket and outbound delivery. Set aside `SENDING` and `UNKNOWN` messages for a history check to avoid duplicate sends.
+
+1. **Check the queues.** In SQS, sample visible, delayed and in-flight counts and message age several times. Reconcile batch logs and individual failures. If work remains, pause to agree on its disposition before the four-day source queue or 14-day DLQ retention expires. Keep required consumers running until processing finishes. Leave purge and redrive to a separate decision.
+2. **Remove the Event Source Mapping.** Once the queue contents are accounted for, stop polling and wait for `Disabled`. Wait for existing invocations to finish before removing the mapping. Check both the SQS source and the `omni-message-normalizer` target.
+3. **Retire REST and Lambda.** Once Duy confirms CloudFront has stopped using the origin, check domain mappings and other stages. Remove only dedicated demo resources. After all triggers and callers stop, check and remove `omni-api-handler`, `omni-message-normalizer` and `omni-webhook-ingest`. Review remaining aliases, versions and invoke permissions. Retain roles still in use.
+4. **Remove the queues.** Confirm retries and message moves have ended. Remove `omni-inbound-queue` first. Remove `omni-inbound-dlq` only after handling or preserving every failed record and clearing all source queue references. Look up both names in SQS again.
+5. **Retire DynamoDB and check backups.** Wait for every writer to stop, including WebSocket and outbound delivery. Check PITR, AWS Backup, exports, cross-Region copies and restore capability with Vi before deletion. Retain any table with unresolved questions. For approved tables, remove them in sequence from `OmniWSConnections` → `OmniIdempotency` → `OmniMessages` → `OmniConversations`. Check the `gsi-all-by-time` GSI with its parent table. Record retention deadlines and charges for each remaining copy.
+
+Once logging sources stop and evidence is preserved, continue to part 2.
+
 ## 2. Two Alarms, Metric Filter and SNS Topic
 
 | Resource and purpose | Dependencies | Evidence to retain | Cleanup after sign-off | Verification |
@@ -51,17 +74,6 @@ Apply both steps below to each row in Sydney.
 ## 4. Owner handoff and residual checks
 
 Vi reviews shared resources, CloudTrail, the log bucket, IAM and Billing. Hoài Nam covers REST, Lambda, event source mappings, SQS/DLQ, DynamoDB and backups. Duy covers the bot, WebSocket, outbound delivery and hosting. Nhật Anh covers stopping Simulator, preserving the frontend build and removing demo settings. Each owner records one row per resource in `docs/CleanUp.md`.
-
-### Frontend handoff before retiring hosting
-
-Nhật Anh retains the Sydney builds and evidence. Duy can retire hosting once grading ends, the team confirms it no longer needs the demo or rollback, and the owners reconcile all in-flight work.
-
-1. **End the test run.** Stop sending from Simulator and stop the test runners. Wait for outstanding requests to settle. If delivery is uncertain, check the history and the recipient before deciding whether to resend. Stop measurement and export the CSV from both tabs before signing out.
-2. **Close each session.** Sign out of each Portal session, close all Portal and Simulator tabs, and stop `npm run dev:aws` if running. Check that the test browser no longer sends webhooks, requests tickets or reconnects to WebSocket. Ask the Ingest owner to reload the configuration and confirm `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. Closing a browser only stops traffic from that machine.
-3. **Preserve the release.** Keep separate copies of PR #11 (`976d013`) and the #7 rollback (`6a1d087`), both manifests with public build inputs, cache metadata, sanitized CSV files and approved evidence. Verify the SHA-256 of each ZIP and each file inside it. Exclude browser profiles, session data and `.env` files from the handoff.
-4. **Remove demo settings.** Once the evidence is safe, remove test variables from the process and Sydney settings from the dedicated demo copy. Run `npm run dev` with `VITE_USE_MOCK=true` and check that it makes no requests to the Sydney API, Cognito or WebSocket. For a CDK test, build separately from that stack’s outputs.
-
-Record the stop time, archive custodian and retention decision in `docs/CleanUp.md`. Before removing S3 backups, Duy checks which object versions are needed for rollback.
 
 ### Post-cleanup checks
 

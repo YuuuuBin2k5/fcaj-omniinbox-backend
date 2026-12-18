@@ -17,8 +17,31 @@ params:
 
 1. Trung Nam và từng owner đối chiếu tên, ARN, tài khoản, Region và phạm vi dùng chung. Ghi quyết định **giữ** hoặc **xóa** cho từng tài nguyên. Nếu còn người dùng, giữ tài nguyên và ghi người phụ trách cùng ngày xem lại.
 2. Lưu minh chứng ngay trong kỳ retention **7 ngày** của bảy Log Group ở [mục 5.3.7](../3-manual-deployment/7-monitoring-cloudtrail/). Lưu bản trích đã che định danh và bí mật, khoảng thời gian kèm múi giờ, cấu hình và nơi lưu. Kiểm tra mở lại được dữ liệu cần cho báo cáo, video và đối chiếu chi phí.
-3. Sau khi nhóm chốt dừng demo, Nhật Anh và Duy ngừng Simulator, webhook và lưu lượng thử. Hoài Nam đối chiếu queue, DLQ, tác vụ đang xử lý và dữ liệu cần giữ trước khi dừng consumer. Duy và Vi phối hợp xử lý các liên kết CloudFront, WAF, OAC; owner của từng API và Lambda xác nhận nguồn đã ngừng ghi. Giữ monitoring trong suốt bước này.
+3. Sau khi nhóm chốt dừng demo, Nhật Anh và Duy ngừng Simulator, webhook và lưu lượng thử. Hoài Nam đối chiếu queue, DLQ, tác vụ đang xử lý và dữ liệu cần giữ trước khi dừng consumer. Duy và Vi phối hợp xử lý các liên kết CloudFront, WAF, OAC. Owner của từng API và Lambda xác nhận nguồn đã ngừng ghi. Giữ monitoring trong suốt bước này.
 4. Khi các owner xác nhận đã thu xong dữ liệu, xử lý lần lượt **hai Alarm → Metric Filter → bảy Log Group → SNS Topic**. Owner của CloudTrail và log bucket chốt thời hạn lưu audit riêng.
+
+### Bàn giao frontend trước khi dừng hosting
+
+Nhật Anh giữ bản build và minh chứng của môi trường Sydney. Duy chỉ dọn hosting khi nhóm đã kết thúc thời gian chấm, xác nhận không còn cần demo hoặc khôi phục và đối chiếu xong dữ liệu đang xử lý.
+
+1. **Kết thúc lượt thử.** Ngừng gửi từ Simulator và dừng các tiến trình kiểm thử. Chờ các yêu cầu đang xử lý có kết quả. Nếu chưa biết tin đã gửi hay chưa, đối chiếu lịch sử với người nhận trước khi quyết định gửi lại. Dừng đo và xuất CSV ở cả hai tab trước khi đăng xuất.
+2. **Đóng phiên.** Đăng xuất từng phiên Portal, đóng tất cả tab Portal và Simulator, dừng `npm run dev:aws` nếu đang chạy. Kiểm tra trình duyệt thử không còn gửi webhook, xin vé hoặc kết nối lại WebSocket. Nhờ người quản lý Ingest xác nhận `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true` sau khi tải lại cấu hình. Việc đóng trình duyệt chỉ ngừng lưu lượng từ máy đó.
+3. **Lưu bản phát hành.** Giữ riêng gói PR #11 (`976d013`) và gói khôi phục #7 (`6a1d087`), hai manifest, cấu hình công khai trong manifest, thông tin cache, CSV đã làm sạch và minh chứng đã duyệt. Đối chiếu SHA-256 của mỗi ZIP và từng tệp bên trong. Không lưu hồ sơ trình duyệt, thông tin phiên hay tệp `.env` cùng gói bàn giao.
+4. **Gỡ cấu hình thử.** Sau khi lưu đủ dữ liệu, gỡ biến thử của tiến trình và cấu hình Sydney khỏi bản sao dùng riêng cho demo. Kiểm tra `npm run dev` với `VITE_USE_MOCK=true` không gọi API, Cognito hoặc WebSocket của Sydney. Nếu chạy CDK, tạo bản build riêng từ đầu ra của stack đó.
+
+Ghi giờ ngừng thử, người giữ bản lưu và quyết định giữ hoặc dọn vào `docs/CleanUp.md`. Trước khi dọn bản lưu trên S3, Duy kiểm tra cả các phiên bản object dùng để khôi phục.
+
+### Dừng backend sau khi ngừng nguồn gửi
+
+Hoài Nam đối chiếu tài khoản, Region, stage `prod` và từng ARN với Vi. Trước khi thao tác, lưu cấu hình stage, mã băm gói Lambda, log đã lọc và trạng thái queue. Duy xác nhận trạng thái webhook, WebSocket và outbound. Tách riêng các tin `SENDING` hoặc `UNKNOWN` để kiểm tra lịch sử và tránh gửi trùng.
+
+1. **Kiểm tra hàng đợi.** Trong SQS, kiểm tra nhiều lần số tin visible, delayed, in-flight và tuổi tin. Đối chiếu log từng lô và từng lỗi. Nếu còn tin chưa xử lý, dừng để thống nhất phương án trước khi hết retention 4 ngày ở queue chính hoặc 14 ngày ở DLQ. Giữ consumer cần thiết cho đến khi xử lý xong. Không tự purge hoặc redrive.
+2. **Gỡ Event Source Mapping.** Khi đã chốt dữ liệu, dừng polling và chờ mapping chuyển sang `Disabled`. Chờ các lần gọi đang chạy kết thúc rồi gỡ mapping. Kiểm tra lại cả nguồn SQS và đích `omni-message-normalizer`.
+3. **Gỡ REST API và Lambda.** Sau khi Duy xác nhận CloudFront đã ngừng dùng origin, kiểm tra domain mapping và các stage khác. Chỉ gỡ phần dành riêng cho demo. Khi đã hết trigger và caller, lần lượt kiểm tra và gỡ `omni-api-handler`, `omni-message-normalizer` và `omni-webhook-ingest`. Rà lại alias, version và quyền invoke còn sót. Giữ các role đang dùng.
+4. **Dọn SQS.** Xác nhận các tác vụ chuyển tin và retry đã kết thúc. Gỡ `omni-inbound-queue` trước. Chỉ gỡ `omni-inbound-dlq` khi từng lỗi đã được xử lý hoặc lưu lại và mọi queue nguồn đã ngừng tham chiếu. Kiểm tra lại cả hai tên trong SQS.
+5. **Dọn DynamoDB và kiểm tra backup.** Chờ mọi nguồn ghi dừng, kể cả WebSocket và outbound. Cùng Vi kiểm tra PITR, AWS Backup, export, bản sao khác Region và khả năng khôi phục trước khi xóa. Giữ bảng nếu còn nghi vấn. Với các bảng đã duyệt, xử lý theo thứ tự `OmniWSConnections` → `OmniIdempotency` → `OmniMessages` → `OmniConversations`. Đối chiếu GSI `gsi-all-by-time` cùng bảng mẹ. Ghi hạn giữ và chi phí từng bản sao còn lại.
+
+Sau khi xác nhận các nguồn đã ngừng ghi và dữ liệu đã được bảo lưu, chuyển sang phần 2.
 
 ## 2. Hai Alarm, Metric Filter và SNS Topic
 
@@ -51,17 +74,6 @@ Mỗi dòng dưới đây áp dụng cùng hai thao tác tại Sydney.
 ## 4. Bàn giao và kiểm tra tồn dư
 
 Vi rà soát tài nguyên dùng chung, CloudTrail, log bucket, IAM và Billing. Hoài Nam bổ sung REST, Lambda, event source mapping, SQS/DLQ, DynamoDB và backup. Duy bổ sung bot, WebSocket, outbound và hosting. Nhật Anh bổ sung cách dừng Simulator, lưu frontend build và gỡ cấu hình demo. Mỗi owner ghi một dòng cho mỗi tài nguyên vào `docs/CleanUp.md`.
-
-### Bàn giao frontend trước khi dừng hosting
-
-Nhật Anh giữ bản build và minh chứng của môi trường Sydney. Duy chỉ dọn hosting khi nhóm đã kết thúc thời gian chấm, xác nhận không còn cần demo hoặc khôi phục và đối chiếu xong dữ liệu đang xử lý.
-
-1. **Kết thúc lượt thử.** Ngừng gửi từ Simulator và dừng các tiến trình kiểm thử. Chờ các yêu cầu đang xử lý có kết quả. Nếu chưa biết tin đã gửi hay chưa, đối chiếu lịch sử với người nhận trước khi quyết định gửi lại. Dừng đo và xuất CSV ở cả hai tab trước khi đăng xuất.
-2. **Đóng phiên.** Đăng xuất từng phiên Portal, đóng tất cả tab Portal và Simulator, dừng `npm run dev:aws` nếu đang chạy. Kiểm tra trình duyệt thử không còn gửi webhook, xin vé hoặc kết nối lại WebSocket. Nhờ người quản lý Ingest xác nhận `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true` sau khi tải lại cấu hình. Việc đóng trình duyệt chỉ ngừng lưu lượng từ máy đó.
-3. **Lưu bản phát hành.** Giữ riêng gói PR #11 (`976d013`) và gói khôi phục #7 (`6a1d087`), hai manifest, cấu hình công khai trong manifest, thông tin cache, CSV đã làm sạch và minh chứng đã duyệt. Đối chiếu SHA-256 của mỗi ZIP và từng tệp bên trong. Không lưu hồ sơ trình duyệt, thông tin phiên hay tệp `.env` cùng gói bàn giao.
-4. **Gỡ cấu hình thử.** Sau khi lưu đủ dữ liệu, gỡ biến thử của tiến trình và cấu hình Sydney khỏi bản sao dùng riêng cho demo. Kiểm tra `npm run dev` với `VITE_USE_MOCK=true` không gọi API, Cognito hoặc WebSocket của Sydney. Nếu chạy CDK, tạo bản build riêng từ đầu ra của stack đó.
-
-Ghi giờ ngừng thử, người giữ bản lưu và quyết định giữ hoặc dọn vào `docs/CleanUp.md`. Trước khi dọn bản lưu trên S3, Duy kiểm tra cả các phiên bản object dùng để khôi phục.
 
 ### Kiểm tra sau khi dọn
 
