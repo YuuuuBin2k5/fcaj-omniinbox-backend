@@ -15,7 +15,7 @@ Follow a message from the sender to the WebSocket event in Portal, reload its hi
 
 ## 1. AWS test results
 
-On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (`7c272ab`) through CloudFront. The 17 Playwright tests recorded **13 PASS, 0 FAIL and 4 BLOCKED**. The four blocked tests require suitable QA conversations on AWS. Performance measurements and security checks are reported separately.
+On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (`7c272ab`) through CloudFront. The 17 Playwright tests recorded **14 PASS, 0 FAIL and 3 BLOCKED**. The three blocked tests require suitable QA conversations on AWS. Performance measurements and security checks are reported separately.
 
 | Section | Expected outcome | Observed result |
 | --- | --- | --- |
@@ -23,6 +23,8 @@ On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (
 | [5.4.2. Security and access control](2-auth-access-security/) | Restrict access through CloudFront, authenticate REST calls and validate WebSocket tickets. | E01–E05 passed. REST returned `401` without a token. A valid WebSocket ticket allowed `PONG`. Reused and expired tickets were rejected. The Telegram webhook returned `403` for missing or incorrect secrets. |
 | [5.4.3. Deduplication, retries and DLQ](3-deduplication-retry-dlq/) | Store a duplicate only once and recover failed messages from the DLQ after retries. | In HN-19, Reply and Replay shared a `messageId` and history stayed at three messages. In both runs on 14 December, each failed message was received five times before entering the DLQ. Both redrive tasks reached `COMPLETED`. |
 | [5.4.4. Performance and demo video](4-performance-demo-video/) | Match each WebChat request to a Portal event and check Lambda duration. | R1810 on frontend #11 (`976d013`) matched all 20 sequential sends. REST p95 was 641.8 ms. Send-to-Portal p95 was 1,505 ms, compared with 700 ms in R1809. |
+
+**MF-08 passed all 3/3 tests.** At 21:55 on 18 December (UTC+7), the team tested a simulated WebChat conversation created on 15 December. The DynamoDB item initially lacked the `version` attribute. REST returned `0`. Portal A sent a single claim PATCH with `expectedVersion=0`. The API returned HTTP 200 and `version=1`. Portal B received `CONVERSATION_UPDATED` over WebSocket. After reload, both sessions showed the same assignee, `OPEN` status, one unread message and one bubble. The history stayed unchanged.
 
 ## 2. Check the evidence
 
@@ -50,6 +52,6 @@ On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (
 
 ## 4. Remaining checks
 
-- **QA data for R1812.** MF-06 requires a `FAILED` message eligible for retry. MF-08 requires a legacy conversation without the `version` attribute. MF-11 requires separate conversations with `SENDING` and `UNKNOWN` messages.
-- **MF-10 (GAP C).** The UI test passed. Check AWS logs to confirm that the inbound write occurred after Outbound read the conversation version and before it finished writing the send result. Verify the unread count after that write.
+- **QA data for R1812.** MF-06 requires a `FAILED` message eligible for retry. MF-11 requires separate conversations with `SENDING` and `UNKNOWN` messages.
+- **MF-10 (GAP C).** The UI test passed. According to Nhật Anh’s CloudWatch review for 18 December (UTC+7), Outbound finished at 13:03:07.150. Normalizer started processing the second message at 13:03:07.777, 627 ms later. This run did not reproduce GAP C. The screenshot taken at 20:06 shows the history after the test. The backend team still needs to verify the unread count when an inbound message commits between the Outbound read and write.
 - **Handoff.** Complete the Cognito, assignment and sensitive data review evidence in section 5.4.2. Add the DLQ Alarm email in section 5.4.3 and the final demo video link in section 5.4.4.
