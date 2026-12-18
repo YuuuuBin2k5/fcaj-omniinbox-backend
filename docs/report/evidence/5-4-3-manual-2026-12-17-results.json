@@ -1,0 +1,187 @@
+{
+  "region": "ap-southeast-2",
+  "owner": "Hoài Nam",
+  "environment": "manual",
+  "timeBasis": "UTC. Date-only values refer to the archive file modification date, not a verified execution time. UNKNOWN means no verified execution time.",
+  "workloads": {
+    "rest": {
+      "start": "2026-12-17T11:52:58.8825598Z",
+      "end": "2026-12-17T11:53:05.3788300Z",
+      "code": "057b8cf",
+      "sent": 10,
+      "valid200": 10,
+      "failed": 0,
+      "concurrency": 1,
+      "p50_ms": 266.6774,
+      "p95_ms": 891.9492,
+      "estimator": "nearest-rank on valid HTTP 200 samples",
+      "configuration": "API Handler 256 MB, 10 s, Node.js 22 arm64 via CloudFront, GET history limit 1"
+    },
+    "normalizer": {
+      "start": "2026-12-14T16:13:42.549Z",
+      "end": "2026-12-14T16:13:52.885Z",
+      "span": "batch logs",
+      "code": "pre-39d, revision unverified",
+      "invocations": 5,
+      "successful": 5,
+      "failed": 0,
+      "stored": 25,
+      "memoryMB": 256,
+      "timeout_s": 5,
+      "peakDuration_ms": 1260.3,
+      "configuration": "5 records per invocation, direct synchronous calls. SQS mapping not exercised."
+    },
+    "e2e": {
+      "samples": null,
+      "p50_ms": null,
+      "p95_ms": null,
+      "reason": "No paired client and portal CSV"
+    },
+    "usage": {
+      "windowsUTC": [
+        "2026-12-17T09:55Z/2026-12-17T10:05Z",
+        "2026-12-17T11:52Z/2026-12-17T11:54Z"
+      ],
+      "periodSeconds": 60,
+      "configuration": "39d writers 057b8cf. Standard queue, 30 s visibility, batch 5, window 0 s, max concurrency 5, partial failures.",
+      "workload": "Ambient metrics in first window, 10 sequential GETs plus possible other traffic in second. Total client attempts and errors for ambient traffic unknown."
+    }
+  },
+  "scenarios": [
+    {
+      "category": "security",
+      "scenario": "CORS and missing credentials",
+      "time_utc": "2026-12-16T18:12:27Z/2026-12-16T18:12:31Z",
+      "input": "Six preflights and one unauthenticated list GET",
+      "expected": "All preflights 200, GET 401",
+      "actual": "6 × 200 and 1 × 401",
+      "evidence": "533-14-runtime",
+      "status": "PASS"
+    },
+    {
+      "category": "security",
+      "scenario": "Origin Guard",
+      "time_utc": "2026-12-17T08:29:07Z/2026-12-17T08:29:18Z",
+      "input": "Same authenticated history GET, two hosts",
+      "expected": "CloudFront 200, direct REST 403, unique integration logs",
+      "actual": "200 and 403, one match each, integration latency 1316 and 15 ms. Guard path checked. Integration status unavailable.",
+      "evidence": "533-15-guard",
+      "status": "PASS"
+    },
+    {
+      "category": "functional",
+      "scenario": "History paging",
+      "time_utc": "2026-12-17T10:29:16Z/2026-12-17T10:29:18Z",
+      "input": "History limit 1, second request with cursor",
+      "expected": "Two distinct items, newest page first",
+      "actual": "2 × 200. B then A. Empty pages covered separately in local tests.",
+      "evidence": "40b",
+      "status": "PASS"
+    },
+    {
+      "category": "functional",
+      "scenario": "Assignment and stale update",
+      "time_utc": "2026-12-17T10:38:28Z/2026-12-17T11:10:11Z",
+      "input": "Two agents with the same initial version per case",
+      "expected": "One success and one conflict per case",
+      "actual": "200/409 twice. Assignment v7 to v8, status v8 to v9.",
+      "evidence": "40d",
+      "status": "PASS"
+    },
+    {
+      "category": "functional",
+      "scenario": "Authenticated webchat",
+      "time_utc": "2026-12-17T09:01:11Z/2026-12-17T10:16:28Z",
+      "input": "Three submissions including one repeat in two controlled sessions",
+      "expected": "Two distinct inbound messages and restored settings",
+      "actual": "Two messages in history. Simulator disabled and authentication required at readback.",
+      "evidence": "40c",
+      "status": "PASS"
+    },
+    {
+      "category": "reliability",
+      "scenario": "Outbound replay",
+      "time_utc": "2026-12-17T11:32:35Z/2026-12-17T11:40:46Z",
+      "input": "Replay same synthetic intent",
+      "expected": "No extra version increment",
+      "actual": "SENT twice, version stayed at 11 on replay",
+      "evidence": "40e",
+      "status": "PASS"
+    },
+    {
+      "category": "reliability",
+      "scenario": "Inbound duplicate",
+      "time_utc": "2026-12-14",
+      "input": "Same record and new envelope with the same key",
+      "expected": "One message, one unread, DONE",
+      "actual": "Both cases passed",
+      "evidence": "543-01-replay",
+      "status": "PASS",
+      "time_basis": "file date only"
+    },
+    {
+      "category": "reliability",
+      "scenario": "Partial failure and retries",
+      "time_utc": "2026-12-14",
+      "input": "Direct batch of five plus separate SQS mapping run",
+      "expected": "Only failed item retried",
+      "actual": "Direct 4 valid, 1 failed. Observed mixed batch of 2. Fault record received 5 times.",
+      "evidence": "543-02-partial, 543-03-attempts",
+      "status": "PASS",
+      "time_basis": "file date only"
+    },
+    {
+      "category": "reliability",
+      "scenario": "DLQ recovery",
+      "time_utc": "2026-12-14",
+      "input": "One isolated synthetic message",
+      "expected": "Preserve four healthy items and add one",
+      "actual": "One moved, 5 messages, 5 DONE, 5 unread, fault flag off. Alarm notification outside scope.",
+      "evidence": "543-04-quarantine, 543-06-recovery",
+      "status": "PASS",
+      "time_basis": "file date only"
+    },
+    {
+      "category": "reliability",
+      "scenario": "Out of order",
+      "time_utc": "2026-12-14",
+      "input": "Newer inbound then older inbound",
+      "expected": "Keep both and preserve newer preview",
+      "actual": "2 items and correct preview",
+      "evidence": "543-07-ordering",
+      "status": "PASS",
+      "time_basis": "file date only"
+    },
+    {
+      "category": "reliability",
+      "scenario": "GAP C, controlled local schedule",
+      "time_utc": "2026-12-15T14:13:15.199Z/2026-12-15T14:13:15.484Z",
+      "input": "Late inbound commits after outbound snapshot",
+      "expected": "Do not clear new unread",
+      "actual": "Before fix 4 of 5. After fix 5 of 5. No AWS race order inferred.",
+      "evidence": "diagnostics/hn19-reproduction.test.mjs",
+      "status": "PASS_LOCAL"
+    },
+    {
+      "category": "security",
+      "scenario": "Cache isolation",
+      "time_utc": "UNKNOWN",
+      "input": "Switch between two synthetic sessions",
+      "expected": "No cached cross-session API response",
+      "actual": "Cache disabled. No matched AWS A/B trace in this evidence set.",
+      "evidence": "E05",
+      "status": "PENDING_AWS"
+    },
+    {
+      "category": "security",
+      "scenario": "Telegram webhook authentication",
+      "time_utc": "UNKNOWN",
+      "input": "Invalid webhook secret",
+      "expected": "Public path reaches Ingest and rejects the request",
+      "actual": "Direct Lambda rejection only. Public path unverified.",
+      "evidence": "533-11-ingest-negative",
+      "status": "PARTIAL",
+      "archive_date_utc": "2026-12-11"
+    }
+  ]
+}

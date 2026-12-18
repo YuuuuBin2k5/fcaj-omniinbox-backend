@@ -1,6 +1,114 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { createHandler, toMillis } from "../functions/omni-ws-handler/index.mjs";
+
+const ticket = randomUUID();
+const authEvent = {
+  type: "REQUEST",
+  methodArn: "arn:aws:execute-api:ap-southeast-2:123456789012:example/prod/$connect",
+  requestContext: { routeKey: "$connect", eventType: "CONNECT", connectionId: "c1" },
+  queryStringParameters: { ticket },
+};
+
+test("WS authorizer rejects malformed requests before any DynamoDB access", async () => {
+  const handler = createHandler({ ddbClient: { send: () => assert.fail("unexpected DynamoDB access") } });
+  for (const invalid of [
+    { queryStringParameters: null },
+    { queryStringParameters: { ticket: "bad" } },
+    { multiValueQueryStringParameters: { ticket: [ticket, ticket] } },
+    { requestContext: { routeKey: "$default" } },
+    { methodArn: authEvent.methodArn.replace("$connect", "$default") },
+  ]) {
+    await assert.rejects(handler({ ...authEvent, ...invalid }), { message: "Unauthorized" });
+  }
+});
+
+test("WS authorizer checks expiry without consuming a ticket or writing a connection", async () => {
+  const now = 1732264200000;
+  for (const Item of [undefined, {}, { expiresAt: now }, { expiresAt: now - 1 }]) {
+    const handler = createHandler({
+      now: () => now,
+      ddbClient: {
+        async send(cmd) {
+          assert.equal(cmd.constructor.name, "GetCommand");
+          return { Item };
+        },
+      },
+    });
+    await assert.rejects(handler(authEvent), { message: "Unauthorized" });
+  }
+});
+
+test("WS authorizer fails closed when DynamoDB is unavailable", async () => {
+  const failure = new Error("unavailable");
+  const handler = createHandler({ ddbClient: { send: () => Promise.reject(failure) } });
+  await assert.rejects(handler(authEvent), failure);
+});
+
+test("a ticket expiring during the conditional delete cannot create a connection", async () => {
+  let clock = 1732264200000;
+  const handler = createHandler({
+    now: () => clock,
+    ddbClient: {
+      async send(cmd) {
+        assert.equal(cmd.constructor.name, "DeleteCommand");
+        clock += 10;
+        return { Attributes: { expiresAt: clock } };
+      },
+    },
+  });
+  const { requestContext, queryStringParameters } = authEvent;
+  assert.equal((await handler({ requestContext, queryStringParameters })).statusCode, 401);
+});
+
+test("two authorized handshakes racing for one ticket create only one connection", async () => {
+  const now = 1732264200000;
+  let record = { expiresAt: now + 60000, clientType: "simulator", agent: "test-agent" };
+  const connections = [];
+  const ddbClient = {
+    async send(cmd) {
+      const input = cmd.input;
+      if (input.TableName === "OmniWSConnections") {
+        connections.push(input.Item);
+        return {};
+      }
+      assert.equal(input.TableName, "OmniIdempotency");
+      assert.equal(input.Key.messageKey, "WSTICKET#" + ticket);
+      if (cmd.constructor.name === "GetCommand") {
+        assert.equal(input.ConsistentRead, true);
+        assert.equal(input.ProjectionExpression, "expiresAt");
+        return { Item: record && { expiresAt: record.expiresAt } };
+      }
+      assert.equal(cmd.constructor.name, "DeleteCommand");
+      assert.equal(input.ConditionExpression, "attribute_exists(messageKey)");
+      if (!record) throw Object.assign(new Error(), { name: "ConditionalCheckFailedException" });
+      const Attributes = record;
+      record = undefined;
+      return { Attributes };
+    },
+  };
+  const handler = createHandler({ now: () => now, ddbClient });
+  const { queryStringParameters, requestContext, methodArn } = authEvent;
+  const requests = ["c1", "c2"].map((connectionId) => ({
+    queryStringParameters,
+    requestContext: { ...requestContext, connectionId },
+  }));
+  for (const request of requests) {
+    const result = await handler({ ...authEvent, ...request });
+    assert.deepEqual(result.policyDocument.Statement, [
+      { Effect: "Allow", Action: "execute-api:Invoke", Resource: methodArn },
+    ]);
+    assert.ok(result.principalId);
+    assert.ok(!JSON.stringify(result).includes(ticket));
+  }
+  assert.equal(connections.length, 0);
+  const responses = await Promise.all(requests.map(handler));
+  assert.deepEqual(responses.map((r) => r.statusCode).sort((a, b) => a - b), [200, 401]);
+  assert.equal(connections.length, 1);
+  assert.equal(connections[0].clientType, "simulator");
+  await assert.rejects(handler(authEvent), { message: "Unauthorized" });
+});
 
 test("toMillis normalizes both epoch seconds and milliseconds", () => {
   assert.equal(toMillis(1732264260), 1732264260000);

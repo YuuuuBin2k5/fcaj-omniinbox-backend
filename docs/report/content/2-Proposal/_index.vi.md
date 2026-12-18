@@ -4,6 +4,8 @@ date: 2026-12-08
 weight: 2
 chapter: false
 pre: " <b> 2. </b> "
+params:
+  screenshot_revision: "955c7cbaa70a"
 ---
 
 # OmniInbox — Chăm sóc khách hàng đa kênh
@@ -31,7 +33,7 @@ Các tài nguyên theo vùng đặt tại Sydney (ap-southeast-2). Amazon CloudF
 
 ### Kiến trúc OmniInbox
 
-![Kiến trúc OmniInbox](/images/2-Proposal/omniinbox-architecture.png?v=955c7cbaa70a)
+{{< workshop-screenshot src="images/2-Proposal/omniinbox-architecture.png" alt="Kiến trúc OmniInbox" >}}
 
 ### Các dịch vụ AWS sử dụng
 - **Amazon API Gateway (REST và WebSocket) và AWS Lambda:** tiếp nhận, xử lý và gửi tin nhắn; đẩy tin mới xuống trình duyệt theo thời gian thực.

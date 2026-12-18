@@ -425,11 +425,17 @@ Resources:
                   - dynamodb:PutItem
                   - dynamodb:DeleteItem
                 Resource: !GetAtt WsConnectionsTable.Arn
-              - Sid: ConsumeWebSocketTicket
+              - Sid: CheckAndConsumeWebSocketTicket
                 Effect: Allow
                 Action:
+                  - dynamodb:GetItem
                   - dynamodb:DeleteItem
                 Resource: !GetAtt IdempotencyTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ["WSTICKET#*"]
+                  "Null":
+                    dynamodb:LeadingKeys: "false"
 
   OutboundRole:
     Type: AWS::IAM::Role
@@ -692,12 +698,32 @@ Resources:
       IntegrationType: AWS_PROXY
       IntegrationUri: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsHandlerFunction.Arn}/invocations"
 
+  WsTicketAuthorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref WebSocketApi
+      Name: omni-ws-ticket
+      AuthorizerType: REQUEST
+      AuthorizerUri: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsHandlerFunction.Arn}/invocations"
+      IdentitySource:
+        - route.request.querystring.ticket
+
+  WsAuthorizerPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref WsHandlerFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/authorizers/${WsTicketAuthorizer}"
+
   WsConnectRoute:
     Type: AWS::ApiGatewayV2::Route
+    DependsOn: WsAuthorizerPermission
     Properties:
       ApiId: !Ref WebSocketApi
       RouteKey: $connect
-      AuthorizationType: NONE
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref WsTicketAuthorizer
       Target: !Sub "integrations/${WebSocketIntegration}"
 
   WsDisconnectRoute:
@@ -722,6 +748,12 @@ Resources:
       RouteId: !Ref WsDefaultRoute
       RouteResponseKey: $default
 
+  WebSocketAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/apigateway/omniinbox-ws-api-prod
+      RetentionInDays: 7
+
   WebSocketStage:
     Type: AWS::ApiGatewayV2::Stage
     DependsOn:
@@ -729,10 +761,15 @@ Resources:
       - WsDisconnectRoute
       - WsDefaultRoute
       - WsDefaultRouteResponse
+      - WsInvokePermission
     Properties:
       ApiId: !Ref WebSocketApi
       StageName: prod
       AutoDeploy: true
+      # Cần CloudWatch Logs role của API Gateway tại Region. Không ghi query, IP hay nội dung lỗi.
+      AccessLogSettings:
+        DestinationArn: !GetAtt WebSocketAccessLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","time":"$context.requestTime","route":"$context.routeKey","event":"$context.eventType","status":"$context.status"}'
 
   WsInvokePermission:
     Type: AWS::Lambda::Permission
@@ -740,15 +777,70 @@ Resources:
       FunctionName: !Ref WsHandlerFunction
       Action: lambda:InvokeFunction
       Principal: apigateway.amazonaws.com
-      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*"
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/prod/*"
 
   # ============================================================================
   # 9. Giám sát CloudWatch Alarms, Metric Filter & SNS
   # ============================================================================
+  # alias/aws/sns không cho phép CloudWatch Alarms dùng khóa để gửi cảnh báo.
+  AlertTopicKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: OmniInbox CloudWatch alarms for omni-alert-topic
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableAccountIAMPolicies
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
+            Action: "kms:*"
+            Resource: "*"
+          - Sid: AllowAlarmEncryption
+            Effect: Allow
+            Principal:
+              Service: cloudwatch.amazonaws.com
+            Action: ["kms:GenerateDataKey*", kms:Decrypt]
+            Resource: "*"
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+                "kms:EncryptionContext:aws:sns:topicArn": !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:omni-alert-topic"
+          - Sid: AllowTopicEncryption
+            Effect: Allow
+            Principal:
+              Service: sns.amazonaws.com
+            Action: [kms:GenerateDataKey, kms:Decrypt]
+            Resource: "*"
+            Condition:
+              StringEquals:
+                "kms:EncryptionContext:aws:sns:topicArn": !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:omni-alert-topic"
+
   AlertTopic:
     Type: AWS::SNS::Topic
     Properties:
       TopicName: omni-alert-topic
+      KmsMasterKeyId: !GetAtt AlertTopicKey.Arn
+
+  AlertTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref AlertTopic]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowOmniInboxAlarms
+            Effect: Allow
+            Principal:
+              Service: cloudwatch.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref AlertTopic
+            Condition:
+              ArnEquals:
+                aws:SourceArn:
+                  - !Sub "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:OmniInbox-DLQ-Messages-Alarm"
+                  - !Sub "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:OmniInbox-Normalizer-Failures-Alarm"
 
   AlertEmailSubscription:
     Type: AWS::SNS::Subscription
@@ -772,6 +864,7 @@ Resources:
 
   DlqAlarm:
     Type: AWS::CloudWatch::Alarm
+    DependsOn: AlertTopicPolicy
     Properties:
       AlarmName: OmniInbox-DLQ-Messages-Alarm
       AlarmDescription: Cảnh báo khi có tin nhắn lỗi rơi vào omni-inbound-dlq
@@ -792,6 +885,7 @@ Resources:
 
   NormalizerFailuresAlarm:
     Type: AWS::CloudWatch::Alarm
+    DependsOn: AlertTopicPolicy
     Properties:
       AlarmName: OmniInbox-Normalizer-Failures-Alarm
       AlarmDescription: Cảnh báo khi omni-message-normalizer ghi nhận lỗi xử lý bản ghi SQS

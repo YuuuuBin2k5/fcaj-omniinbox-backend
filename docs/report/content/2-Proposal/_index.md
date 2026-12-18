@@ -4,6 +4,8 @@ date: 2026-12-08
 weight: 2
 chapter: false
 pre: " <b> 2. </b> "
+params:
+  screenshot_revision: "955c7cbaa70a"
 ---
 
 # OmniInbox — Omnichannel Customer Support Inbox
@@ -31,7 +33,7 @@ Regional AWS resources are placed in Sydney (ap-southeast-2), while Amazon Cloud
 
 ### OmniInbox Architecture
 
-![OmniInbox Architecture](/images/2-Proposal/omniinbox-architecture.png?v=955c7cbaa70a)
+{{< workshop-screenshot src="images/2-Proposal/omniinbox-architecture.png" alt="OmniInbox Architecture" >}}
 
 ### AWS Services Used
 - **Amazon API Gateway (REST and WebSocket) & AWS Lambda:** ingest, process, and send messages; push new updates to browsers in real time.

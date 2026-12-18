@@ -1,7 +1,8 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, PutCommand, DeleteCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand } from "@aws-sdk/lib-dynamodb";
 
 const CONNECTION_TTL_SECONDS = 3 * 60 * 60; // Giới hạn kết nối WebSocket tối đa của API Gateway là 2 giờ
+const TICKET_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 export function toMillis(value) {
   const n = Number(value);
@@ -21,7 +22,41 @@ export function createHandler(deps = {}) {
   const CONN_TABLE = env.WS_CONNECTIONS_TABLE || "OmniWSConnections";
   const IDEM_TABLE = env.IDEMPOTENCY_TABLE || "OmniIdempotency";
 
+  // REQUEST chỉ đọc vé. Integration $connect vẫn là nơi duy nhất tiêu thụ vé một lần.
+  async function authorizeConnect(event) {
+    const ticket = event.queryStringParameters?.ticket;
+    if (
+      event.requestContext?.routeKey !== "$connect" ||
+      !event.methodArn?.endsWith("/$connect") ||
+      typeof ticket !== "string" ||
+      !TICKET_FORMAT.test(ticket) ||
+      event.multiValueQueryStringParameters?.ticket?.length > 1
+    ) {
+      throw new Error("Unauthorized");
+    }
+    const { Item } = await ddb.send(
+      new GetCommand({
+        TableName: IDEM_TABLE,
+        Key: { messageKey: `WSTICKET#${ticket}` },
+        ConsistentRead: true,
+        ProjectionExpression: "expiresAt",
+      })
+    );
+    if (toMillis(Item?.expiresAt) <= now()) throw new Error("Unauthorized");
+
+    return {
+      principalId: "ws-ticket",
+      policyDocument: {
+        Version: "2012-10-17",
+        Statement: [{ Effect: "Allow", Action: "execute-api:Invoke", Resource: event.methodArn }],
+      },
+    };
+  }
+
   return async (event = {}) => {
+    // Gateway cần IAM policy hoặc lỗi Unauthorized, không nhận proxy response ở bước này.
+    if (event.type === "REQUEST") return authorizeConnect(event);
+
     const routeKey = event.requestContext?.routeKey;
     const connectionId = event.requestContext?.connectionId;
     const nowMs = now();
@@ -56,7 +91,7 @@ export function createHandler(deps = {}) {
         }
 
         // Kiểm tra hết hạn thủ công vì TTL của DynamoDB có thể xóa trễ
-        if (!oldItem || toMillis(oldItem.expiresAt) <= nowMs) {
+        if (!oldItem || toMillis(oldItem.expiresAt) <= now()) {
           return { statusCode: 401, body: "Expired ticket" };
         }
 

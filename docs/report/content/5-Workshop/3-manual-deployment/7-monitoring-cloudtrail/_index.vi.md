@@ -15,6 +15,486 @@ CloudWatch và SNS giúp nhóm phát hiện lỗi khi xử lý tin nhắn. AWS C
 
 <!-- Trung Nam chủ trì 5.3.7. Chèn hướng dẫn và ảnh thực tế cho log groups, retention, REST/WS access logging, bộ lọc [NORMALIZER_FAILURE], hai alarm và xác nhận đăng ký SNS tại đây. Vĩ phụ trách phần CloudTrail bên dưới. -->
 
+## Giám sát quá trình xử lý tin nhắn bằng Amazon CloudWatch và Amazon SNS {#monitoring}
+
+### 1. Tạo năm Log Group cho Lambda {#lambda-log-groups}
+
+Trong phần này, bạn sẽ tạo năm Log Group CloudWatch cho các hàm Lambda lõi của OmniInbox và đặt thời hạn lưu bảy ngày.
+
+#### Mở Amazon CloudWatch
+
+1. Mở [AWS Management Console](https://console.aws.amazon.com/). Nhập <code data-copy>CloudWatch</code> vào ô tìm kiếm ở đầu trang. Trong nhóm **Services**, chọn **CloudWatch**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-01-cw-search.png" alt="Kết quả CloudWatch trong nhóm Services của AWS Console" >}}
+
+2. Ở góc trên bên phải, kiểm tra vùng **Asia Pacific (Sydney)** (<code data-copy>ap-southeast-2</code>). Trong thanh điều hướng bên trái, mở **Logs** rồi chọn **Log Management**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-02-cw-logs.png" alt="Vùng Sydney và mục Log Management trong thanh điều hướng" >}}
+
+#### Tên Log Group của năm hàm Lambda
+
+| Lambda | Log Group | Thời hạn lưu |
+| --- | --- | --- |
+| <code data-copy>omni-api-handler</code> | <code data-copy>/aws/lambda/omni-api-handler</code> | **1 week** |
+| <code data-copy>omni-message-normalizer</code> | <code data-copy>/aws/lambda/omni-message-normalizer</code> | **1 week** |
+| <code data-copy>omni-outbound-sender</code> | <code data-copy>/aws/lambda/omni-outbound-sender</code> | **1 week** |
+| <code data-copy>omni-webhook-ingest</code> | <code data-copy>/aws/lambda/omni-webhook-ingest</code> | **1 week** |
+| <code data-copy>omni-ws-handler</code> | <code data-copy>/aws/lambda/omni-ws-handler</code> | **1 week** |
+
+#### Tạo Log Group omni-webhook-ingest {#log-group-webhook-ingest}
+
+1. Trong tab **Log groups**, chọn **Create log group** ở góc trên bên phải.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-03-cw-create.png" alt="Nút Create log group ở góc trên bên phải" >}}
+
+2. Trong **Log group name**, nhập <code data-copy>/aws/lambda/omni-webhook-ingest</code>. Đối chiếu phần sau <code data-copy>/aws/lambda/</code> với tên hàm trong bảng.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-04-cw-name.png" alt="Ô Log group name chứa tên Log Group của hàm omni-webhook-ingest" >}}
+
+3. Bên dưới ô tên Log Group, mở danh sách **Retention setting**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-05-cw-retention-menu.png" alt="Danh sách thời hạn lưu tại trường Retention setting" >}}
+
+4. Chọn **1 week (7 days)** để lưu nhật ký trong bảy ngày.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-06-cw-retention-week.png" alt="Tùy chọn 1 week (7 days) trong danh sách thời hạn lưu" >}}
+
+5. Kiểm tra **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**. Để trống ô **KMS key ARN** và giữ **Deletion protection** ở giá trị mặc định.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-07-cw-class.png" alt="Biểu mẫu hiển thị thời hạn bảy ngày, Standard, ô KMS và Deletion protection" >}}
+
+6. Cuộn xuống cuối biểu mẫu rồi chọn **Create**. Khi trở lại tab **Log groups**, tìm Log Group <code data-copy>/aws/lambda/omni-webhook-ingest</code> trong danh sách.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-08-cw-submit.png" alt="Nút Create ở cuối biểu mẫu tạo Log Group" >}}
+
+#### Tạo Log Group omni-api-handler {#log-group-api-handler}
+
+1. Trong tab **Log groups**, chọn **Create log group** ở góc trên bên phải.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-03-cw-create.png" alt="Nút Create log group ở góc trên bên phải" >}}
+
+2. Trong **Log group name**, nhập <code data-copy>/aws/lambda/omni-api-handler</code>. Đối chiếu phần sau <code data-copy>/aws/lambda/</code> với tên hàm trong bảng.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-api-handler-02-name.png" alt="Ô Log group name chứa tên Log Group của hàm omni-api-handler" >}}
+
+3. Bên dưới ô tên Log Group, mở danh sách **Retention setting**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-api-handler-03-retention.png" alt="Danh sách thời hạn lưu tại trường Retention setting" >}}
+
+4. Chọn **1 week (7 days)** để lưu nhật ký trong bảy ngày.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-api-handler-04-seven-days.png" alt="Tùy chọn 1 week (7 days) trong danh sách thời hạn lưu" >}}
+
+5. Kiểm tra **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**. Để trống ô **KMS key ARN** và giữ **Deletion protection** ở giá trị mặc định.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-api-handler-05-standard.png" alt="Biểu mẫu hiển thị thời hạn bảy ngày, Standard, ô KMS và Deletion protection" >}}
+
+6. Cuộn xuống cuối biểu mẫu rồi chọn **Create**. Khi trở lại tab **Log groups**, tìm Log Group <code data-copy>/aws/lambda/omni-api-handler</code> trong danh sách.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-api-handler-06-submit.png" alt="Nút Create ở cuối biểu mẫu tạo Log Group" >}}
+
+#### Tạo Log Group omni-message-normalizer {#log-group-message-normalizer}
+
+1. Trong tab **Log groups**, chọn **Create log group** ở góc trên bên phải.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-03-cw-create.png" alt="Nút Create log group ở góc trên bên phải" >}}
+
+2. Trong **Log group name**, nhập <code data-copy>/aws/lambda/omni-message-normalizer</code>. Đối chiếu phần sau <code data-copy>/aws/lambda/</code> với tên hàm trong bảng.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-message-normalizer-02-name.png" alt="Ô Log group name chứa tên Log Group của hàm omni-message-normalizer" >}}
+
+3. Bên dưới ô tên Log Group, mở danh sách **Retention setting**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-message-normalizer-03-retention.png" alt="Danh sách thời hạn lưu tại trường Retention setting" >}}
+
+4. Chọn **1 week (7 days)** để lưu nhật ký trong bảy ngày.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-message-normalizer-04-seven-days.png" alt="Tùy chọn 1 week (7 days) trong danh sách thời hạn lưu" >}}
+
+5. Kiểm tra **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**. Để trống ô **KMS key ARN** và giữ **Deletion protection** ở giá trị mặc định.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-message-normalizer-05-standard.png" alt="Biểu mẫu hiển thị thời hạn bảy ngày, Standard, ô KMS và Deletion protection" >}}
+
+6. Cuộn xuống cuối biểu mẫu rồi chọn **Create**. Khi trở lại tab **Log groups**, tìm Log Group <code data-copy>/aws/lambda/omni-message-normalizer</code> trong danh sách.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-message-normalizer-06-submit.png" alt="Nút Create ở cuối biểu mẫu tạo Log Group" >}}
+
+#### Tạo Log Group omni-outbound-sender {#log-group-outbound-sender}
+
+1. Trong tab **Log groups**, chọn **Create log group** ở góc trên bên phải.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-03-cw-create.png" alt="Nút Create log group ở góc trên bên phải" >}}
+
+2. Trong **Log group name**, nhập <code data-copy>/aws/lambda/omni-outbound-sender</code>. Đối chiếu phần sau <code data-copy>/aws/lambda/</code> với tên hàm trong bảng.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-outbound-sender-02-name.png" alt="Ô Log group name chứa tên Log Group của hàm omni-outbound-sender" >}}
+
+3. Bên dưới ô tên Log Group, mở danh sách **Retention setting**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-outbound-sender-03-retention.png" alt="Danh sách thời hạn lưu tại trường Retention setting" >}}
+
+4. Chọn **1 week (7 days)** để lưu nhật ký trong bảy ngày.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-outbound-sender-04-seven-days.png" alt="Tùy chọn 1 week (7 days) trong danh sách thời hạn lưu" >}}
+
+5. Kiểm tra **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**. Để trống ô **KMS key ARN** và giữ **Deletion protection** ở giá trị mặc định.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-outbound-sender-05-standard.png" alt="Biểu mẫu hiển thị thời hạn bảy ngày, Standard, ô KMS và Deletion protection" >}}
+
+6. Cuộn xuống cuối biểu mẫu rồi chọn **Create**. Khi trở lại tab **Log groups**, tìm Log Group <code data-copy>/aws/lambda/omni-outbound-sender</code> trong danh sách.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-outbound-sender-06-submit.png" alt="Nút Create ở cuối biểu mẫu tạo Log Group" >}}
+
+#### Tạo Log Group omni-ws-handler {#log-group-ws-handler}
+
+1. Trong tab **Log groups**, chọn **Create log group** ở góc trên bên phải.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-03-cw-create.png" alt="Nút Create log group ở góc trên bên phải" >}}
+
+2. Trong **Log group name**, nhập <code data-copy>/aws/lambda/omni-ws-handler</code>. Đối chiếu phần sau <code data-copy>/aws/lambda/</code> với tên hàm trong bảng.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-ws-handler-02-name.png" alt="Ô Log group name chứa tên Log Group của hàm omni-ws-handler" >}}
+
+3. Bên dưới ô tên Log Group, mở danh sách **Retention setting**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-ws-handler-03-retention.png" alt="Danh sách thời hạn lưu tại trường Retention setting" >}}
+
+4. Chọn **1 week (7 days)** để lưu nhật ký trong bảy ngày.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-ws-handler-04-seven-days.png" alt="Tùy chọn 1 week (7 days) trong danh sách thời hạn lưu" >}}
+
+5. Kiểm tra **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**. Để trống ô **KMS key ARN** và giữ **Deletion protection** ở giá trị mặc định.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-ws-handler-05-standard.png" alt="Biểu mẫu hiển thị thời hạn bảy ngày, Standard, ô KMS và Deletion protection" >}}
+
+6. Cuộn xuống cuối biểu mẫu rồi chọn **Create**. Khi trở lại tab **Log groups**, tìm Log Group <code data-copy>/aws/lambda/omni-ws-handler</code> trong danh sách.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/lambda-ws-handler-06-submit.png" alt="Nút Create ở cuối biểu mẫu tạo Log Group" >}}
+
+#### Kiểm tra danh sách Log Groups
+
+1. Sau khi tạo cả năm Log Group, quay lại tab **Log groups** và nhập <code data-copy>/aws/lambda/omni-</code> vào ô lọc. Đối chiếu năm kết quả với các tên trong bảng.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-09-cw-filter.png" alt="Bộ lọc theo tiền tố của OmniInbox và số lượng năm kết quả" >}}
+
+2. Kiểm tra cột **Retention**. Cả năm dòng phải hiển thị **1 week**. Đối chiếu thêm cột **Log class** để xác nhận cả năm Log Group đều là **Standard**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/01-10-cw-result.png" alt="Năm Log Group Lambda và thời hạn lưu 1 week của từng Log Group" >}}
+
+### 2. Tạo Topic và Subscription trong Amazon SNS {#sns-alerts}
+
+Tạo một Topic để chuyển thông báo từ CloudWatch Alarm đến email nhận cảnh báo của nhóm. Hai Alarm ở phần sau dùng chung Topic này.
+
+#### Mở Amazon SNS
+
+1. Trong ô tìm kiếm của AWS Management Console, nhập <code data-copy>SNS</code>. Trong nhóm **Services**, chọn **Simple Notification Service**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-01-sns-search.png" alt="Kết quả Simple Notification Service trong AWS Console" >}}
+
+2. Trong thanh điều hướng của Amazon SNS, chọn **Topics**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-02-sns-topics.png" alt="Mục Topics trong thanh điều hướng Amazon SNS" >}}
+
+#### Tạo Standard Topic
+
+1. Trên trang **Topics**, chọn **Create topic**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-03-sns-create-topic.png" alt="Nút Create topic trên trang Topics" >}}
+
+2. Trong **Details**, chọn **Standard** ở mục **Type**. Tại **Name**, nhập <code data-copy>omni-alert-topic</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-04-sns-topic-details.png" alt="Type là Standard và Name là omni-alert-topic" >}}
+
+3. Cuộn xuống cuối trang rồi chọn **Create topic**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-05-sns-topic-submit.png" alt="Nút Create topic ở cuối biểu mẫu" >}}
+
+#### Đăng ký email nhận cảnh báo
+
+1. Mở Topic <code data-copy>omni-alert-topic</code>. Trong tab **Subscriptions**, chọn **Create subscription**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-06-sns-add-subscription.png" alt="Nút Create subscription trong tab Subscriptions của omni-alert-topic" >}}
+
+2. Kiểm tra **Topic ARN** trỏ tới <code data-copy>omni-alert-topic</code>. Tại **Protocol**, chọn **Email**. Trong **Endpoint**, nhập địa chỉ email dùng để nhận cảnh báo.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-07-sns-protocol-endpoint.png" alt="Protocol Email và trường Endpoint có địa chỉ ví dụ" >}}
+
+3. Chọn **Create subscription**. Trong hộp thư của địa chỉ vừa nhập, mở email xác nhận từ Amazon SNS rồi chọn **Confirm subscription**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-08-sns-subscription-submit.png" alt="Nút Create subscription và thông báo cần xác nhận" >}}
+
+4. Quay lại tab **Subscriptions** của Topic rồi làm mới trang. Kiểm tra **Status** hiển thị **Confirmed** và **Protocol** hiển thị **EMAIL**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/02-09-sns-subscription-confirmed.png" alt="Subscription EMAIL của omni-alert-topic ở trạng thái Confirmed" >}}
+
+### 3. Tạo CloudWatch Alarm cho DLQ {#dlq-alarm}
+
+Alarm theo dõi hàng đợi <code data-copy>omni-inbound-dlq</code> đã tạo ở mục **5.3.2**. CloudWatch gửi thông báo qua SNS khi giá trị lớn nhất của metric trong một phút đạt ít nhất một message.
+
+#### Chọn metric của DLQ
+
+1. Trong CloudWatch, mở **Alarms** rồi chọn **Create alarm**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-01-dlq-create-alarm.png" alt="Nút Create alarm trong CloudWatch" >}}
+
+2. Trong **Data source**, chọn **Metrics**. Trong **Type**, chọn **Classic** rồi chọn **Select metric**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-02-dlq-select-metric.png" alt="Lựa chọn Metrics, Classic và nút Select metric" >}}
+
+3. Trong tab **Browse**, cuộn đến **AWS namespaces** rồi chọn **SQS**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-03-dlq-sqs-namespace.png" alt="SQS trong danh sách AWS namespaces" >}}
+
+4. Chọn **Queue Metrics** để xem các metric theo **QueueName**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-04-dlq-queue-metrics.png" alt="Mục Queue Metrics trong namespace SQS" >}}
+
+5. Chọn dòng có **QueueName** là <code data-copy>omni-inbound-dlq</code> và **Metric name** là <code data-copy>ApproximateNumberOfMessagesVisible</code>. Chọn **Select metric** ở cuối hộp thoại.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-05-dlq-visible-metric.png" alt="Metric đã chọn cho omni-inbound-dlq" >}}
+
+#### Đặt ngưỡng và SNS action
+
+1. Đặt **Statistic** là **Maximum** và **Period** là **1 minute**. Trong **Conditions**, chọn **Static**, chọn **Greater/Equal** rồi nhập <code data-copy>1</code> vào ô ngưỡng.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-06-dlq-conditions.png" alt="Maximum trong 1 minute với ngưỡng Greater/Equal 1" >}}
+
+2. Mở **Additional configuration**. Đặt **Datapoints to alarm** là **1 out of 1** và **Missing data treatment** là **Treat missing data as good (not breaching threshold)**. Chọn **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-07-dlq-missing-data.png" alt="Datapoints to alarm, Missing data treatment và nút Next" >}}
+
+3. Trong **Configure actions**, giữ **In alarm**. Chọn **Select an existing SNS topic**, chọn <code data-copy>omni-alert-topic</code>, rồi cuộn xuống và chọn **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-08-dlq-sns-action.png" alt="Thông báo In alarm gửi tới omni-alert-topic" >}}
+
+#### Đặt tên và kiểm tra Alarm
+
+1. Trong **Add alarm details**, nhập <code data-copy>OmniInbox-DLQ-Messages-Alarm</code> vào **Alarm name** rồi chọn **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-09-dlq-alarm-name.png" alt="Trường Alarm name và nút Next" >}}
+
+2. Trong **Preview and create**, kiểm tra ngưỡng **Greater/Equal 1**, **1 out of 1** và thông báo **In alarm** gửi đến <code data-copy>omni-alert-topic</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-10-dlq-preview.png" alt="Preview hiển thị điều kiện Alarm và SNS action" >}}
+
+3. Cuộn xuống cuối trang rồi chọn **Create alarm**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-11-dlq-submit.png" alt="Nút Create alarm ở cuối Preview and create" >}}
+
+4. Trong **Alarms**, mở <code data-copy>OmniInbox-DLQ-Messages-Alarm</code> và kiểm tra tab **Details**. Ảnh bên dưới ghi nhận **State** là **OK** và **Actions enabled**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/03-12-dlq-details.png" alt="Details của DLQ Alarm ở trạng thái OK" >}}
+
+### 4. Tạo Metric Filter cho lỗi Normalizer {#normalizer-metric-filter}
+
+Metric Filter đếm mỗi log event mới có chuỗi <code data-copy>[NORMALIZER_FAILURE]</code>. CloudWatch dùng metric này để đánh giá Alarm ở phần tiếp theo.
+
+#### Mở Metric filters
+
+1. Trong CloudWatch, vào **Logs** → **Log Management**, rồi tìm và mở <code data-copy>/aws/lambda/omni-message-normalizer</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-01-normalizer-log-group.png" alt="Kết quả tìm Log Group omni-message-normalizer" >}}
+
+2. Trong trang chi tiết của Log Group, mở tab **Metric filters**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-02-normalizer-filter-tab.png" alt="Tab Metric filters của Log Group" >}}
+
+3. Chọn **Create metric filter**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-03-normalizer-create-filter.png" alt="Nút Create metric filter" >}}
+
+#### Nhập và thử Filter pattern
+
+1. Tại **Filter pattern**, nhập <code data-copy>"[NORMALIZER_FAILURE]"</code> kèm dấu ngoặc kép. Trong **Test pattern**, chọn **Custom log data**. Nhập <code data-copy>ERROR [NORMALIZER_FAILURE] Sample normalization error</code> và <code data-copy>INFO Sample message processed</code> trên hai dòng riêng rồi chọn **Test pattern**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-04-normalizer-pattern.png" alt="Filter pattern và hai dòng Custom log data" >}}
+
+2. Kiểm tra mục **Results**. Chỉ dòng có <code data-copy>[NORMALIZER_FAILURE]</code> khớp với pattern. Cuộn xuống và chọn **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-05-normalizer-pattern-result.png" alt="Test pattern tìm đúng một dòng trong hai dòng log mẫu" >}}
+
+#### Gán metric và kiểm tra kết quả
+
+1. Trong **Assign metric**, nhập <code data-copy>NormalizerFailures</code> cho **Filter name** và **Metric name**. Dùng <code data-copy>OmniInbox</code> cho **Metric namespace**. Đặt **Metric value** là <code data-copy>1</code> và **Default value** là <code data-copy>0</code>. Để trống **Unit** và **Dimensions**, rồi chọn **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-06-normalizer-assign-metric.png" alt="Tên filter, namespace, metric và giá trị trong Assign metric" >}}
+
+2. Trong **Review and create**, đối chiếu pattern và thông số metric rồi chọn **Create metric filter**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-07-normalizer-review-filter.png" alt="Bản xem lại pattern và nút Create metric filter" >}}
+
+3. Trong tab **Metric filters**, kiểm tra filter <code data-copy>NormalizerFailures</code> dùng metric <code data-copy>OmniInbox/NormalizerFailures</code> với **Metric value** bằng **1** và **Default value** bằng **0**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/04-08-normalizer-filter-details.png" alt="Metric Filter NormalizerFailures đã cấu hình trên Log Group" >}}
+
+### 5. Tạo CloudWatch Alarm cho lỗi Normalizer {#normalizer-alarm}
+
+Alarm dùng tổng số log event khớp Metric Filter trong mỗi chu kỳ năm phút. Một lỗi trong chu kỳ đánh giá đủ để đạt ngưỡng cảnh báo.
+
+#### Đặt điều kiện cảnh báo
+
+1. Trong tab **Metric filters** của Log Group <code data-copy>/aws/lambda/omni-message-normalizer</code>, đánh dấu filter <code data-copy>NormalizerFailures</code> rồi chọn **Create alarm**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-01-normalizer-create-alarm.png" alt="Metric Filter được chọn và nút Create alarm" >}}
+
+2. Kiểm tra **Namespace** là <code data-copy>OmniInbox</code> và **Metric name** là <code data-copy>NormalizerFailures</code>. Đặt **Statistic** là **Sum**, **Period** là **5 minutes**. Trong **Conditions**, chọn **Static**, **Greater/Equal** rồi nhập ngưỡng <code data-copy>1</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-02-normalizer-alarm-conditions.png" alt="NormalizerFailures với Sum trong 5 minutes và ngưỡng Greater/Equal 1" >}}
+
+3. Trong **Additional configuration**, đặt **Datapoints to alarm** là **1 out of 1** và **Missing data treatment** là **Treat missing data as good (not breaching threshold)**. Chọn **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-03-normalizer-alarm-missing-data.png" alt="Datapoints to alarm và Missing data treatment của Normalizer Alarm" >}}
+
+#### Cấu hình thông báo và tạo Alarm
+
+1. Trong **Configure actions**, chọn **In alarm** và **Select an existing SNS topic**. Chọn <code data-copy>omni-alert-topic</code>, cuộn xuống và chọn **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-04-normalizer-alarm-sns.png" alt="SNS topic nhận thông báo In alarm" >}}
+
+2. Tại **Alarm name**, nhập <code data-copy>OmniInbox-Normalizer-Failures-Alarm</code> rồi chọn **Next**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-05-normalizer-alarm-name.png" alt="Trường Alarm name cho Normalizer Alarm" >}}
+
+3. Trong **Preview and create**, đối chiếu ngưỡng, số datapoint và SNS topic.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-06-normalizer-alarm-review.png" alt="Preview hiển thị điều kiện Normalizer Alarm và SNS action" >}}
+
+4. Cuộn tới cuối trang và chọn **Create alarm**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-07-normalizer-alarm-submit.png" alt="Nút Create alarm ở cuối Preview and create" >}}
+
+5. Trong **Alarms**, mở <code data-copy>OmniInbox-Normalizer-Failures-Alarm</code>. Trong tab **Details**, kiểm tra lại **Threshold**, **Statistic**, **Period** và **Actions**. Ảnh bên dưới ghi nhận **State** là **OK** và **Actions enabled**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/05-08-normalizer-alarm-details.png" alt="Details của Normalizer Alarm ở trạng thái OK" >}}
+
+### 6. Bật Access logging cho REST API {#rest-access-logging}
+
+Dùng stage `prod` của REST API ở mục **5.3.3** để ghi lại method, resource path, HTTP status và latency của từng request.
+
+#### Tạo Log Group đích
+
+1. Trong CloudWatch, mở **Logs** → **Log Management**. Tại tab **Log groups**, chọn **Create log group**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00-api-create-log-group.png" alt="Nút Create log group trong CloudWatch Log Management" >}}
+
+2. Nhập <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code> tại **Log group name**. Đặt **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00a-rest-log-group-settings.png" alt="Tên, retention và Log class của Log Group REST" >}}
+
+3. Cuộn xuống cuối biểu mẫu rồi chọn **Create**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00b-rest-log-group-submit.png" alt="Nút Create trong biểu mẫu Log Group REST" >}}
+
+#### Cấu hình logging trên stage prod
+
+1. Trong ô tìm kiếm của AWS Management Console, nhập <code data-copy>API Gateway</code>. Trong nhóm **Services**, chọn **API Gateway**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-01-api-gateway-search.png" alt="API Gateway trong kết quả Services" >}}
+
+2. Trong danh sách **APIs**, mở <code data-copy>OmniInbox-REST-API</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-02-rest-api-list.png" alt="OmniInbox-REST-API trong danh sách APIs" >}}
+
+3. Trong thanh điều hướng của API, chọn **Stages**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-03-rest-stages.png" alt="Mục Stages của REST API" >}}
+
+4. Chọn stage <code data-copy>prod</code>. Trong **Logs and tracing**, chọn **Edit**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-04-rest-stage-edit.png" alt="Stage prod và nút Edit của Logs and tracing trên REST API" >}}
+
+5. Đặt **Logging level** là **Errors and info logs**, để **Data tracing** tắt và bật **Access logging**. Tại **Access log destination ARN**, nhập ARN của Log Group <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code>. Nếu ARN sao chép từ CloudWatch kết thúc bằng `:*`, bỏ phần `:*` trước khi dán. Trong **Log format**, dán JSON một dòng bên dưới.
+
+   ```json
+   {"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","resourcePath":"$context.resourcePath","status":"$context.status","responseLatency":"$context.responseLatency","integrationLatency":"$context.integrationLatency","responseLength":"$context.responseLength"}
+   ```
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-05-rest-logging-settings.png" alt="Biểu mẫu logging của REST API với Log Group đích và trường Log format" >}}
+
+6. Cuộn xuống cuối biểu mẫu rồi chọn **Save**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-07-rest-logging-save.png" alt="Nút lưu ở cuối biểu mẫu logging của REST API" >}}
+
+#### Kiểm tra access log trong CloudWatch
+
+1. Tại stage <code data-copy>prod</code>, kiểm tra **Access logging** hiển thị **Active** và đích trỏ tới Log Group đã tạo.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-06-rest-stage-verified.png" alt="Access logging Active trên stage prod của REST API" >}}
+
+2. Mở liên kết Log Group ở mục **Access log destination**. Trong CloudWatch, chọn một stream có **Last event time** gần lần bạn sử dụng OmniInbox.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-08-rest-log-stream.png" alt="Tab Log streams của Log Group REST" >}}
+
+3. Mở rộng một log event để đọc JSON. Ảnh dưới đây ghi nhận request <code data-copy>GET</code> tới <code data-copy>/conversations/{conversationId}/messages</code> với <code data-copy>status</code> là <code data-copy>200</code>. Dùng <code data-copy>responseLatency</code> và <code data-copy>integrationLatency</code> để đối chiếu thời gian xử lý request đó.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-09-rest-access-event.png" alt="Log REST với phương thức GET, status 200 và các trường latency" >}}
+
+### 7. Bật Custom access logging cho WebSocket API {#websocket-access-logging}
+
+Dùng stage `prod` của WebSocket API ở mục **5.3.4** để đưa metadata của các sự kiện WebSocket vào CloudWatch Logs.
+
+#### Tạo Log Group đích
+
+1. Trong CloudWatch, mở **Logs** → **Log Management**. Tại tab **Log groups**, chọn **Create log group**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00-api-create-log-group.png" alt="Nút Create log group trong CloudWatch Log Management" >}}
+
+2. Nhập <code data-copy>/aws/apigateway/omniinbox-ws-api-prod</code> tại **Log group name**. Đặt **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-00a-ws-log-group-settings.png" alt="Tên, retention và Log class của Log Group WebSocket" >}}
+
+3. Cuộn xuống cuối biểu mẫu rồi chọn **Create**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-00b-ws-log-group-submit.png" alt="Nút Create trong biểu mẫu Log Group WebSocket" >}}
+
+#### Cấu hình logging trên stage prod
+
+1. Trong danh sách **APIs**, mở <code data-copy>OmniInbox-WebSocket-API</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-01-ws-api-list.png" alt="OmniInbox-WebSocket-API trong danh sách APIs" >}}
+
+2. Trong thanh điều hướng của API, chọn **Stages**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-02-ws-stages.png" alt="Mục Stages của WebSocket API" >}}
+
+3. Chọn stage <code data-copy>prod</code>. Trong **Logs and tracing**, chọn **Edit**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-03-ws-stage-edit.png" alt="Stage prod và nút Edit của Logs and tracing trên WebSocket API" >}}
+
+4. Đặt **CloudWatch logs** là **Errors and info logs**, để **Data tracing** tắt và bật **Custom access logging**. Tại **Access log destination ARN**, nhập ARN của Log Group <code data-copy>/aws/apigateway/omniinbox-ws-api-prod</code>. Nếu ARN sao chép từ CloudWatch kết thúc bằng `:*`, bỏ phần `:*` trước khi dán. Trong **Log format**, dán JSON một dòng bên dưới.
+
+   ```json
+   {"requestId":"$context.requestId","ip":"$context.identity.sourceIp","requestTime":"$context.requestTime","routeKey":"$context.routeKey","status":"$context.status","connectionId":"$context.connectionId","eventType":"$context.eventType","error":"$context.error.message"}
+   ```
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-04-ws-logging-settings.png" alt="Biểu mẫu logging của WebSocket API với Log Group đích và trường Log format" >}}
+
+5. Cuộn xuống cuối biểu mẫu rồi chọn **Save changes**.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-05-ws-logging-save.png" alt="Nút lưu ở cuối biểu mẫu logging của WebSocket API" >}}
+
+#### Kiểm tra access log trong CloudWatch
+
+1. Tại stage <code data-copy>prod</code>, kiểm tra **Custom access logging** hiển thị **Active** và đích trỏ tới Log Group đã tạo.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-06-ws-stage-verified.png" alt="Access logging Active trên stage prod của WebSocket API" >}}
+
+2. Trong **CloudWatch** → **Log Management**, tìm theo <code data-copy>/aws/apigateway/omniinbox-</code>. Đối chiếu cột **Retention** hiển thị **1 week** rồi mở Log Group <code data-copy>/aws/apigateway/omniinbox-ws-api-prod</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-07-api-log-group-retention.png" alt="Hai Log Group access logs hiển thị Retention 1 week" >}}
+
+3. Trong Log Group, chọn một stream có **Last event time** gần lần bạn sử dụng OmniInbox.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-08-ws-log-stream.png" alt="Tab Log streams của Log Group WebSocket" >}}
+
+4. Tại **Filter events**, nhập <code data-copy>{ $.eventType = "CONNECT" }</code> rồi nhấn **Enter**. Mở rộng một log event khớp.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-09-ws-connect-filter.png" alt="Lọc log events theo eventType CONNECT" >}}
+
+5. Trong JSON, đối chiếu <code data-copy>routeKey</code> là <code data-copy>$connect</code>, <code data-copy>eventType</code> là <code data-copy>CONNECT</code> và <code data-copy>status</code> là <code data-copy>200</code>.
+
+   {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-10-ws-connect-event.png" alt="Sự kiện WebSocket CONNECT với status 200" >}}
+
 <!-- VI-TRAIL-BEGIN | Vĩ phụ trách cấu hình CloudTrail. Trung Nam đối chiếu sự kiện và tổng hợp minh chứng. Ảnh VI/EN dùng chung trong static/images/5-Workshop/5-3-7/. -->
 
 ## Theo dõi thay đổi cấu hình bằng AWS CloudTrail {#cloudtrail}
