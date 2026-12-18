@@ -30,7 +30,25 @@ Ngày 18/12/2026, nhóm chạy bộ kiểm thử luồng tin nhắn R1812 trên 
 2. **Kiểm tra cảnh báo.** So sánh **History** trong CloudWatch với **Timestamp** trong email SNS. Ngày 14/12, Normalizer Alarm chuyển sang `ALARM` lúc 21:21:47 và 22:29:47 (UTC+7). Hộp thư nhận đủ hai thông báo. Nhóm tạo DLQ Alarm ngày 17/12 nên cần xác minh riêng cảnh báo này.
 3. **Đọc số đo.** Dùng CSV của tab gửi cho REST và CSV của Portal nhận cho WebSocket. Tính p50 và p95 riêng cho từng lượt. Trong 40 dòng Lambda `REPORT` của R1810, có 37 mẫu warm và 3 mẫu cold. Hai phép đo phía trình duyệt có thể chồng lấp.
 
-## 3. Các trường hợp cần xác minh thêm
+## 3. Khắc phục sự cố và bài học kinh nghiệm
+
+### Portal hiển thị phản hồi trước câu hỏi
+
+**Triệu chứng.** Trên bản frontend #11, nhân viên mở lại hội thoại WebChat và thấy câu trả lời nằm trên câu hỏi của khách. Shopee và Zalo cũng gặp lỗi này. Cùng một hội thoại, Simulator hiển thị đúng thứ tự.
+
+**Ảnh và dữ liệu đối chiếu.** Trong ảnh WebChat dưới đây, hãy đọc hai tin từ trên xuống. Khi đối chiếu lịch sử qua REST, nhóm thấy `createdAt` của phản hồi muộn hơn câu hỏi 4.194 ms, trong khi thời gian trong khóa của phản hồi lại sớm hơn 713 ms.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-portal.png" alt="Portal #11 hiển thị phản hồi WebChat phía trên câu hỏi của khách" >}}
+
+**Nguyên nhân gốc.** Portal dùng thời gian trong khóa tin nhắn để sắp xếp. Với tin gửi đi, mốc này lấy từ đồng hồ máy gửi. Simulator dùng `createdAt`, nên hai giao diện xếp cùng một cặp tin theo hai thứ tự khác nhau.
+
+**Cách sửa và kiểm tra lại.** Nhóm sửa Portal để sắp xếp theo `createdAt` trong [frontend PR #14](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/14). Lúc 20:46 ngày 18/12/2026 (UTC+7), nhóm mở lại cả ba hội thoại qua CloudFront trên bản `7c272ab`. Cả ba đều hiển thị câu hỏi trước phản hồi. Mỗi hội thoại có hai `messageId` khác nhau và một phản hồi ở trạng thái `SENT`.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-14.png" alt="Portal #14 hiển thị câu hỏi WebChat trước phản hồi sau khi tải lại" >}}
+
+**Bài học.** Khi kiểm thử luồng hai chiều, hãy tải lại hội thoại rồi kiểm tra riêng số tin, thứ tự và trạng thái gửi. Nếu chỉ đếm đủ hai tin và kiểm tra `SENT`, bạn sẽ bỏ sót lỗi này.
+
+## 4. Các trường hợp cần xác minh thêm
 
 - **Dữ liệu QA cho R1812.** MF-06 cần một tin `FAILED` đủ điều kiện retry. MF-08 cần hội thoại cũ thiếu thuộc tính `version`. MF-11 cần hai hội thoại riêng có tin `SENDING` và `UNKNOWN`.
 - **MF-10 (GAP C).** Giao diện đã đạt. Cần đối chiếu log AWS để xác nhận tin đến được lưu sau khi Outbound đọc phiên bản hội thoại và trước khi ghi xong kết quả gửi. Kiểm tra lại số tin chưa đọc sau lần ghi này.

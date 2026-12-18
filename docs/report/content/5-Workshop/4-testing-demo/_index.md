@@ -30,7 +30,25 @@ On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (
 2. **Check notifications.** Compare CloudWatch **History** with the **Timestamp** in the SNS email. On 14 December, the Normalizer Alarm entered `ALARM` at 21:21:47 and 22:29:47 (UTC+7). Both notifications reached the inbox. The DLQ Alarm was created on 17 December and requires separate verification.
 3. **Read the measurements.** Use the sender CSV for REST and the receiving Portal CSV for WebSocket. Calculate p50 and p95 separately for each run. The 40 Lambda `REPORT` records in R1810 comprise 37 warm and three cold invocations. The two browser timing intervals can overlap.
 
-## 3. Remaining checks
+## 3. Troubleshooting & Reflection
+
+### The Portal displayed the reply before the question
+
+**Symptom.** On frontend #11, an agent reopened a WebChat conversation and saw the reply above the customer's question. Shopee and Zalo showed the same issue. The Simulator displayed the same conversations in the correct order.
+
+**Screenshot and supporting data.** Read the two WebChat messages below from top to bottom. In the REST history, the reply's `createdAt` was 4,194 ms later than the question's, but the timestamp in the reply key was 713 ms earlier.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-portal.png" alt="Portal #11 shows the WebChat reply above the customer's question" >}}
+
+**Root cause.** The Portal sorted messages by the timestamp in the message key. For outbound messages, that timestamp came from the sender's device clock. The Simulator sorted by `createdAt`, so the two interfaces displayed the same pair of messages in different orders.
+
+**Fix and verification.** The team changed the Portal to sort by `createdAt` in [frontend PR #14](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/14). At 20:46 on 18 December 2026 (UTC+7), the team reopened all three conversations through CloudFront on build `7c272ab`. Each showed the question first, two distinct `messageId` values and one reply marked `SENT`.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/03-webchat-14.png" alt="Portal #14 shows the WebChat question before the reply after reload" >}}
+
+**Lesson learned.** Reload the conversation and check message count, order and delivery status separately. A test that only checks for two messages and a `SENT` reply would miss this regression.
+
+## 4. Remaining checks
 
 - **QA data for R1812.** MF-06 requires a `FAILED` message eligible for retry. MF-08 requires a legacy conversation without the `version` attribute. MF-11 requires separate conversations with `SENDING` and `UNKNOWN` messages.
 - **MF-10 (GAP C).** The UI test passed. Check AWS logs to confirm that the inbound write occurred after Outbound read the conversation version and before it finished writing the send result. Verify the unread count after that write.
