@@ -9,9 +9,9 @@ Bảng trong báo cáo ghi tên, mục đích, phụ thuộc, dữ liệu cần 
 [Bảng theo dõi 11 tài nguyên monitoring](report/evidence/5-6-manual-2026-12-18-monitoring.csv). Tất cả đang giữ để phục vụ demo và chờ duyệt. Thứ tự trong bảng là thứ tự xử lý riêng của monitoring. Khi dọn, ghi ngày xem lại, người kiểm tra, thời điểm kèm múi giờ, kết quả và minh chứng đã lọc cho từng dòng.
 
 - **Trước khi dừng nguồn ghi**, lưu riêng R1810 và R1809, hai email Normalizer ngày 14/12 và lịch sử Alarm. DLQ Alarm tạo ngày 17/12 vẫn cần kiểm chứng riêng.
-- **Trước khi kết thúc QA**, đối chiếu ba ca WebChat mô phỏng còn cần dữ liệu gồm MF-06 FAILED và MF-11 SENDING, UNKNOWN. [MF-08 Legacy](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/89b774724c8cf9a651e4a56867a8bbb165394a35/docs/report/evidence/5-4-1-manual-2026-12-18-legacy-7c272ab.md) đã đạt. Giữ hội thoại ngày 15/12 ở `version=1` đến khi chốt QA. Bỏ phân công sẽ tăng phiên bản và không tái tạo được trạng thái thiếu `version`.
-- **MF-10**, giữ log ngày 18/12 từ 06:02 đến 06:04 UTC. Theo Nhật Anh, Normalizer xử lý tin thứ hai sau khi Outbound kết thúc 627 ms. Lượt này chưa tái hiện GAP C. Ảnh mở lại lúc 20:06 UTC+7 chỉ xác nhận lịch sử giao diện. Chờ Hoài Nam xác minh riêng trước khi chốt minh chứng.
-- **Trước khi dọn hosting**, Nhật Anh và Duy xác nhận gói phát hành đang dùng, đối chiếu #14 (`7c272ab`) và quyết định giữ từng bản khôi phục. Chưa có xác nhận lưu gói #14 trong bảng dưới.
+- **Trước khi kết thúc QA**, giữ riêng ba ca WebChat mô phỏng MF-06 FAILED và MF-11 SENDING, UNKNOWN. Hoài Nam đã chuẩn bị cấu trúc và kiểm tra ID dự kiến. Chờ xác nhận tạo trên AWS, vị trí trong 50 hội thoại đầu và bàn giao ID qua kênh nội bộ trước khi Nhật Anh chạy Playwright. Không dùng ba ca này để quay. [MF-08 Legacy](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/89b774724c8cf9a651e4a56867a8bbb165394a35/docs/report/evidence/5-4-1-manual-2026-12-18-legacy-7c272ab.md) đã đạt. Giữ hội thoại ngày 15/12 ở `version=1` đến khi chốt QA. Bỏ phân công sẽ tăng phiên bản và không tái tạo được trạng thái thiếu `version`.
+- **MF-10**, giữ log ngày 18/12 từ 06:02 đến 06:04 UTC. Hoài Nam đã đối chiếu DynamoDB với hai tin vào, một tin đi, `version=4` và `unreadCount=1`. Theo Nhật Anh, Normalizer xử lý tin thứ hai sau khi Outbound kết thúc 627 ms. Ảnh lúc 20:06 UTC+7 chỉ xác nhận lịch sử giao diện. Lượt này chưa tái hiện GAP C. Hoài Nam và Duy sẽ xác minh riêng.
+- **Trước khi dọn hosting**, xác nhận đã kết thúc QA, quay video, demo, chấm bài và nhu cầu khôi phục. Đối chiếu lại bản đang phục vụ với biên bản bên dưới nếu có lần phát hành mới.
 
 ## Frontend của Nhật Anh
 
@@ -21,7 +21,11 @@ Nhật Anh quản lý phiên thử và bản lưu, không sở hữu tài nguyê
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Nhật Anh · Hoài Nam | Simulator và Ingest · Sydney | Gửi WebChat, Shopee, Zalo mô phỏng | Kết thúc lượt QA, đối chiếu yêu cầu chưa rõ kết quả | Hai CSV gửi và nhận, giờ dừng trong bộ minh chứng R1810 | Dừng đo và xuất CSV, ngừng tiến trình thử. Owner Ingest kiểm tra cờ phía máy chủ | Tải lại cấu hình, kiểm tra `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true` | Sau R1810, 18/12/2026 lúc 18:45:20 UTC+7, Nhật Anh đã đối chiếu hai cờ. Cần kiểm tra lại khi dọn |
 | Nhật Anh · Duy · Vi | Portal, REST qua CloudFront, WebSocket và Cognito · Sydney | Phiên QA dùng chung dịch vụ | Đã lưu minh chứng và xử lý tin đang chờ | Phiên bản FE, cấu hình công khai trong manifest và kết quả E01–E05 ở bộ bàn giao nội bộ | Đăng xuất từng phiên, đóng tab, dừng proxy và gỡ cấu hình demo khỏi bản sao thử | Không có lần xin vé hay kết nối lại từ máy thử. Chạy mock không gọi Sydney | Giữ đến hết chấm và khi các owner xác nhận đã ngừng dùng |
-| Nhật Anh · Duy | S3 qua CloudFront · bucket Sydney | Phát hành và khôi phục giao diện | Kết thúc chấm và QA, chốt video, nhóm xác nhận hết nhu cầu khôi phục | Nhật Anh giữ `frontend-976d013.zip`, `rollback-6a1d087.zip`, hai manifest, SHA-256 và thông tin cache trong bộ `HN19-main-976d013` ngoài Git | Duy chỉ dọn hosting sau khi kiểm tra các phiên bản object và phụ thuộc dùng chung | Đọc lại ZIP, so từng tệp với manifest. Duy và Vi ghi kết quả kiểm tra hosting sau dọn | Nhật Anh đã kiểm tra SHA-256 hai ZIP và 13/13 tệp mỗi gói ngày 18/12/2026. Vẫn giữ hosting |
+| Nhật Anh · Duy | S3 qua CloudFront · bucket Sydney | Phát hành và khôi phục giao diện | Nhóm duyệt dọn hosting sau QA, quay video, demo, chấm bài và khi hết nhu cầu khôi phục | #14 (`7c272ab`) production, #11 (`976d013`) khôi phục trực tiếp, #7 (`6a1d087`) lưu lịch sử ngoại tuyến | Giữ ZIP, manifest, SHA-256, cấu hình cache và bản sao metadata S3 riêng ngoài Git. Duy kiểm kê cả asset cũ, phiên bản object và dấu xóa nếu bật versioning | Nhật Anh đối chiếu từng ZIP và từng tệp với manifest. Duy và Vi kiểm tra hosting sau dọn | KEEP · Chờ nhóm duyệt ngày dọn và hạn lưu ngoại tuyến |
+
+**Đối chiếu ngày 18/12/2026, 22:27:55 (UTC+7).** Biên bản phát hành và log CloudFront xác nhận #14 sau bước tạo build. Có 14 đường dẫn tĩnh, mỗi đường dẫn đạt cả `identity` và `gzip` (28/28). Nhật Anh xác nhận 13/13 tệp mỗi bản khớp với manifest và giữ ba ZIP gốc nội bộ. Không đưa gói khôi phục vào Hugo.
+
+#14 thay `index.html`, thêm 7 asset, dùng lại 5 asset của #11 và không phát sinh dịch vụ AWS mới. Chỉ tính mỗi asset dùng chung một lần. Giữ asset cũ cho các tab đang mở và các lần khôi phục. Nếu có phê duyệt khôi phục riêng, Nhật Anh và Duy kiểm tra SHA-256, MIME và metadata #11, xác minh asset trước khi phục hồi HTML, làm mới cache của `/` và `/index.html`, rồi kiểm tra CloudFront và Portal. Giữ asset #14 trong suốt quá trình.
 
 ## Backend của Hoài Nam
 
@@ -42,7 +46,7 @@ C2 và C5–C8 là phạm vi bàn giao chung. Số thứ tự bên dưới thể
 | --- | --- | --- |
 | Hoài Nam | Đã bàn giao trình tự và 15 dòng quyết định backend ở trên. | Đối chiếu C2, C5–C8 với từng bước thực tế và xác nhận bước nào dùng chung với Duy hoặc Vi. |
 | Duy | Telegram webhook/bot, WebSocket, outbound, S3 hosting và các phiên bản object, CloudFront/OAC. Phối hợp Vi về WAF. | Xác nhận thời điểm ngừng ghi log, tài nguyên nào dùng chung và bản build nào cần giữ cho Nhật Anh. |
-| Nhật Anh | Đã bàn giao phiên QA, gói phát hành và gói khôi phục ở bảng frontend. | Chờ nhóm chốt thời điểm ngừng dùng endpoint manual và cho phép dọn hosting. |
+| Nhật Anh | Đã xác nhận vai trò ba bản #14, #11 và #7 cùng kết quả kiểm tra CloudFront. | Chờ nhóm chốt thời điểm ngừng endpoint manual, hạn lưu bản ngoại tuyến và ngày được phép dọn hosting. |
 | Vi | Cognito, ba SSM parameter, IAM/role dùng chung, WAF, CloudTrail/log bucket, Budget và Billing. | Xác nhận owner thực tế, hạn giữ audit/backup/demo và kỳ đối chiếu chi phí mới. |
 
 ### Mẫu điền

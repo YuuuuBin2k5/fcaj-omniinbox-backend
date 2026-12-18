@@ -22,11 +22,11 @@ params:
 
 ### Frontend handoff before retiring hosting
 
-Nhật Anh retains the Sydney builds and evidence. Duy can retire hosting once grading ends, the team confirms it no longer needs the demo or rollback, and the owners reconcile all in-flight work.
+Nhật Anh retains the Sydney builds and evidence. Preserve QA records under review. Duy may retire hosting only after the team confirms that QA, recording, the demo and grading are complete, in-flight requests have been reconciled and rollback is no longer needed.
 
 1. **End the test run.** Stop sending from Simulator and stop the test runners. Wait for outstanding requests to settle. If delivery is uncertain, check the history and the recipient before deciding whether to resend. Stop measurement and export the CSV from both tabs before signing out.
 2. **Close each session.** Sign out of each Portal session, close all Portal and Simulator tabs, and stop `npm run dev:aws` if running. Check that the test browser no longer sends webhooks, requests tickets or reconnects to WebSocket. Ask the Ingest owner to reload the configuration and confirm `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. Closing a browser only stops traffic from that machine.
-3. **Preserve the release.** Keep separate copies of PR #11 (`976d013`) and the #7 rollback (`6a1d087`), both manifests with public build inputs, cache metadata, sanitized CSV files and approved evidence. Verify the SHA-256 of each ZIP and each file inside it. Exclude browser profiles, session data and `.env` files from the handoff.
+3. **Preserve the releases.** Retain production #14 (`7c272ab`) and immediate rollback #11 (`976d013`). Keep #7 (`6a1d087`) offline for historical reference for the agreed period. For each release, keep the ZIP, manifest, SHA-256 checksums, cache policy and a separate S3 metadata backup in internal storage. Verify each file against its manifest. Keep sanitized CSVs and approved evidence. Exclude browser profiles, session data and `.env` files.
 4. **Remove demo settings.** Once the evidence is safe, remove test variables from the process and Sydney settings from the dedicated demo copy. Run `npm run dev` with `VITE_USE_MOCK=true` and check that it makes no requests to the Sydney API, Cognito or WebSocket. For a CDK test, build separately from that stack’s outputs.
 
 Record the stop time, archive custodian and retention decision in `docs/CleanUp.md`. Before removing S3 backups, Duy checks which object versions are needed for rollback.
@@ -37,7 +37,7 @@ These steps follow the workshop configuration. Wait for Hoài Nam to reconcile t
 
 | Owner | Prerequisites and sequence | Verification |
 | --- | --- | --- |
-| Nhật Anh and Duy | Compare the deployed frontend with #14 (`7c272ab`). Archive the active build, its manifest and SHA-256 separately before retiring hosting. | Reopen the archive and verify each file. The #11 and #7 archives cover earlier releases only. |
+| Nhật Anh and Duy | Release #14 replaced `index.html`, added 7 assets and reused 5 assets from #11. It added no AWS services. Inventory older assets and count shared assets once. | The handoff recorded 28/28 CloudFront static file checks at 22:27:55 on 18 December 2026 (UTC+7). Nhật Anh confirmed that 13/13 files in each release matched its manifest. Keep previous assets for open tabs and rollback. |
 | Duy | Preserve redacted Telegram webhook status. After the demo, stop new traffic, reconcile outstanding replies and remove the dedicated demo webhook. | Check webhook status with Duy, pending updates and Ingest logs. Reconcile each uncertain delivery. |
 | Duy and Hoài Nam | After closing Portal sessions, check active connections and sends. Retire dedicated WebSocket and outbound integrations, invoke permissions and resources before their tables. | Check the `prod` stage, `omni-ws-handler`, `omni-outbound-sender` and remaining DynamoDB writers. |
 | Duy and Vi | Save sanitized configuration and S3 version inventory. Stop the demo distribution before removing protection. Check associations with `omniinbox-prod-web-acl`, the REST origin and OAC. Remove dedicated resources only after all references are gone. | Verify distribution status, Web ACL and OAC associations. Inventory object versions and delete markers in `omniinbox-frontend-sydney-k7m2` before deciding whether to remove the bucket. |
