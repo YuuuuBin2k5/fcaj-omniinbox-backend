@@ -31,6 +31,17 @@ Nhật Anh giữ bản build và minh chứng của môi trường Sydney. Duy c
 
 Ghi giờ ngừng thử, người giữ bản lưu và quyết định giữ hoặc dọn vào `docs/CleanUp.md`. Trước khi dọn bản lưu trên S3, Duy kiểm tra cả các phiên bản object dùng để khôi phục.
 
+### Phối hợp dọn các kết nối và hosting
+
+Các bước dưới đây dựa trên cấu hình trong workshop. Chờ Hoài Nam xác nhận đã xử lý xong hàng đợi trước khi gỡ WebSocket và outbound. Duy và Vi cần đối chiếu với tài nguyên thực tế và xác nhận phạm vi dùng chung trước khi dọn.
+
+| Người phụ trách | Điều kiện và thứ tự | Cách kiểm tra |
+| --- | --- | --- |
+| Nhật Anh và Duy | Đối chiếu bản đang phục vụ với frontend #14 (`7c272ab`). Lưu gói triển khai, manifest và SHA-256 riêng cho bản đang dùng trước khi gỡ hosting. | Mở lại gói đã lưu và đối chiếu từng tệp. Hai gói #11 và #7 chỉ xác nhận các bản đã bàn giao trước đó. |
+| Duy | Lưu trạng thái webhook Telegram đã che định danh. Khi đã kết thúc demo, ngừng nhận tin mới, chờ xử lý xong phản hồi rồi gỡ liên kết webhook dành riêng cho demo. | Kiểm tra trạng thái webhook với Duy, số cập nhật còn chờ và log Ingest. Đối chiếu từng phản hồi chưa rõ kết quả. |
+| Duy và Hoài Nam | Sau khi ngừng phiên Portal, kiểm tra các kết nối và lần gửi còn chạy. Gỡ tích hợp, quyền gọi và tài nguyên WebSocket, outbound dành riêng cho demo trước khi dọn các bảng liên quan. | Đối chiếu stage `prod`, `omni-ws-handler`, `omni-outbound-sender` và các nguồn ghi vào DynamoDB. |
+| Duy và Vi | Lưu cấu hình đã lọc và danh sách phiên bản S3. Ngừng phân phối demo trước khi tháo bảo vệ. Đối chiếu liên kết với `omniinbox-prod-web-acl`, REST origin và OAC. Chỉ gỡ tài nguyên riêng khi đã hết tham chiếu. | Kiểm tra trạng thái distribution, liên kết Web ACL và OAC. Kiểm kê object version và delete marker trong `omniinbox-frontend-sydney-k7m2` trước khi quyết định dọn bucket. |
+
 ### Dừng backend sau khi ngừng nguồn gửi
 
 Hoài Nam đối chiếu tài khoản, Region, stage `prod` và từng ARN với Vi. Trước khi thao tác, lưu cấu hình stage, mã băm gói Lambda, log đã lọc và trạng thái queue. Duy xác nhận trạng thái webhook, WebSocket và outbound. Tách riêng các tin `SENDING` hoặc `UNKNOWN` để kiểm tra lịch sử và tránh gửi trùng.
@@ -48,11 +59,11 @@ Sau khi xác nhận các nguồn đã ngừng ghi và dữ liệu đã được 
 | Tài nguyên và mục đích | Phụ thuộc | Dữ liệu cần lưu | Cách dọn sau khi chốt | Cách xác minh |
 | --- | --- | --- | --- | --- |
 | `OmniInbox-DLQ-Messages-Alarm` cảnh báo tin vào DLQ | `omni-inbound-dlq` → `AWS/SQS/ApproximateNumberOfMessagesVisible` → Alarm → `omni-alert-topic` | Details, History, action và kết quả xử lý DLQ. Maximum ≥ 1, 1/1 kỳ 1 phút. | Khi Hoài Nam đã ghi nhận tình trạng queue, mở **CloudWatch → Alarms**, chọn đúng tên rồi **Actions → Delete**. | Tìm theo tên đầy đủ trong **All alarms**. Ghi thời điểm và kết quả. |
-| `OmniInbox-Normalizer-Failures-Alarm` cảnh báo lỗi chuẩn hóa | Metric Filter → `OmniInbox/NormalizerFailures` → Alarm → cùng SNS Topic | Details, History, action và bằng chứng email nếu đã kiểm thử. Sum ≥ 1, 1/1 kỳ 5 phút. | Sau lần đối chiếu cuối, xóa đúng Alarm này trong **All alarms**, trước khi gỡ filter. | Tìm lại đúng tên Alarm và lưu kết quả. |
+| `OmniInbox-Normalizer-Failures-Alarm` cảnh báo lỗi chuẩn hóa | Metric Filter → `OmniInbox/NormalizerFailures` → Alarm → cùng SNS Topic | Details, History, action và hai email ngày 14/12 đã che định danh. Sum ≥ 1, 1/1 kỳ 5 phút. | Sau lần đối chiếu cuối, xóa đúng Alarm này trong **All alarms**, trước khi gỡ filter. | Tìm lại đúng tên Alarm và lưu kết quả. |
 | Metric Filter `NormalizerFailures` đếm log lỗi | Log Group `/aws/lambda/omni-message-normalizer` → filter → metric dùng bởi Alarm trên | Pattern `"[NORMALIZER_FAILURE]"`, namespace, metric name, value 1 và default 0. | Mở Log Group → **Metric filters**. Sau khi gỡ Alarm, chọn đúng filter rồi **Delete**. | Kiểm tra danh sách filter ngay trên Log Group trước khi xóa Log Group. |
 | SNS Topic `omni-alert-topic` gửi cảnh báo qua email | Hai Alarm, email subscription và mọi publisher khác dùng cùng ARN | ARN, protocol, trạng thái subscription, thời gian và bằng chứng email thực nhận nếu có. Che địa chỉ nhận. | Sau khi gỡ hai Alarm, kiểm tra publisher khác, chủ subscription và thông báo còn chờ. Nếu Topic dành riêng cho demo, vào **SNS → Topics**, chọn đúng ARN rồi **Delete**. | Tìm lại Topic và kiểm tra **Subscriptions** theo ARN cũ. Ghi các subscription hay tài nguyên dùng chung cần theo dõi. |
 
-Ở lần kiểm tra 5.3.7, cả hai Alarm hiển thị **OK**, action bật và SNS có subscription **Confirmed**. Minh chứng email thực nhận khi Alarm kích hoạt vẫn chờ kiểm thử. Với cả hai Alarm, dữ liệu thiếu được xử lý là **not breaching**.
+Ở lần kiểm tra 5.3.7, cả hai Alarm hiển thị **OK**, action bật và SNS có subscription **Confirmed**. Ngày 14/12, hộp thư nhận đủ hai email của **Normalizer Alarm**. Đối chiếu hai mốc chuyển trạng thái 21:21:47 và 22:29:47 (UTC+7) với [minh chứng ở mục 5.4.3](../4-testing-demo/3-deduplication-retry-dlq/). **DLQ Alarm** được tạo ngày 17/12 nên vẫn cần minh chứng kích hoạt và email riêng. Với cả hai Alarm, dữ liệu thiếu được xử lý là **not breaching**.
 
 ## 3. Bảy Log Group
 
@@ -63,8 +74,8 @@ Mỗi dòng dưới đây áp dụng cùng hai thao tác tại Sydney.
 
 | Log Group | Mục đích | Phụ thuộc cần xử lý trước | Dữ liệu cần lưu |
 | --- | --- | --- | --- |
-| `/aws/lambda/omni-webhook-ingest` | Tiếp nhận webhook | Hoài Nam, Duy · `omni-webhook-ingest` · Webhook, Simulator | HTTP QUEUED và REPORT Ingest của R1809 |
-| `/aws/lambda/omni-message-normalizer` | Chuẩn hóa từng lô tin | Hoài Nam · `omni-message-normalizer` · SQS event source mapping, Metric Filter | REPORT R1809, kết quả lô và log retry/lỗi nếu có |
+| `/aws/lambda/omni-webhook-ingest` | Tiếp nhận webhook | Hoài Nam, Duy · `omni-webhook-ingest` · Webhook, Simulator | Phản hồi `QUEUED` và REPORT Ingest của R1810, lưu riêng R1809 để đối chiếu |
+| `/aws/lambda/omni-message-normalizer` | Chuẩn hóa từng lô tin | Hoài Nam · `omni-message-normalizer` · SQS event source mapping, Metric Filter | REPORT R1810 và R1809 theo từng lượt, kết quả từng lô và log retry ngày 14/12 |
 | `/aws/lambda/omni-api-handler` | Xử lý yêu cầu REST | Hoài Nam · `omni-api-handler` · REST API prod | Một yêu cầu QA với thời điểm, mã kết quả và thời lượng |
 | `/aws/lambda/omni-ws-handler` | Xử lý kết nối WebSocket | Duy · `omni-ws-handler` · WebSocket API prod | Kết quả kết nối/ngắt kết nối, mã trạng thái và thời điểm |
 | `/aws/lambda/omni-outbound-sender` | Gửi phản hồi ra kênh | Duy · `omni-outbound-sender` · Outbound integration | Kết quả gửi QA và lỗi gửi lại nếu có |
@@ -73,7 +84,11 @@ Mỗi dòng dưới đây áp dụng cùng hai thao tác tại Sydney.
 
 ## 4. Bàn giao và kiểm tra tồn dư
 
-Vi rà soát tài nguyên dùng chung, CloudTrail, log bucket, IAM và Billing. Hoài Nam bổ sung REST, Lambda, event source mapping, SQS/DLQ, DynamoDB và backup. Duy bổ sung bot, WebSocket, outbound và hosting. Nhật Anh bổ sung cách dừng Simulator, lưu frontend build và gỡ cấu hình demo. Mỗi owner ghi một dòng cho mỗi tài nguyên vào `docs/CleanUp.md`.
+Trung Nam ghi quyết định cho từng tài nguyên trong `docs/CleanUp.md` và các bảng kiểm đi kèm. Duy xác nhận nguồn ghi đã dừng. Hoài Nam xác nhận trạng thái hàng đợi, bảng và backup. Nhật Anh xác nhận có thể đọc lại các bản phát hành cần giữ.
+
+1. **Danh tính và quyền.** Vi đối chiếu người dùng thử, Cognito App Client, IAM Role và ba tham số SSM dưới `/omniinbox/prod/` gồm `telegram_bot_token`, `webhook_secret` và `origin_verify_secret`. Chỉ lưu tên và nơi sử dụng. Sau khi các dịch vụ phụ thuộc đã dừng, gỡ quyền riêng cho demo và kiểm tra lại các liên kết còn dùng. Chỉ xóa tham số, tài khoản thử và App Client đã duyệt khi không còn nơi sử dụng. Tìm lại từng tên và kiểm tra quyền của dịch vụ còn giữ. Giữ quyền cần cho kiểm tra cuối.
+2. **Nhật ký kiểm toán.** Vi kiểm tra phạm vi của `omniinbox-prod-trail` và bucket đích. Giữ trail trong lúc dọn. Đối chiếu sự kiện cuối, khả năng đọc bản lưu và hạn giữ audit. Không áp dụng thời hạn 7 ngày của CloudWatch cho bucket này.
+3. **Chi phí.** Ghi ngày kiểm tra tiếp theo và người phụ trách cho từng backup, phiên bản S3 hoặc log còn giữ. Vi theo dõi Budget đến khi đối chiếu xong kỳ sử dụng cuối.
 
 ### Kiểm tra sau khi dọn
 

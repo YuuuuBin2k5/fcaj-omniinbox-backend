@@ -31,6 +31,17 @@ Nhật Anh retains the Sydney builds and evidence. Duy can retire hosting once g
 
 Record the stop time, archive custodian and retention decision in `docs/CleanUp.md`. Before removing S3 backups, Duy checks which object versions are needed for rollback.
 
+### Coordinate integrations and hosting cleanup
+
+These steps follow the workshop configuration. Wait for Hoài Nam to reconcile the queues before retiring WebSocket and outbound delivery. Duy and Vi still need to verify the live inventory and identify shared resources before cleanup.
+
+| Owner | Prerequisites and sequence | Verification |
+| --- | --- | --- |
+| Nhật Anh and Duy | Compare the deployed frontend with #14 (`7c272ab`). Archive the active build, its manifest and SHA-256 separately before retiring hosting. | Reopen the archive and verify each file. The #11 and #7 archives cover earlier releases only. |
+| Duy | Preserve redacted Telegram webhook status. After the demo, stop new traffic, reconcile outstanding replies and remove the dedicated demo webhook. | Check webhook status with Duy, pending updates and Ingest logs. Reconcile each uncertain delivery. |
+| Duy and Hoài Nam | After closing Portal sessions, check active connections and sends. Retire dedicated WebSocket and outbound integrations, invoke permissions and resources before their tables. | Check the `prod` stage, `omni-ws-handler`, `omni-outbound-sender` and remaining DynamoDB writers. |
+| Duy and Vi | Save sanitized configuration and S3 version inventory. Stop the demo distribution before removing protection. Check associations with `omniinbox-prod-web-acl`, the REST origin and OAC. Remove dedicated resources only after all references are gone. | Verify distribution status, Web ACL and OAC associations. Inventory object versions and delete markers in `omniinbox-frontend-sydney-k7m2` before deciding whether to remove the bucket. |
+
 ### Retire the backend after stopping producers
 
 Hoài Nam checks the account, Region, `prod` stage and each ARN with Vi. Save stage settings, Lambda package hashes, sanitized logs and queue state first. Duy confirms the status of the webhook, WebSocket and outbound delivery. Set aside `SENDING` and `UNKNOWN` messages for a history check to avoid duplicate sends.
@@ -48,11 +59,11 @@ Once logging sources stop and evidence is preserved, continue to part 2.
 | Resource and purpose | Dependencies | Evidence to retain | Cleanup after sign-off | Verification |
 | --- | --- | --- | --- | --- |
 | `OmniInbox-DLQ-Messages-Alarm` detects messages in the DLQ | `omni-inbound-dlq` → `AWS/SQS/ApproximateNumberOfMessagesVisible` → Alarm → `omni-alert-topic` | Details, History, action and queue disposition. Maximum ≥ 1 for 1 of 1 one-minute periods. | Once Hoài Nam records the queue state, open **CloudWatch → Alarms**, select the exact name and choose **Actions → Delete**. | Search **All alarms** for the exact name. Record the result and timestamp. |
-| `OmniInbox-Normalizer-Failures-Alarm` detects normalization failures | Metric Filter → `OmniInbox/NormalizerFailures` → Alarm → same SNS Topic | Details, History, action and email delivery evidence if tested. Sum ≥ 1 for 1 of 1 five-minute periods. | After the final review, delete this Alarm in **All alarms** before removing its filter. | Search for the exact Alarm name and record the result. |
+| `OmniInbox-Normalizer-Failures-Alarm` detects normalization failures | Metric Filter → `OmniInbox/NormalizerFailures` → Alarm → same SNS Topic | Details, History, action and both redacted emails from 14 December. Sum ≥ 1 for 1 of 1 five-minute periods. | After the final review, delete this Alarm in **All alarms** before removing its filter. | Search for the exact Alarm name and record the result. |
 | Metric Filter `NormalizerFailures` counts failure events | `/aws/lambda/omni-message-normalizer` → filter → metric used by the Alarm above | Pattern `"[NORMALIZER_FAILURE]"`, namespace, metric name, value 1 and default 0. | Open the Log Group → **Metric filters**. Once the Alarm is removed, select the filter and choose **Delete**. | Check the filter list on that Log Group before deleting the group. |
 | SNS Topic `omni-alert-topic` delivers email alerts | Both Alarms, email subscriptions and any other publisher using this ARN | ARN, protocol, subscription status, timestamp and actual delivery evidence if available. Mask addresses. | After removing both Alarms, check for other publishers, subscription owners and outstanding notifications. For a dedicated demo Topic, select its ARN in **SNS → Topics** and choose **Delete**. | Look up the Topic and check **Subscriptions** for its former ARN. Record any shared resources requiring follow-up. |
 
-At the 5.3.7 check, both Alarms showed **OK** with actions enabled and SNS showed a **Confirmed** subscription. End-to-end email delivery on an alarm transition is pending. Both Alarms treat missing data as **not breaching**.
+At the 5.3.7 check, both Alarms showed **OK** with actions enabled and SNS showed a **Confirmed** subscription. The mailbox received both **Normalizer Alarm** emails on 14 December. Match the transitions at 21:21:47 and 22:29:47 (UTC+7) against [section 5.4.3](../4-testing-demo/3-deduplication-retry-dlq/). The team created the **DLQ Alarm** on 17 December. Its transition and email still need separate evidence. Both Alarms treat missing data as **not breaching**.
 
 ## 3. Seven Log Groups
 
@@ -63,8 +74,8 @@ Apply both steps below to each row in Sydney.
 
 | Log Group | Purpose | Dependency to retire first | Evidence to retain |
 | --- | --- | --- | --- |
-| `/aws/lambda/omni-webhook-ingest` | Webhook intake | Hoài Nam, Duy · `omni-webhook-ingest` · Webhook, Simulator | HTTP QUEUED and R1809 Ingest REPORT records |
-| `/aws/lambda/omni-message-normalizer` | Message batch processing | Hoài Nam · `omni-message-normalizer` · SQS event source mapping, Metric Filter | R1809 REPORT records, batch outcomes and available retry or failure events |
+| `/aws/lambda/omni-webhook-ingest` | Webhook intake | Hoài Nam, Duy · `omni-webhook-ingest` · Webhook, Simulator | `QUEUED` responses and R1810 Ingest REPORT records, with R1809 kept separately for comparison |
+| `/aws/lambda/omni-message-normalizer` | Message batch processing | Hoài Nam · `omni-message-normalizer` · SQS event source mapping, Metric Filter | R1810 and R1809 REPORT records by run, batch outcomes and retry logs from 14 December |
 | `/aws/lambda/omni-api-handler` | REST request handling | Hoài Nam · `omni-api-handler` · REST API prod | One QA request with timestamp, outcome and duration |
 | `/aws/lambda/omni-ws-handler` | WebSocket connection handling | Duy · `omni-ws-handler` · WebSocket API prod | Connection and disconnect outcomes, status and timestamps |
 | `/aws/lambda/omni-outbound-sender` | Outbound replies | Duy · `omni-outbound-sender` · Outbound integration | QA delivery outcome and any retry errors |
@@ -73,7 +84,11 @@ Apply both steps below to each row in Sydney.
 
 ## 4. Owner handoff and residual checks
 
-Vi reviews shared resources, CloudTrail, the log bucket, IAM and Billing. Hoài Nam covers REST, Lambda, event source mappings, SQS/DLQ, DynamoDB and backups. Duy covers the bot, WebSocket, outbound delivery and hosting. Nhật Anh covers stopping Simulator, preserving the frontend build and removing demo settings. Each owner records one row per resource in `docs/CleanUp.md`.
+Trung Nam records each resource decision in `docs/CleanUp.md` and the linked inventories. Duy confirms that writers have stopped. Hoài Nam verifies queues, tables and backups. Nhật Anh checks that the team can reopen the required release archives.
+
+1. **Identity and access.** Vi reviews test users, the Cognito App Client, IAM roles and three SSM parameters under `/omniinbox/prod/` named `telegram_bot_token`, `webhook_secret` and `origin_verify_secret`. Record only names and consumers. Once dependent services stop, retire dedicated demo permissions and check remaining associations. Delete only approved parameters, test accounts and app clients with no remaining consumers. Look up each name again and verify access for retained services. Keep access for final verification.
+2. **Audit logs.** Vi checks the scope of `omniinbox-prod-trail` and its destination bucket. Keep the trail active during cleanup. Verify the final event, archive readability and audit retention deadline. Keep the bucket on its own retention schedule, separate from the seven-day CloudWatch policy.
+3. **Costs.** Assign an owner and review date to each retained backup, S3 version or log. Vi tracks the budget through reconciliation of the final usage period.
 
 ### Post-cleanup checks
 

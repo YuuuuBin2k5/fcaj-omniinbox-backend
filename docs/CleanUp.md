@@ -6,6 +6,12 @@ Trung Nam tổng hợp mục 5.6. Nhóm đang rà soát kế hoạch và giữ d
 
 Bảng trong báo cáo ghi tên, mục đích, phụ thuộc, dữ liệu cần lưu, cách dọn và cách kiểm tra cho **5 Lambda Log Group, 2 API Gateway Access Log Group, 1 Metric Filter, 2 CloudWatch Alarm và 1 SNS Topic** tại Sydney. Phần 2 và 3 là hướng dẫn thao tác dùng chung cho nhóm. [Mục 5.6 tiếng Việt](report/content/5-Workshop/6-manual-cleanup/_index.vi.md) · [Section 5.6 in English](report/content/5-Workshop/6-manual-cleanup/_index.md)
 
+[Bảng theo dõi 11 tài nguyên monitoring](report/evidence/5-6-manual-2026-12-18-monitoring.csv). Tất cả đang giữ để phục vụ demo và chờ duyệt. Thứ tự trong bảng là thứ tự xử lý riêng của monitoring. Khi dọn, ghi ngày xem lại, người kiểm tra, thời điểm kèm múi giờ, kết quả và minh chứng đã lọc cho từng dòng.
+
+- **Trước khi dừng nguồn ghi**, lưu riêng R1810 và R1809, hai email Normalizer ngày 14/12 và lịch sử Alarm. DLQ Alarm tạo ngày 17/12 vẫn cần kiểm chứng riêng.
+- **Trước khi kết thúc QA**, đối chiếu ba ca WebChat mô phỏng còn cần dữ liệu gồm MF-06 FAILED và MF-11 SENDING, UNKNOWN. Nhật Anh báo MF-08 Legacy đã đạt, cần lưu kết quả cùng lịch sử sau reload. Giữ log MF-10 ngày 18/12 từ 06:02 đến 06:04 UTC để Hoài Nam đối chiếu GAP C. Ảnh mở lại lúc 20:06 UTC+7 chỉ xác nhận lịch sử giao diện.
+- **Trước khi dọn hosting**, Nhật Anh và Duy xác nhận gói phát hành đang dùng, đối chiếu #14 (`7c272ab`) và quyết định giữ từng bản khôi phục. Chưa có xác nhận lưu gói #14 trong bảng dưới.
+
 ## Frontend của Nhật Anh
 
 Nhật Anh quản lý phiên thử và bản lưu, không sở hữu tài nguyên AWS riêng trong phạm vi frontend. Nhóm vẫn cần endpoint manual cho các ca QA còn thiếu, video và thời gian chấm. Chưa bàn giao quyền dọn hosting. Sau khi kết thúc, ghi giờ ngừng, người xác nhận và quyết định cuối vào cột trạng thái.
