@@ -39,7 +39,9 @@ Trên tài khoản nhóm, vào **S3 → General purpose buckets → Create bucke
    ![Chọn nhóm phương thức HTTP cho API behavior](/images/5-Workshop/5-3-6/47-cloudfront-prod-behavior-allowed-http-methods.png)
 
    ![Chọn cache policy và origin request policy cho API](/images/5-Workshop/5-3-6/48-cloudfront-prod-behavior-cache-and-origin-request-policies.png)
-3. Phối hợp Vi gắn WAF Global Web ACL cho CloudFront. Duy cấu hình header xác minh origin theo thỏa thuận của nhóm. Kiểm tra Lambda tương ứng xác minh header trước khi xử lý nghiệp vụ. Cognito và kết nối WebSocket đi trực tiếp theo thiết kế.
+3. Phối hợp Vi gắn WAF Global Web ACL cho CloudFront. Duy đã cấu hình custom header `x-omni-origin-verify` trên REST API origin của distribution `E39MR637G1IOL4` với giá trị khớp `/omniinbox/prod/origin_verify_secret` (giá trị được che trong ảnh minh chứng). Kiểm tra Lambda tương ứng xác minh header trước khi xử lý nghiệp vụ. Cognito và kết nối WebSocket đi trực tiếp theo thiết kế.
+
+   ![Cấu hình custom header x-omni-origin-verify trên REST API origin của CloudFront (đã che giá trị bí mật)](/images/5-Workshop/5-3-6/43-cloudfront-api-origin-custom-header.png)
 4. Bàn giao `PUBLIC_API_BASE_URL=https://<cloudfront-domain>/prod` cho Nhật Anh, cập nhật `ALLOWED_ORIGIN` theo domain web và tải bản build thật lên S3. Frontend dùng hash navigation. Giữ mã lỗi và nội dung lỗi API, tránh quy tắc chung đổi `403/404` thành `index.html` với HTTP `200`.
 
    ![S3 báo tải bản build thành công](/images/5-Workshop/5-3-6/54-s3-frontend-upload-succeeded.png)
@@ -481,9 +483,28 @@ Tham khảo [cách tạo Web ACL](https://docs.aws.amazon.com/waf/latest/develop
 
 Kiểm chứng giao diện tải qua HTTPS và file S3 bị từ chối khi truy cập công khai trực tiếp. Kiểm tra `/prod/*` đi đúng REST origin, API động không được cache và lỗi API giữ đúng mã. Phối hợp Vi và Hoài Nam kiểm tra WAF và xác nhận gọi trực tiếp API origin với thông tin xác thực hợp lệ vẫn bị origin guard từ chối. Ghi kết quả E01–E05 sau khi chạy.
 
+### Phát hành bản cập nhật HN-19 (PR #11 · `976d013`) & CloudFront Invalidation
+
+Ngày 17–18/12/2026, Duy thực hiện nâng cấp giao diện từ PR #7 (`6a1d087`) lên **PR #11 (`976d013`)** qua AWS CloudShell (`ap-southeast-2`) theo đúng quy trình kiểm soát rủi ro:
+1. Xác minh bucket `omniinbox-frontend-sydney-k7m2` đang bật đủ 4 cờ Block Public Access, distribution `E39MR637G1IOL4` (`dm57eupshw0mv.cloudfront.net`) ở trạng thái `Deployed`.
+2. Backup đủ 21 object hiện có cùng metadata trước khi chuyển; ghi nhận tệp dùng chung `assets/vendor-motion-CjMwq0pQ.js` đang thiếu `CacheControl` tại S3 origin.
+3. Giữ nguyên asset cũ (không `--delete`), upload 11 asset mới trước và cập nhật `Cache-Control: public,max-age=31536000,immutable` cho `assets/vendor-motion-CjMwq0pQ.js`, đối chiếu đủ 12/12 asset trên S3 rồi mới upload `index.html` cuối cùng (`text/html; charset=utf-8`, `no-cache,max-age=0,must-revalidate`).
+4. Tạo CloudFront invalidation đúng 3 đường dẫn `/`, `/index.html`, `/assets/vendor-motion-CjMwq0pQ.js` (ID `I37C1PJ008BLGDXHBQKIZCW50H`, trạng thái `Completed`).
+5. Đối chiếu `verify.py candidate --live` đạt **28/28 request** (14 URL × `identity` & `gzip`, 0 `CACHE_MISMATCH`) tại hai POP `SYD3-P3` và `SGN50-P4`; kiểm tra DevTools Network trên trình duyệt mới xác nhận các bundle PR #11 (`index-BDdyFcwU.js`, `InboxView-CVMG2Jyh.js`, `vendor-motion-CjMwq0pQ.js`, `index-Bc_aoMG0.css`) tải `200 OK`, không có lỗi 403/404 chunk.
+
+![Xác minh S3 private và CloudFront distribution trước khi chuyển bản HN-19 (đã che Account ID và ARN)](/images/5-Workshop/5-3-6/65-hn19-predeploy-s3-cloudfront-check.png)
+
+![Backup 21 object S3 hiện tại và đối chiếu metadata trước khi phát hành PR #11](/images/5-Workshop/5-3-6/66-hn19-s3-backup-and-metadata-before.png)
+
+![Upload index.html sau cùng và hoàn tất CloudFront invalidation cho 3 đường dẫn](/images/5-Workshop/5-3-6/67-hn19-index-upload-and-cf-invalidation.png)
+
+![Kiểm tra verify.py candidate --live đạt 28/28 request tại POP SYD3-P3](/images/5-Workshop/5-3-6/68-hn19-verify-candidate-live-syd3.png)
+
+![DevTools Network xác nhận các asset FE PR #11 tải thành công qua CloudFront HTTPS](/images/5-Workshop/5-3-6/69-hn19-browser-network-pr11-assets.png)
+
 ## Minh chứng và kết luận
 
-Ảnh cấu hình xác nhận bucket ở Sydney, Block all public access đang bật, bản build đã tải lên S3 và trang đăng nhập mở được qua CloudFront HTTPS. Phần cấu hình AWS WAF và phép thử E03 đã được bổ sung ở trên; đối chiếu cùng kết quả đăng nhập tài khoản demo và E01–E05 trong mục 5.4.2 khi nghiệm thu.
+Ảnh cấu hình xác nhận bucket ở Sydney, Block all public access đang bật, custom header `x-omni-origin-verify` đã cấu hình trên REST API origin, bản build đã tải lên S3 và trang đăng nhập mở được qua CloudFront HTTPS. Toàn bộ bộ kiểm thử biên **E01–E05** (S3/OAC, routing `/prod/*`, WAF Block, chặn gọi trực tiếp API origin có JWT hợp lệ nhưng thiếu header xác minh, và API không cache) đã đạt và được lưu đầy đủ bằng chứng tại mục 5.4.2.
 
 ![Bucket S3 của frontend tại Sydney](/images/5-Workshop/5-3-6/01-s3-bucket-sydney.png)
 

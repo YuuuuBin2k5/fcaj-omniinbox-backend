@@ -23,15 +23,19 @@ Kết nối Telegram với OmniInbox theo hai chiều và cập nhật hội tho
 2. **Tạo Lambda WebSocket.** Tạo `omni-ws-handler` với Node.js 22.x, arm64, bộ nhớ 256 MB, timeout 10 giây, handler `index.handler` và role `omni-ws-role`. Đặt `IDEMPOTENCY_TABLE=OmniIdempotency` để dùng vé và `WS_CONNECTIONS_TABLE=OmniWSConnections` để lưu kết nối. Sau khi deploy code, gọi Lambda với sự kiện `$connect` không có ticket và nhận `401 Missing ticket`.
 
    ![Màn hình tạo Lambda WebSocket](/images/5-Workshop/5-3-4/04-lambda-ws-handler-create-form.png)
-3. **Tạo WebSocket API.** Trong API Gateway, tạo `OmniInbox-WebSocket-API` với biểu thức `$request.body.action`. Gắn `$connect`, `$disconnect` và `$default` vào cùng Lambda. Bật two-way communication trên `$default` để client có thể nhận phản hồi từ Lambda, rồi deploy lại stage `prod`. Ở **Stages → prod → Default route settings**, đặt rate **20 request/giây** và burst **40**. Cấu hình throttling này còn chờ xác nhận trên Console.
+3. **Tạo WebSocket API.** Trong API Gateway, tạo `OmniInbox-WebSocket-API` với biểu thức `$request.body.action`. Gắn `$connect`, `$disconnect` và `$default` vào cùng Lambda. Bật two-way communication trên `$default` để client có thể nhận phản hồi từ Lambda, rồi deploy lại stage `prod`. Ở **Stages → prod**, đã cấu hình throttling **Rate 20 request/giây** và **Burst 40**, đồng thời bật **CloudWatch logs** (`Errors and info logs`), tắt **Data tracing** (tránh ghi ticket trong query string), và bật **Custom access logging** định dạng JSON trỏ tới log group `/aws/apigateway/omniinbox-ws-api-prod` (retention 7 ngày).
 
    ![Cấu hình biểu thức chọn route](/images/5-Workshop/5-3-4/20-websocket-create-api-route-selection-expression.png)
 
    ![Thêm ba route mặc định](/images/5-Workshop/5-3-4/21-websocket-create-predefined-routes.png)
 
    ![Đặt tên stage prod](/images/5-Workshop/5-3-4/24-websocket-create-prod-stage.png)
+
+   ![Cấu hình CloudWatch logs và Custom access logging cho stage prod](/images/5-Workshop/5-3-4/27-websocket-prod-logs-and-tracing-edit.png)
+
+   ![Stage prod sau khi bật throttling Rate 20 Burst 40 và access logging](/images/5-Workshop/5-3-4/28-websocket-prod-stage-throttling-and-logging.png)
 4. **Kiểm thử và bàn giao.** Dùng `wscat` kết nối tới URL `wss://…/prod` không kèm ticket và nhận HTTP `401` như mong đợi. Bàn giao URL WebSocket cho frontend, endpoint quản lý `https://…/prod` cho backend và API ID cho người cấu hình IAM. Ảnh kiểm thử qua API Gateway đã được chuẩn bị để ghép vào mục 5.4.2.
-5. **Chuẩn bị Lambda outbound.** Tạo `omni-outbound-sender` với bộ nhớ 256 MB và timeout 15 giây, rồi lưu sáu biến môi trường cho DynamoDB, SSM và WebSocket. Ảnh cấu hình nằm bên dưới. Gói code có origin guard, cấu hình origin của frontend và kiểm thử gửi thật vẫn đang chờ tích hợp.
+5. **Chuẩn bị Lambda outbound.** Tạo `omni-outbound-sender` với bộ nhớ 256 MB và timeout 15 giây, rồi lưu đủ bảy biến môi trường cho DynamoDB, SSM (`TELEGRAM_TOKEN_SSM_PATH`, `ORIGIN_VERIFY_PARAM`), WebSocket và `ALLOWED_ORIGIN` theo domain CloudFront (`https://dm57eupshw0mv.cloudfront.net`). Ảnh cấu hình nằm bên dưới. Việc đối chiếu phiên bản gói code có origin guard và kiểm thử gửi thật vẫn đang chờ hoàn tất tích hợp.
 
    ![Màn hình tạo Lambda outbound](/images/5-Workshop/5-3-4/06-lambda-outbound-sender-create-form.png)
 
@@ -40,15 +44,18 @@ Kết nối Telegram với OmniInbox theo hai chiều và cập nhật hội tho
    ![Hộp thoại chọn gói ZIP](/images/5-Workshop/5-3-4/19-lambda-code-update-zip-dialog.png)
 
 ![Runtime Node.js 22.x và kiến trúc arm64 của Lambda outbound](/images/5-Workshop/5-3-4/14-lambda-outbound-sender-runtime-node22-arm64.png)
+6. **Đăng ký Telegram webhook qua CloudFront.** Trên AWS CloudShell tại `ap-southeast-2`, đọc trực tiếp `/omniinbox/prod/telegram_bot_token` và `/omniinbox/prod/webhook_secret` từ Parameter Store vào biến phiên (không in ra màn hình) để gọi `setWebhook` tới `https://dm57eupshw0mv.cloudfront.net/prod/webhook/telegram` với `allowed_updates: ["message"]`. Kết quả `getWebhookInfo` xác nhận đúng URL CloudFront, `pending_update_count: 0` và không có `last_error_message`, sau đó `unset` toàn bộ biến nhạy cảm.
+
+   ![Đăng ký webhook Telegram qua CloudFront và xác minh bằng getWebhookInfo trên CloudShell](/images/5-Workshop/5-3-4/07-telegram-setwebhook-and-info.png)
 
 ## Kiểm thử sau khi tích hợp
 
 - **WebSocket.** Khi hai bảng DynamoDB và `POST /ws-ticket` sẵn sàng, đăng nhập và lấy vé mới. Kết nối với vé đó, gửi `{"action":"ping"}` và kiểm tra `{"event":"PONG"}`. Thử kết nối lần nữa bằng vé đã dùng, rồi thử riêng một vé mới chưa dùng đã quá hạn 60 giây. Cả hai trường hợp phải bị từ chối. Kiểm tra thêm rằng frontend dùng vé mới khi kết nối lại.
-- **Telegram và outbound.** Khi CloudFront/WAF ở mục 5.3.6 và luồng nhận tin đã sẵn sàng, đăng ký webhook tại `https://<cloudfront-domain>/prod/webhook/telegram` với `secret_token` khớp Parameter Store. Kiểm tra URL bằng `getWebhookInfo`, rồi gửi một tin thử từ Telegram và trả lời từ portal. Ghi nhận cả tin đến giao diện và phản hồi nhận được trên Telegram.
+- **Telegram và outbound.** Webhook qua CloudFront (`https://dm57eupshw0mv.cloudfront.net/prod/webhook/telegram`) đã được đăng ký và xác minh bằng `getWebhookInfo` ở trên. Bước kiểm thử tiếp theo ở mục 5.4.1 là gửi tin thật từ Telegram và trả lời từ portal để ghi nhận cả tin đến giao diện, phản hồi trên Telegram và bản ghi `OUTBOUND` trong DynamoDB.
 
 ## Minh chứng và kết luận
 
-Ảnh ngày 09/12/2026 ghi nhận cấu hình Lambda và API WebSocket. Kết quả đã xác nhận trên endpoint AWS là từ chối kết nối thiếu vé. Ca kết nối bằng vé hợp lệ, PONG, reconnect và luồng Telegram hai chiều qua AWS cần được ghi sau khi chạy thực tế.
+Ảnh ngày 09/12/2026 và 17/12/2026 ghi nhận đầy đủ cấu hình Lambda, API WebSocket (throttling 20/40, access logging), `ALLOWED_ORIGIN` trên outbound và đăng ký webhook Telegram qua CloudFront. Các ca kiểm thử WebSocket (thiếu vé 401, vé hợp lệ + PONG, dùng lại vé 401, vé quá hạn 60 giây 401) đã đạt và được ghi nhận tại mục 5.4.2; luồng nhắn tin Telegram hai chiều thật sẽ được hoàn tất ghi nhận tại mục 5.4.1.
 
 ![Cấu hình Lambda WebSocket](/images/5-Workshop/5-3-4/01-omni-ws-handler-config.png)
 

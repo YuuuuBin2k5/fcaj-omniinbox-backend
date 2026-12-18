@@ -39,7 +39,9 @@ In the team account, open **S3 → General purpose buckets → Create bucket**. 
    ![Select the HTTP methods for the API behavior](/images/5-Workshop/5-3-6/47-cloudfront-prod-behavior-allowed-http-methods.png)
 
    ![Select the cache and origin request policies for the API](/images/5-Workshop/5-3-6/48-cloudfront-prod-behavior-cache-and-origin-request-policies.png)
-3. Coordinate with Vi to associate a global WAF Web ACL with CloudFront. Duy configures the origin verification header agreed by the team. Verify that the relevant Lambda functions validate the header before processing requests. Cognito and WebSocket connections use their own endpoints.
+3. Coordinate with Vi to associate a global WAF Web ACL with CloudFront. Duy configured the custom header `x-omni-origin-verify` on the REST API origin of distribution `E39MR637G1IOL4` with the value matching `/omniinbox/prod/origin_verify_secret` (redacted in the screenshot). Verify that the relevant Lambda functions validate the header before processing requests. Cognito and WebSocket connections use their own endpoints.
+
+   ![Configure the x-omni-origin-verify custom header on the CloudFront REST API origin with the secret value redacted](/images/5-Workshop/5-3-6/43-cloudfront-api-origin-custom-header.png)
 4. Hand over `PUBLIC_API_BASE_URL=https://<cloudfront-domain>/prod` to Nhật Anh, update `ALLOWED_ORIGIN` with the website origin, and upload the cloud build to S3. The frontend uses hash navigation. Preserve API error statuses and bodies by avoiding a distribution-wide rule that rewrites `403/404` to `index.html` with HTTP `200`.
 
    ![S3 confirms the build upload](/images/5-Workshop/5-3-6/54-s3-frontend-upload-succeeded.png)
@@ -481,9 +483,28 @@ See [web ACL creation](https://docs.aws.amazon.com/waf/latest/developerguide/web
 
 Verify that the site loads over HTTPS and that direct public access to an S3 object is denied. Check that `/prod/*` reaches the REST origin, dynamic API responses are uncached, and API error statuses are preserved. Coordinate with Vi and Hoài Nam to test WAF and confirm that the origin guard rejects requests sent directly to the API origin even with valid application credentials. Record the E01–E05 results once the tests run.
 
+### HN-19 Frontend Release (PR #11 · `976d013`) & CloudFront Invalidation
+
+On 17–18 December 2026, Duy cut over the frontend from PR #7 (`6a1d087`) to **PR #11 (`976d013`)** via AWS CloudShell (`ap-southeast-2`) following the release checklist:
+1. Verified bucket `omniinbox-frontend-sydney-k7m2` had all four Block Public Access flags enabled and distribution `E39MR637G1IOL4` (`dm57eupshw0mv.cloudfront.net`) was `Deployed`.
+2. Backed up all 21 existing S3 objects and metadata prior to cutover, confirming that the shared file `assets/vendor-motion-CjMwq0pQ.js` was missing `CacheControl` at S3 origin.
+3. Kept existing assets intact (no `--delete`), uploaded the 11 new assets first while setting `Cache-Control: public,max-age=31536000,immutable` on `assets/vendor-motion-CjMwq0pQ.js`, verified all 12/12 assets on S3, and uploaded `index.html` last (`text/html; charset=utf-8`, `no-cache,max-age=0,must-revalidate`).
+4. Created a targeted CloudFront invalidation for `/`, `/index.html`, and `/assets/vendor-motion-CjMwq0pQ.js` (ID `I37C1PJ008BLGDXHBQKIZCW50H`, status `Completed`).
+5. Verified `verify.py candidate --live` passed **28/28 requests** (14 URLs × `identity` & `gzip`, zero `CACHE_MISMATCH`) across both `SYD3-P3` and `SGN50-P4`, and confirmed in browser DevTools Network that PR #11 bundles (`index-BDdyFcwU.js`, `InboxView-CVMG2Jyh.js`, `vendor-motion-CjMwq0pQ.js`, `index-Bc_aoMG0.css`) loaded `200 OK` with no 403/404 chunk errors.
+
+![Pre-deploy verification of private S3 bucket and CloudFront distribution (Account ID and ARN redacted)](/images/5-Workshop/5-3-6/65-hn19-predeploy-s3-cloudfront-check.png)
+
+![Backup of 21 existing S3 objects and metadata snapshot before PR #11 cutover](/images/5-Workshop/5-3-6/66-hn19-s3-backup-and-metadata-before.png)
+
+![Final index.html upload and completed CloudFront invalidation for the three paths](/images/5-Workshop/5-3-6/67-hn19-index-upload-and-cf-invalidation.png)
+
+![Live candidate verification passing 28/28 requests at POP SYD3-P3](/images/5-Workshop/5-3-6/68-hn19-verify-candidate-live-syd3.png)
+
+![Browser DevTools Network confirming PR #11 assets load cleanly over CloudFront HTTPS](/images/5-Workshop/5-3-6/69-hn19-browser-network-pr11-assets.png)
+
 ## Evidence and conclusion
 
-The screenshots confirm the Sydney bucket with Block all public access enabled, the frontend build uploaded to S3, and the sign-in form loading over CloudFront HTTPS. AWS WAF configuration and the E03 check are documented above; compare them with demo sign-in and the remaining E01–E05 results in section 5.4.2 at sign-off.
+The screenshots confirm the Sydney bucket with Block all public access enabled, the `x-omni-origin-verify` custom header configured on the REST API origin, the frontend build uploaded to S3, and the sign-in form loading over CloudFront HTTPS. All edge verification checks **E01–E05** (S3/OAC, `/prod/*` routing, WAF Block, direct API origin rejection with valid credentials but missing verification header, and uncached API responses) passed and are documented in section 5.4.2.
 
 ![Frontend S3 bucket in Sydney](/images/5-Workshop/5-3-6/01-s3-bucket-sydney.png)
 
