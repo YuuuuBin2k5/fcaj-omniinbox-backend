@@ -113,8 +113,9 @@ This section explains how to remove the resources created in [section 5.3](../3-
 | REST API | `/aws/apigateway/omniinbox-rest-api-prod` |
 | WebSocket API | `/aws/apigateway/omniinbox-ws-api-prod` |
 
-2. Look up each name again after the writers stop. If a Log Group reappears, check which Lambda function or stage is still writing to it. Review any additional API Gateway execution logs separately.
-3. Go to **Amazon SNS → Topics** and open `omni-alert-topic`. Check its publishers and subscriptions. If only the two retired Alarms used this Topic and no notifications are pending, choose **Delete**. Review **Topics** and **Subscriptions** again.
+2. Cross-check the [inventory in Section 5.4.2](../4-testing-demo/2-auth-access-security/). In addition to the five Lambda log groups and two API Gateway access log groups, check the REST API and WebSocket execution log groups separately. At the time of review, eight of the nine log groups had **Retention** set to **1 week**. The WebSocket execution log group had no automatic expiry.
+3. After stopping the log sources, look up each name again. If a log group reappears, check which Lambda function or stage is still writing logs.
+4. Go to **Amazon SNS → Topics** and open `omni-alert-topic`. Check its publishers and subscriptions. If only the two retired Alarms used this Topic and no notifications are pending, choose **Delete**. Review **Topics** and **Subscriptions** again.
 
 > **Note.** [Deleting a Log Group](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DeleteLogGroup.html) removes its stored log events. [Deleting an SNS Topic](https://docs.aws.amazon.com/sns/latest/api/API_DeleteTopic.html) also removes its subscriptions.
 

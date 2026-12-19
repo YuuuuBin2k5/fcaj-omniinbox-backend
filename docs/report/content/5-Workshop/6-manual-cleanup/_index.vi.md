@@ -113,8 +113,9 @@ Trong phần này, bạn sẽ tìm hiểu cách dọn các tài nguyên đã t�
 | REST API | `/aws/apigateway/omniinbox-rest-api-prod` |
 | WebSocket API | `/aws/apigateway/omniinbox-ws-api-prod` |
 
-2. Tìm lại từng tên sau khi các nguồn ghi đã dừng. Nếu Log Group xuất hiện lại, kiểm tra Lambda hoặc stage còn đang ghi log. Kiểm kê riêng các execution log của API Gateway nếu có.
-3. Vào **Amazon SNS → Topics**, mở `omni-alert-topic`. Kiểm tra publisher và subscription. Nếu Topic chỉ dùng cho hai Alarm vừa gỡ và không còn thông báo đang chờ, chọn **Delete**. Kiểm tra lại **Topics** và **Subscriptions**.
+2. Đối chiếu với [danh sách ở mục 5.4.2](../4-testing-demo/2-auth-access-security/). Ngoài 5 Log Group của Lambda và 2 Access Log của API Gateway, kiểm tra riêng 2 Execution Log của REST API và WebSocket. Tại thời điểm kiểm tra, 8 trong 9 Log Group có **Retention** là **1 week**. Riêng Execution Log của WebSocket chưa có thời hạn xóa tự động.
+3. Sau khi dừng các nguồn ghi, tìm lại từng tên. Nếu Log Group xuất hiện lại, kiểm tra hàm Lambda hoặc stage nào vẫn đang ghi log.
+4. Vào **Amazon SNS → Topics**, mở `omni-alert-topic`. Kiểm tra publisher và subscription. Nếu Topic chỉ dùng cho hai Alarm vừa gỡ và không còn thông báo đang chờ, chọn **Delete**. Kiểm tra lại **Topics** và **Subscriptions**.
 
 > **Lưu ý.** [Xóa Log Group](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DeleteLogGroup.html) sẽ xóa các log event đã lưu. [Xóa SNS Topic](https://docs.aws.amazon.com/sns/latest/api/API_DeleteTopic.html) cũng xóa các subscription của Topic.
 
