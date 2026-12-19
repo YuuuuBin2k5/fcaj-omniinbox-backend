@@ -38,7 +38,7 @@ npm run test:e2e -- performance.spec.js --workers=1
 
 ## 2. Prepare a Sydney run
 
-1. Match the CloudFront release to `build-manifest.json` as described in Section 5.3.5. Record the deployed frontend and Lambda revisions. The #7 rollback build lacks the #11 metrics panel. The `http` label only identifies the transport.
+1. Match the CloudFront release to `build-manifest.json` as described in Section 5.3.5. Record the deployed frontend and Lambda revisions. For R1809 and R1810 on #11, the team kept #7 for rollback. That build lacks the metrics panel. On 19 December 2026 the team deployed #15 (`ccd188e`) and retained #14 (`7c272ab`) for rollback. The measurements below remain those of #11. The `http` label only identifies the transport.
 2. Confirm E01–E05 and verify two-way WebChat using [MF-03 in Section 5.4.1](../1-message-flow/). Send test data only during the agreed window. Check `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. Ask the owner to confirm `ALLOW_SIMULATOR=true` for the run. Record the original setting.
 3. Use two independent browser profiles on the same computer so both sessions share a clock. Follow the MF-03 convention. **A receives in Portal and B sends from Simulator**. The [frontend guide](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) labels the tabs in the opposite order. Name each export by role.
 4. Assign a run ID. Record start and end times with the time zone, environment, browser, network, tab count, concurrent senders, channel, message size, sending interval, planned attempts and observation window after the final send. Choose a quiet period so you can identify the test traffic.
@@ -126,6 +126,12 @@ R1809 had 40 warm samples. R1810 had 37 warm samples and three cold samples. The
 | Normalizer (1) | 794.95 | 448.43 |
 | Normalizer (2) | 793.41 | 395.13 |
 
+### Check the second message in R1810
+
+1. Find `seq = 2` in `5-4-4-manual-2026-12-18-R1810-matched.csv`. Simulator finished reading the HTTP 200 response after **210.5 ms**. Portal received the message **1,505 ms** after the send timestamp.
+2. Find the two rows with the same `clientSentAtMs` in the R1810 Lambda CSV. Ingest recorded a `Duration` of 25.98 ms (warm). Normalizer recorded a `Duration` of 793.41 ms and an `Init Duration` of 395.13 ms (cold).
+3. Sort the 20 `Portal_WS_ms` values in ascending order. The second message ranks 19th, so its latency is the **p95**. The first message took 3,003 ms and ranks 20th.
+
 ### Verify R1810 in CloudWatch
 
 In **CloudWatch → Logs Insights**, select Sydney and **11:44:47–11:45:11 UTC on 18 December 2026**. Select both log groups, `/aws/lambda/omni-webhook-ingest` and `/aws/lambda/omni-message-normalizer`. Record the revision, runtime, architecture, memory, timeout and SQS batch settings when available. Both functions had 256 MB in R1810. The `REPORT` records alone cannot identify the backend commit.
@@ -192,8 +198,11 @@ Store sanitized CSV files by run ID in `docs/report/evidence/`. Each run has thr
 | --- | --- |
 | 00:00–00:45 | Show the architecture, CloudFront and Portal after Cognito sign-in. Identify Telegram as live and point out the **Mô phỏng** (simulated) labels on WebChat, Shopee and Zalo. |
 | 00:45–02:15 | Show Portal beside the test channels. Receive, filter, assign, change status and reply in both directions. Include Telegram only with a confirmed test chat. |
-| 02:15–03:00 | Demonstrate [deduplication](../3-deduplication-retry-dlq/) with one saved message and corresponding logs. Show R1810 figures 01–02 and point out the REST row in B and the WS row in A. |
-| 03:00–04:00 | Use evidence of retries, the DLQ, alarms and SNS from an approved case. Label any edited waiting period with the actual elapsed time. |
-| 04:00–04:30 | Present the [access checks](../2-auth-access-security/) for missing REST authentication or a missing WebSocket ticket. Identify anything still unverified. |
+| 02:15–02:35 | Compare the [duplicate send](../3-deduplication-retry-dlq/) with the saved history and corresponding logs. |
+| 02:35–02:49 | Show R1810 figures 01–02. Point to the POST row in B, then NEW_MESSAGE in A. Report REST p95 of 641.8 ms and send-to-Portal p95 of 1,505 ms. |
+| 02:49–03:08 | Show figures 03–05. Separate the 40 REPORT records into 37 warm and three cold invocations. Use the Init column to identify one Ingest cold start and two Normalizer cold starts. |
+| 03:08–03:15 | Show figure 06. Confirm 20/20 successful batches. Give the R1809 send-to-Portal baseline p95 of 700 ms. |
+| 03:15–04:15 | Use evidence of retries, the DLQ, alarms and SNS from an approved case. Label any edited waiting period with the actual elapsed time. |
+| 04:15–04:45 | Present the [access checks](../2-auth-access-security/) for missing REST authentication or a missing WebSocket ticket. Identify anything still unverified. |
 
 Use test data only. Redact passwords, JWTs, tickets, URL query strings, identifiers and customer content from images, logs and video. Keep video files outside Git. Draw performance conclusions only after reviewing the raw samples, discrepancies and deployed configuration.

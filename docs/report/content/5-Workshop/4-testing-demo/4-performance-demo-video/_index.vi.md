@@ -38,7 +38,7 @@ npm run test:e2e -- performance.spec.js --workers=1
 
 ## 2. Chuẩn bị lượt đo Sydney
 
-1. Đối chiếu bản CloudFront với `build-manifest.json` theo mục 5.3.5. Ghi phiên bản frontend và Lambda thực tế. Bản khôi phục #7 thiếu bảng đo của #11. Nhãn `http` chỉ cho biết ứng dụng dùng HTTP.
+1. Đối chiếu bản CloudFront với `build-manifest.json` theo mục 5.3.5. Ghi phiên bản frontend và Lambda thực tế. Khi đo R1809 và R1810 trên #11, nhóm giữ #7 để khôi phục. Bản #7 thiếu bảng đo. Ngày 19/12/2026, nhóm triển khai #15 (`ccd188e`) và giữ #14 (`7c272ab`) để khôi phục. Các số đo bên dưới vẫn thuộc #11. Nhãn `http` chỉ cho biết ứng dụng dùng HTTP.
 2. Xác nhận E01–E05 và thử WebChat hai chiều theo [MF-03 ở mục 5.4.1](../1-message-flow/). Chỉ gửi dữ liệu thử trong thời gian đã duyệt. Kiểm tra `VITE_SIMULATOR_WEBHOOK_AUTH=true`, `REQUIRE_SIMULATOR_AUTH=true` và nhờ người phụ trách xác nhận `ALLOW_SIMULATOR=true` cho lượt thử. Ghi lại giá trị ban đầu.
 3. Dùng hai hồ sơ trình duyệt độc lập trên cùng máy để hai phiên dùng chung đồng hồ. Giữ quy ước MF-03. **A nhận ở Portal, B gửi từ Simulator**. [Hướng dẫn frontend](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) gọi hai tab theo thứ tự ngược lại. Đặt tên tệp theo vai trò.
 4. Đặt mã lượt đo. Ghi giờ bắt đầu và kết thúc kèm múi giờ, môi trường, trình duyệt, mạng, số tab, số người gửi đồng thời, kênh, kích thước tin, nhịp gửi, số lần dự kiến và khoảng chờ sau tin cuối. Chọn lúc ít lưu lượng khác để nhận diện đúng các tin thử.
@@ -126,6 +126,12 @@ R1809 có 40 mẫu warm. R1810 có 37 mẫu warm và 3 mẫu cold. Bảng sau li
 | Normalizer (1) | 794,95 | 448,43 |
 | Normalizer (2) | 793,41 | 395,13 |
 
+### Đối chiếu tin thứ hai của R1810
+
+1. Trong tệp `5-4-4-manual-2026-12-18-R1810-matched.csv`, tìm dòng `seq = 2`. Simulator đọc xong phản hồi HTTP 200 sau **210,5 ms**. Portal nhận tin sau **1.505 ms** tính từ lúc gửi.
+2. Dùng cùng `clientSentAtMs` để tìm hai dòng trong tệp Lambda của R1810. Ingest có `Duration` 25,98 ms (warm). Normalizer có `Duration` 793,41 ms và `Init Duration` 395,13 ms (cold).
+3. Sắp xếp 20 giá trị `Portal_WS_ms` từ nhỏ đến lớn. Tin thứ hai đứng ở vị trí 19, nên độ trễ của tin này chính là **p95**. Tin đầu tiên mất 3.003 ms và đứng ở vị trí 20.
+
 ### Kiểm tra R1810 trên CloudWatch
 
 Trong **CloudWatch → Logs Insights**, chọn Sydney và khoảng **11:44:47–11:45:11 UTC ngày 18/12/2026**. Chọn cả hai nhóm log `/aws/lambda/omni-webhook-ingest` và `/aws/lambda/omni-message-normalizer`. Ghi phiên bản, runtime, kiến trúc, bộ nhớ, timeout và cấu hình lô SQS nếu xác minh được. Cả hai hàm ở R1810 có 256 MB. Riêng `REPORT` chưa cho biết commit backend.
@@ -192,8 +198,11 @@ Lưu CSV đã làm sạch tại `docs/report/evidence/` theo mã lượt đo. M�
 | --- | --- |
 | 00:00–00:45 | Sơ đồ, CloudFront và Portal sau đăng nhập Cognito. Phân biệt Telegram thật với WebChat, Shopee và Zalo có nhãn **Mô phỏng**. |
 | 00:45–02:15 | Đặt Portal cạnh các kênh thử. Nhận tin, lọc, phân công, đổi trạng thái và trả lời hai chiều. Chỉ minh họa Telegram khi đã xác nhận chat thử. |
-| 02:15–03:00 | Minh họa [chống trùng](../3-deduplication-retry-dlq/) bằng một tin trong lịch sử và log tương ứng. Chiếu ảnh 01–02 của R1810, chỉ rõ dòng REST ở B và WS ở A. |
-| 03:00–04:00 | Dùng minh chứng retry, DLQ, cảnh báo và SNS từ ca đã duyệt. Chú thích khoảng chờ đã cắt theo thời gian thực tế. |
-| 04:00–04:30 | Trình bày [kiểm tra truy cập](../2-auth-access-security/) khi thiếu xác thực REST hoặc vé WebSocket. Nêu các phần chưa xác minh. |
+| 02:15–02:35 | Đối chiếu [tin gửi trùng](../3-deduplication-retry-dlq/) với lịch sử và log tương ứng. |
+| 02:35–02:49 | Chiếu ảnh 01–02 của R1810. Chỉ vào dòng POST ở B, rồi dòng NEW_MESSAGE ở A. Nêu p95 REST 641,8 ms và p95 đến Portal 1.505 ms. |
+| 02:49–03:08 | Chiếu ảnh 03–05. Đếm 40 REPORT, tách 37 mẫu warm và 3 mẫu cold. Dùng cột Init để nhận diện một lần khởi động lạnh của Ingest và hai lần của Normalizer. |
+| 03:08–03:15 | Chiếu ảnh 06. Xác nhận 20/20 lô thành công. Nhắc lại p95 đến Portal của lượt đối chiếu R1809 là 700 ms. |
+| 03:15–04:15 | Dùng minh chứng retry, DLQ, cảnh báo và SNS từ ca đã duyệt. Chú thích khoảng chờ đã cắt theo thời gian thực tế. |
+| 04:15–04:45 | Trình bày [kiểm tra truy cập](../2-auth-access-security/) khi thiếu xác thực REST hoặc vé WebSocket. Nêu các phần chưa xác minh. |
 
 Chỉ dùng dữ liệu thử. Che mật khẩu, JWT, vé, chuỗi truy vấn URL, định danh và nội dung khách hàng ở cả ảnh, log và video. Giữ video ngoài Git. Chỉ kết luận về hiệu năng sau khi đối chiếu mẫu thô, sai lệch và cấu hình thật.
