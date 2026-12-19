@@ -17,7 +17,7 @@ params:
 
 1. Trung Nam and each owner check resource names, ARNs, account, Region and shared use. Record **retain** or **delete** for each resource. For resources still in use, name the owner and record a review date.
 2. Save evidence within the **seven-day** retention period of the seven Log Groups in [section 5.3.7](../3-manual-deployment/7-monitoring-cloudtrail/). Record sanitized log excerpts, the time window and time zone, configuration and storage location. Reopen the evidence needed for the report, video and cost review.
-3. Once the team agrees to end the demo, Nhật Anh and Duy stop Simulator, webhook and test traffic. Hoài Nam reconciles the queue, DLQ, in-flight work and data to retain before stopping consumers. Duy and Vi coordinate CloudFront, WAF and OAC dependencies. Each API and Lambda owner confirms its log source has stopped. Keep monitoring active during this stage.
+3. Once the team agrees to end the demo, Nhật Anh and Duy stop Simulator, webhook and test traffic. Hoài Nam reconciles the queue, DLQ, in-flight work and data to retain before stopping consumers. Duy and Vĩ coordinate CloudFront, WAF and OAC dependencies. Each API and Lambda owner confirms its log source has stopped. Keep monitoring active during this stage.
 4. Once owners confirm evidence collection is complete, remove the **two Alarms → Metric Filter → seven Log Groups → SNS Topic**, in that order. The CloudTrail and log bucket owner sets a separate audit retention date.
 
 **R3 test data.** [R1812](../4-testing-demo/1-message-flow/) passed all 17 tests. The team saved screenshots before and after the single MF-06 retry. Keep all three conversations and six messages until the team separately approves their removal. Nhật Anh holds the creation journal and checks all nine keys before removal. Stop and reconcile any unexpected changes. After removal, check both the base tables and the first 50 conversations in Portal. Do not rerun MF-06.
@@ -35,24 +35,36 @@ Record the stop time, archive custodian and retention decision in `docs/CleanUp.
 
 ### Coordinate integrations and hosting cleanup
 
-These steps follow the workshop configuration. Wait for Hoài Nam to reconcile the queues before retiring WebSocket and outbound delivery. Duy and Vi still need to verify the live inventory and identify shared resources before cleanup.
+These steps follow the workshop configuration. Wait for Hoài Nam to reconcile the queues before retiring WebSocket and outbound delivery. Duy and Vĩ still need to verify the live inventory and identify shared resources before cleanup.
 
 | Owner | Prerequisites and sequence | Verification |
 | --- | --- | --- |
 | Nhật Anh and Duy | #15 replaced `index.html`, added 7 assets and reused 5 from #14. Retain all 12 assets from #14 for open tabs and rollback. No new AWS services were added. | On 19 December 2026, CloudFront passed 28/28 checks at each location. Verify all 13 files per release against the manifest. Inventory S3 object versions separately and count shared assets once. |
 | Duy | Preserve redacted Telegram webhook status. After the demo, stop new traffic, reconcile outstanding replies and remove the dedicated demo webhook. | Check webhook status with Duy, pending updates and Ingest logs. Reconcile each uncertain delivery. |
 | Duy and Hoài Nam | After closing Portal sessions, check active connections and sends. Retire dedicated WebSocket and outbound integrations, invoke permissions and resources before their tables. | Check the `prod` stage, `omni-ws-handler`, `omni-outbound-sender` and remaining DynamoDB writers. |
-| Duy and Vi | Save sanitized configuration and S3 version inventory. Stop the demo distribution before removing protection. Check associations with `omniinbox-prod-web-acl`, the REST origin and OAC. Remove dedicated resources only after all references are gone. | Verify distribution status, Web ACL and OAC associations. Inventory object versions and delete markers in `omniinbox-frontend-sydney-k7m2` before deciding whether to remove the bucket. |
+| Duy and Vĩ | Save sanitized configuration and S3 version inventory. Stop the demo distribution before removing protection. Check associations with `omniinbox-prod-web-acl`, the REST origin and OAC. Remove dedicated resources only after all references are gone. | Verify distribution status, Web ACL and OAC associations. Inventory object versions and delete markers in `omniinbox-frontend-sydney-k7m2` before deciding whether to remove the bucket. |
+
+### Log sources assigned to Duy
+
+Duy and Hoài Nam review the three sources below before handing them over to Trung Nam. Record sanitized settings, the last event time and the verification result. Duy suggests allowing **2–5 minutes** to observe late logs. If new events appear, retain the Log Group and recheck its source.
+
+| Source | Planned stopping point | Verification |
+|---|---|---|
+| Telegram and Ingest | Stop new updates from `/prod/webhook/telegram` before retiring the distribution. Reconcile pending updates and unfinished replies. | Check that sanitized `getWebhookInfo` shows an empty URL and zero pending updates, and that Ingest receives no new messages. Do not discard pending updates by default. |
+| `OmniInbox-WebSocket-API` · `zfvwpb2tz1/prod` | After Portal and Simulator sessions close, wait for Normalizer and API Handler to stop sending via `WS_ENDPOINT`. Match `$connect`, `$disconnect` and `$default` to `omni-ws-handler`. | Check the stage and integrations before retiring the Lambda. Review access logs, execution logs if present and Lambda logs. Review `ManageConnections` permissions with Vĩ. |
+| `omni-outbound-sender` | Wait until the final reply completes, CloudFront stops forwarding and REST stops invoking the function through `POST /messages/reply`. | Check the integration, invoke permissions and last Outbound log event before handing off the DynamoDB tables. |
+
+**Hosting.** The `OmniInbox-Manual` distribution (`E39MR637G1IOL4`) uses OAC for private S3 and routes `/prod/*` to REST. Review the WAF association with Vĩ after the distribution stops serving traffic. Consider removing the OAC only when no distribution references it. Inventory versions and delete markers in `omniinbox-frontend-sydney-k7m2` against the build list above. CloudFront Free remains a proposal. Duy reported WAF metrics in `us-east-1` with no separate logging destination.
 
 ### Retire the backend after stopping producers
 
-Hoài Nam checks the account, Region, `prod` stage and each ARN with Vi. Save stage settings, Lambda package hashes, sanitized logs and queue state first. Duy confirms the status of the webhook, WebSocket and outbound delivery. Set aside `SENDING` and `UNKNOWN` messages for a history check to avoid duplicate sends.
+Hoài Nam checks the account, Region, `prod` stage and each ARN with Vĩ. Save stage settings, Lambda package hashes, sanitized logs and queue state first. Duy confirms the status of the webhook, WebSocket and outbound delivery. Set aside `SENDING` and `UNKNOWN` messages for a history check to avoid duplicate sends.
 
 1. **Check the queues.** In SQS, sample visible, delayed and in-flight counts and message age several times. Reconcile batch logs and individual failures. If work remains, pause to agree on its disposition before the four-day source queue or 14-day DLQ retention expires. Keep required consumers running until processing finishes. Leave purge and redrive to a separate decision.
 2. **Remove the Event Source Mapping.** Once the queue contents are accounted for, stop polling and wait for `Disabled`. Wait for existing invocations to finish before removing the mapping. Check both the SQS source and the `omni-message-normalizer` target.
 3. **Retire REST and Lambda.** Once Duy confirms CloudFront has stopped using the origin, check domain mappings and other stages. Remove only dedicated demo resources. After all triggers and callers stop, check and remove `omni-api-handler`, `omni-message-normalizer` and `omni-webhook-ingest`. Review remaining aliases, versions and invoke permissions. Retain roles still in use.
 4. **Remove the queues.** Confirm retries and message moves have ended. Remove `omni-inbound-queue` first. Remove `omni-inbound-dlq` only after handling or preserving every failed record and clearing all source queue references. Look up both names in SQS again.
-5. **Retire DynamoDB and check backups.** Wait for every writer to stop, including WebSocket and outbound delivery. Check PITR, AWS Backup, exports, cross-Region copies and restore capability with Vi before deletion. Retain any table with unresolved questions. For approved tables, remove them in sequence from `OmniWSConnections` → `OmniIdempotency` → `OmniMessages` → `OmniConversations`. Check the `gsi-all-by-time` GSI with its parent table. Record retention deadlines and charges for each remaining copy.
+5. **Retire DynamoDB and check backups.** Wait for every writer to stop, including WebSocket and outbound delivery. Check PITR, AWS Backup, exports, cross-Region copies and restore capability with Vĩ before deletion. Retain any table with unresolved questions. For approved tables, remove them in sequence from `OmniWSConnections` → `OmniIdempotency` → `OmniMessages` → `OmniConversations`. Check the `gsi-all-by-time` GSI with its parent table. Record retention deadlines and charges for each remaining copy.
 
 Once logging sources stop and evidence is preserved, continue to part 2.
 
@@ -88,17 +100,28 @@ Apply both steps below to each row in Sydney.
 
 Trung Nam records each resource decision in `docs/CleanUp.md` and the linked inventories. Duy confirms that writers have stopped. Hoài Nam verifies queues, tables and backups. Nhật Anh checks that the team can reopen the required release archives.
 
-### Resources assigned to Vi
+### Vĩ’s inventory and retention decisions
 
-Vi compiled this inventory from the deployment records. Verify the account and ARNs before cleanup. Regional resources are in Sydney (`ap-southeast-2`). Select **Global** (`us-east-1`) for the CloudFront Web ACL. This sequence covers Vi’s resources only. Retain resources with active dependencies or retention requirements and record a review date.
+Vĩ reported the following Sydney configuration on 19 December 2026. **Retain** shared resources and those with unresolved dependencies.
 
-1. **AWS WAF.** Work with Duy to save the configuration of `omniinbox-prod-web-acl` and its rules `omniinbox-rate-limit-ip` and `AWS-AWSManagedRulesCommonRuleSet`. Once the demo distribution has stopped serving traffic, disassociate the Web ACL from CloudFront. Check for other associations before deleting it. Check the Global Web ACL list again.
-2. **Amazon Cognito.** Close Portal sessions and retire dependent API Gateway and Lambda resources first. Check User Pool `omniinbox-agent-pool`, App Client `omniinbox-web-client` and the two test users. Save sanitized sign-in and authorization settings. Remove only approved test users and the App Client. Delete the pool only if dedicated to the demo. Check the pool list and retained clients.
-3. **SSM Parameter Store.** Wait until Lambda, CloudFront and the Telegram webhook no longer use the parameters. Review `/omniinbox/prod/webhook_secret`, `/omniinbox/prod/origin_verify_secret` and `/omniinbox/prod/telegram_bot_token` with Duy. Record names and consumers only. Look up each path after removing approved parameters.
-4. **AWS CloudTrail.** Keep `omniinbox-prod-trail` active during the preceding steps. Near the end, verify the trail scope, delivery of the final event to S3, archive readability and audit retention deadline. Remove the dedicated trail only after approval and check the trail list.
-5. **Amazon S3.** Deleting a trail leaves its logs in S3. Match `aws-cloudtrail-logs-<ACCOUNT_ID>-c61a9bdc` against the saved destination. Retire a dedicated bucket only after retention expires and all writers stop. Inventory objects, versions and delete markers before removal. Verify the bucket is gone or document the retention deadline for remaining data. [CloudTrail guidance](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-delete-trails-console.html)
-6. **IAM.** Save the role and policy mappings below. After the last dependency retires, remove inline policies from approved dedicated roles, detach managed policies and delete those roles. Check whether other API Gateway deployments use `omni-apigw-cloudwatch-role`. Only detach the AWS managed policy `AmazonAPIGatewayPushToCloudWatchLogs`. Recheck the roles and permissions of retained services.
-7. **AWS Budgets.** The proposed budget is **USD 10 per month**. Creation remains unconfirmed. After reconciling final charges in Billing, check the Budgets list. If a dedicated budget exists and removal is approved, save the alert settings, delete the budget and verify removal. Otherwise record the finding.
+1. **AWS WAF · Global (`us-east-1`).** Web ACL `omniinbox-prod-web-acl` contains `omniinbox-rate-limit-ip` and `AWS-AWSManagedRulesCommonRuleSet`. Save rule order, actions and sanitized metrics. Vĩ confirmed the CloudFront association but lacked permission to list Amplify associations. **Retain the Web ACL** until both are verified. Removing the CloudFront association alone does not establish exclusive use. Keep the AWS managed rule group.
+2. **Cognito.** Both test users were `Confirmed`. Save sanitized sign-in and authorization evidence. After Portal sessions close, check users, App Client `omniinbox-web-client`, callbacks and integrations. Check authorizers, Lambda, domains and deletion protection before considering User Pool `omniinbox-agent-pool`. Recheck Users, App Clients and User Pools.
+3. **SSM Parameter Store.** Record only names and consumers under `/omniinbox/prod/`. Retain `webhook_secret` until both the webhook and Ingest stop. Retain `origin_verify_secret` until the origin configuration is retired and Ingest, API and Outbound no longer use it. Retain `telegram_bot_token` until the webhook and Outbound stop. Duy checks whether the bot is shared. Verify each path with Vĩ.
+4. **IAM.** Each of the five Lambda roles below has its listed inline policy and `AWSLambdaBasicExecutionRole`. Save sanitized trust policies and attachments. Review dedicated roles only after all Lambda versions and services release them. **Keep `omni-apigw-cloudwatch-role` and its `AmazonAPIGatewayPushToCloudWatchLogs` attachment** because API Gateway Settings references the role at account and Region level in Sydney. Verify the ARN in Settings. Keep AWS managed policies.
+5. **CloudTrail and audit S3.** The multi-region `omniinbox-prod-trail` had Sydney as its home Region and was `Logging` at handoff. Keep it active until late in the proposed sequence. Verify final event delivery to S3, other writers and archive readability. [Deleting a trail leaves logs in S3](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-delete-trails-console.html). **Retain** `aws-cloudtrail-logs-<ACCOUNT_ID>-c61a9bdc` until the audit review. No Lifecycle rule was configured. Versioning and Object Lock were off. Review shared prefixes, copies, older versions, delete markers and incomplete multipart uploads.
+6. **AWS Budgets.** Vĩ confirmed creation of `OmniInbox-Monthly-Budget` on 19 December 2026. The **USD 10 monthly** budget tracks actual costs across the account, excluding credits. The recipient email was verified. Alerts use 80% (USD 8) and 100% (USD 10) thresholds. No Budget Actions stop services automatically. Retain this budget through final reconciliation. **Leave the account’s `My-200$-budget` (USD 200) unchanged.** Verify both names in Budgets.
+
+**Proposed review milestones.** T0 is a hypothetical date after the demo, grading and rollback window. This plan schedules no deletions.
+
+| Milestone | Review |
+|---|---|
+| Before T0 | Save evidence within the seven-day log retention period and record costs by day, service and Region. |
+| T0 + 24 and 48 hours | Vĩ and Trung Nam review Bills and Cost Explorer if enabled. Separate late postings from new usage. |
+| T0 + 7 days | Hoài Nam and Vĩ review demo backups, exports and recovery needs. |
+| T0 + 30 days | Vĩ reviews audit retention, remaining writers and any extension requirements. |
+| Final bill | Separate demo costs, intentionally retained resources and unrelated account usage. Check subsequent bills if archives remain. |
+
+### Roles and policies
 
 | IAM Role | Policy |
 | --- | --- |
@@ -111,6 +134,6 @@ Vi compiled this inventory from the deployment records. Verify the account and A
 
 ### Post-cleanup checks
 
-After cleanup, Trung Nam reconciles each name/ARN in the service console against the handoff inventory and tagged resources in Resource Groups/Tag Editor. Record **deleted**, **retain until…** or **still present**, with verification time, reviewer and evidence link. When Billing updates, Vi checks new charges by service and usage period. Record CDK environment cleanup separately in section 5.7.3.
+After cleanup, Trung Nam reconciles each name/ARN in the service console against the handoff inventory and tagged resources in Resource Groups/Tag Editor. Record **deleted**, **retain until…** or **still present**, with verification time, reviewer and evidence link. When Billing updates, Vĩ checks new charges by service and usage period. Record CDK environment cleanup separately in section 5.7.3.
 
 Deleting a Log Group permanently deletes its stored log events. Deleting an SNS Topic also deletes its subscriptions. [AWS CloudWatch Logs](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DeleteLogGroup.html) · [Amazon SNS](https://docs.aws.amazon.com/sns/latest/api/API_DeleteTopic.html)
