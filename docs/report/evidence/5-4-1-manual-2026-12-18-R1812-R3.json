@@ -1,0 +1,191 @@
+{
+  "run": "R1812",
+  "environment": "manual-demo",
+  "region": "ap-southeast-2",
+  "channel": "webchat",
+  "frontend": "7c272abbc822b615d032222dd658bf69f4382d75",
+  "e2eAwsTree": "db8e153c922653045e5daf44c65cf85c554b6d3c",
+  "normalizedManifestSha256": "766a93aab5ef830d7630e4bbadb508c0660cff709cc3e29b551cecfa9ee1a8ea",
+  "playwrightRuns": [
+    {
+      "id": "R1812",
+      "mode": "http",
+      "digest": "766a93aab5ef830d7630e4bbadb508c0660cff709cc3e29b551cecfa9ee1a8ea",
+      "at": 1797612297403,
+      "status": "passed",
+      "results": [
+        {
+          "title": "MF-11 SENDING chỉ đồng bộ, không gửi lại",
+          "status": "passed",
+          "duration": 12335
+        }
+      ]
+    },
+    {
+      "id": "R1812",
+      "mode": "http",
+      "digest": "766a93aab5ef830d7630e4bbadb508c0660cff709cc3e29b551cecfa9ee1a8ea",
+      "at": 1797612365771,
+      "status": "passed",
+      "results": [
+        {
+          "title": "MF-11 UNKNOWN chỉ đồng bộ, không gửi lại",
+          "status": "passed",
+          "duration": 11777
+        }
+      ]
+    },
+    {
+      "id": "R1812",
+      "mode": "http",
+      "digest": "766a93aab5ef830d7630e4bbadb508c0660cff709cc3e29b551cecfa9ee1a8ea",
+      "at": 1797613041628,
+      "status": "passed",
+      "results": [
+        {
+          "title": "MF-06 retry đúng một tin FAILED đã chuẩn bị",
+          "status": "passed",
+          "duration": 14766
+        }
+      ]
+    }
+  ],
+  "portalAfterMF11BeforeRetry": {
+    "purpose": "Read-only Portal screenshots taken after the two Playwright tests. Counts apply only to this separate session.",
+    "reply": 0,
+    "patch": 0,
+    "blocked": 0,
+    "captures": [
+      {
+        "state": "SENDING",
+        "taken": "2026-12-18T16:51:58.073Z",
+        "file": "11-sending.png",
+        "historyHTTP": 200,
+        "messages": 2,
+        "outbound": 1,
+        "originalMessageIdMatched": true,
+        "bubbles": 1,
+        "unread": 1,
+        "status": "OPEN",
+        "unassigned": true,
+        "previewMatched": true,
+        "retryButtons": 0,
+        "syncButtons": 0,
+        "sha256": "9d2d5c0a34fa6377bf1fcb04f299fda91d2a5620d6ebc60235a50e5fd1d70ae5"
+      },
+      {
+        "state": "UNKNOWN",
+        "taken": "2026-12-18T16:52:00.299Z",
+        "file": "11-unknown.png",
+        "historyHTTP": 200,
+        "messages": 2,
+        "outbound": 1,
+        "originalMessageIdMatched": true,
+        "bubbles": 1,
+        "unread": 1,
+        "status": "OPEN",
+        "unassigned": true,
+        "previewMatched": true,
+        "retryButtons": 0,
+        "syncButtons": 1,
+        "sha256": "ff964f168d693f0f0e0c90a4f3ff92f876baa9fad1579015793b447a7600ee8a"
+      },
+      {
+        "state": "FAILED",
+        "taken": "2026-12-18T16:52:01.978Z",
+        "file": "06-failed-before-retry.png",
+        "historyHTTP": 200,
+        "messages": 2,
+        "outbound": 1,
+        "originalMessageIdMatched": true,
+        "bubbles": 1,
+        "unread": 1,
+        "status": "OPEN",
+        "unassigned": true,
+        "previewMatched": true,
+        "retryButtons": 1,
+        "syncButtons": 0,
+        "sha256": "90ddff5a69bb01fca68a176bf3408d2059ade56a26844fe0dde6ba8623d4a481"
+      }
+    ]
+  },
+  "mf06Precheck": {
+    "at": "2026-12-18T16:56:51.932Z",
+    "state": "OPEN",
+    "version": 1,
+    "unread": 1,
+    "unassigned": true,
+    "firstPageMatches": 3,
+    "qaPreview": true,
+    "portalConnected": true
+  },
+  "mf06IndependentPortalWebSocket": {
+    "at": "2026-12-18T16:57:17.765Z",
+    "event": "OUTBOUND_MESSAGE",
+    "socket": "portal",
+    "sameConversation": true,
+    "originalMessageIdMatched": true,
+    "webchat": true,
+    "outbound": true,
+    "state": "SENT",
+    "conversationStatus": "IN_PROGRESS",
+    "version": 3,
+    "unread": 0,
+    "agentAMatched": true,
+    "matchingConversationEvents": 1,
+    "observationAfterFrameMs": 2400,
+    "network": {
+      "reply": 0,
+      "patch": 0,
+      "blocked": 0
+    }
+  },
+  "portalAfterMF06": {
+    "purpose": "Read-only Portal screenshots taken after the single MF-06 retry. Counts apply only to this separate session.",
+    "reply": 0,
+    "patch": 0,
+    "blocked": 0,
+    "captures": [
+      {
+        "state": "SENT",
+        "taken": "2026-12-18T16:59:23.926Z",
+        "file": "06-sent-after-retry.png",
+        "historyHTTP": 200,
+        "messages": 2,
+        "outbound": 1,
+        "originalMessageIdMatched": true,
+        "bubbles": 1,
+        "unread": 0,
+        "status": "IN_PROGRESS",
+        "assignedToAgentA": true,
+        "version": 3,
+        "previewMatched": true,
+        "retryButtons": 0,
+        "syncButtons": 0,
+        "sha256": "ad69cdd4413859fd8cbee1f484c0f5da2ee4a38c65ff0f4ffdf756f5c17af81f"
+      }
+    ]
+  },
+  "dynamoDB": {
+    "source": "Sanitized summary of R3 verification in Sydney CloudShell, not a raw DynamoDB export",
+    "region": "ap-southeast-2",
+    "verifiedBeforeUtc": "2026-12-18T16:56:06.463Z",
+    "retriedAtUtc": "2026-12-18T16:57:21.211Z",
+    "postUtc": "2026-12-18T16:57:58.393Z",
+    "readOnlyRecheckUtc": "2026-12-18T16:59:45.369Z",
+    "postClassification": "SENT",
+    "sameNineKeys": true,
+    "conversations": 3,
+    "messages": 6,
+    "otherTwoFixturesUnchanged": true,
+    "originalMessageIdMatched": true,
+    "outbound": "SENT",
+    "conversation": {
+      "status": "IN_PROGRESS",
+      "assignedToAgentA": true,
+      "version": 3,
+      "unreadCount": 0
+    },
+    "removeIntent": false
+  }
+}

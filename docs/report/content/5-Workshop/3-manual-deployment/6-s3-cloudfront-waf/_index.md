@@ -188,7 +188,7 @@ This exercise uses a distribution with no web ACL attached. If a web ACL name ap
 
 3. Keep the default action for each rule in the group. Choose **Add rule** in the lower right.
 
-   The group includes `NoUserAgent_HEADER`, which blocks requests without a `User-Agent` header. You will test this behavior in part 6.
+   To match Sydney on 19 December 2026, edit **Core rule set** in the web ACL. Under individual rule action overrides, set only `NoUserAgent_HEADER` to **Count** so Telegram can deliver webhooks without a `User-Agent`. Keep `SizeRestrictions_QUERYSTRING` on **Block** and retain the IP rate limit. Leave out the separate rule blocking missing user agents.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-managed-inspection.png" alt="The Add rules panel showing Core rule set, the default version, All requests and the Add rule button" >}}
 
@@ -358,64 +358,22 @@ Requests to the API and Telegram webhook can contain tokens in the `Authorizatio
 
 ### 6. Compare an allowed request and a blocked request (E03)
 
-Send two requests for `index.html` on the same distribution. The first includes the `User-Agent` header. The second omits it to test `NoUserAgent_HEADER` in **Core rule set**.
+On your test distribution, send two GET requests to the same file with the same `User-Agent`. Replace the example domain with your CloudFront domain. The ASCII query after `?` includes `q=`.
 
-#### Open the OmniInbox home page through CloudFront
+```powershell
+$url = 'https://YOUR-DISTRIBUTION.cloudfront.net/index.html'
+foreach ($size in 12, 2049) {
+    $query = 'q=' + ('a' * ($size - 2))
+    Get-Date -Format o
+    curl.exe -sS -o NUL -A "OmniInbox-E03" -w "$size bytes HTTP %{http_code}\n" "${url}?${query}"
+}
+```
 
-1. In the distribution’s **Details** panel, copy **Distribution domain name**. Paste the domain into your browser’s address bar and press **Enter**.
+Expect **12 bytes → HTTP 200** and **2,049 bytes → HTTP 403**. If results differ, check the domain, web ACL association and `SizeRestrictions_QUERYSTRING` action. Confirm the rule and timestamp before attributing a block to WAF.
 
-2. Check that the OmniInbox home page opens. In the screenshot, **Đăng nhập Portal** appears in the upper right. You can run this test without signing in.
+Vi’s original screenshot below used a missing `User-Agent`. With the current Count override, use query length for E03.
 
-   {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-portal-check.png" alt="The OmniInbox home page with the Đăng nhập Portal button on the CloudFront domain" >}}
-
-#### Send two requests for the same file on CloudFront
-
-1. Press **Windows + S** and enter `PowerShell` in the search box.
-
-2. Under **Best match**, choose **Windows PowerShell**. Wait for the command prompt to appear.
-
-   {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-powershell-open.png" alt="Windows PowerShell under Best match in Windows Search" >}}
-
-3. Choose the copy icon on the code block below. In PowerShell, press **Ctrl + V** to paste the entire block, then press **Enter**.
-
-   ```powershell
-   & {
-       $domain = (Read-Host "CloudFront domain (dxxxx.cloudfront.net)").Trim()
-       if ($domain -notmatch '^[a-z0-9-]+\.cloudfront\.net$') {
-           throw "Enter only the distribution domain, without https:// or a path."
-       }
-       $url = "https://$domain/index.html"
-       Get-Date -Format o
-       Write-Output "Normal"
-       curl.exe -sS -D - -o NUL "$url" |
-           Where-Object { $_ -match '^(HTTP/|x-amz-cf-id:)' }
-       Write-Output "No User-Agent"
-       curl.exe -sS -D - -o NUL -H "User-Agent:" "$url" |
-           Where-Object { $_ -match '^(HTTP/|x-amz-cf-id:)' }
-   }
-   ```
-
-4. Wait for the **CloudFront domain (dxxxx.cloudfront.net)** prompt.
-
-   {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-powershell-domain.png" alt="PowerShell waiting for the CloudFront domain after running the script" >}}
-
-5. Copy the hostname you saved in part 1. Use only the portion ending in `.cloudfront.net`, without `https://` or a path. Paste it at the prompt and press **Enter**.
-
-#### Check the PowerShell results
-
-1. Find **Normal** and check for **200 OK** on the next line. This indicates that CloudFront returned `index.html`.
-
-2. Find **No User-Agent** and check for **403 Forbidden** on the next line. This is the expected response when AWS WAF blocks the request without the `User-Agent` header.
-
-   {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-07-e03-http.png" alt="PowerShell showing 200 OK for Normal and 403 Forbidden for No User-Agent" >}}
-
-3. Record the date, time and UTC offset directly above **Normal**. Keep the PowerShell output for comparison with the CloudWatch graph.
-
-If your results differ from the screenshot, check the following settings before running the commands again.
-
-- **Both requests return 403.** Check that `index.html` is at the root of the S3 bucket. Review the CloudFront read permission in the bucket policy and the Origin Access Control (OAC) settings at the start of section **5.3.6**.
-
-- **Both requests return 200.** Compare the hostname with **Distribution domain name**. Verify the association on the **Security** tab and check that `NoUserAgent_HEADER` in **Core rule set** uses **Block**. If you just saved the settings, wait a few minutes and try again.
+{{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-07-e03-http.png" alt="PowerShell showing 200 OK for Normal and 403 Forbidden for No User-Agent" >}}
 
 #### Find the AWS WAF metrics in CloudWatch
 
@@ -451,21 +409,15 @@ If either row is missing, check that the Region is **N. Virginia** and that Powe
 
 3. Above the graph, select a time range that includes your test. Check the time zone beside **Custom**. If it shows **UTC timezone**, convert your PowerShell timestamp to UTC before comparing the results.
 
-   For example, the PowerShell screenshot shows a `+07:00` offset. Subtract seven hours from `13:55:54` to get `06:55:54 UTC` on the same day.
+   For example, 09:30 in Vietnam corresponds to 02:30 UTC on the same day.
 
-4. On the **BlockedRequests** graph, hover over the point closest to your test time. Read the number of requests blocked by **Core rule set** during that minute. The example shows **1** block around **06:55 UTC**.
+4. Match **BlockedRequests** to the test minute. Check the `SizeRestrictions_QUERYSTRING` rule and `SizeRestrictions_QueryString` label. ALL, group, rule and label can reflect the same request. Do not add their counts.
 
-   {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-cw-period.png" alt="BlockedRequests at 1 around 06:55 UTC with Sum and 1 minute selected for both rows" >}}
+On 19 December 2026 (UTC+7), the 09:26 screenshots cover the three-rule web ACL. At 09:30, after removing the custom rule, the team repeated the test with two rules and again observed 200/403 and one CloudWatch block. No separate screenshots were taken for the second run. [E03 and Telegram evidence](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/49b9341f83b828a36ffd2dec39b110954646d7e8/docs/report/evidence/5-3-5-manual-2026-12-19-E03-Telegram.md)
 
-5. Save the PowerShell output and CloudWatch graph screenshots for section **5.4.2**. Check all three results for **E03**.
+The following graph illustrates Vi’s earlier test at 06:55 UTC.
 
-   - The normal request returns **200 OK**.
-
-   - The request without `User-Agent` returns **403 Forbidden**.
-
-   - The `BlockedRequests` metric for **Core rule set** records a block during the same time window.
-
-   The graph identifies the rule group. If several people share the application, run the test during a quiet period so you can compare the results more easily.
+{{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-cw-period.png" alt="BlockedRequests at 1 around 06:55 UTC with Sum and 1 minute selected for both rows" >}}
 
 #### Prepare for the security checks in section 5.4.2
 

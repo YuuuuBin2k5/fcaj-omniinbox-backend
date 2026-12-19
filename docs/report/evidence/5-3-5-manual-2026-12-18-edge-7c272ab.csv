@@ -1,0 +1,22 @@
+test,utc,step,method,target,http,isJson,noStore,noAge,cache,requestHash12,version,status,unread
+E01,2026-12-18T14:11:28.935+00:00,direct_s3,GET,S3,403,False,,True,,50ee35149bae,,,
+E02,2026-12-18T14:11:29.491+00:00,anonymous_1,GET,CloudFront,401,True,,True,Error from cloudfront,6c4b51194698,,,
+E02,2026-12-18T14:11:29.731+00:00,anonymous_2,GET,CloudFront,401,True,,True,Error from cloudfront,a6bcb4854b80,,,
+E01/E03,2026-12-18T14:11:30.415+00:00,with_user_agent,GET,CloudFront,200,False,,True,RefreshHit from cloudfront,abd567092e2a,,,
+E03,2026-12-18T14:11:30.524+00:00,without_user_agent,GET,CloudFront,403,False,,True,Error from cloudfront,4668ba2d2519,,,
+E05,2026-12-18T14:15:12.144Z,A_initial,GET,CloudFront,200,True,True,True,Miss from cloudfront,e1f51a8f2362,,,
+E04,2026-12-18T14:15:12.682Z,CF_before,GET,CloudFront,200,True,True,True,Miss from cloudfront,ca616686d726,,,
+E04,2026-12-18T14:15:13.229Z,direct_without_header,GET,REST origin,403,True,True,True,,554a2191c0d1,,,
+E04,2026-12-18T14:15:13.419Z,CF_after,GET,CloudFront,200,True,True,True,Miss from cloudfront,f51026bb6025,,,
+E05,2026-12-18T14:15:17.258Z,B_initial,GET,CloudFront,200,True,True,True,Miss from cloudfront,4ceb3aa0dd13,,,
+E05,2026-12-18T14:15:19.389Z,tab_B_to_A,GET,CloudFront,200,True,True,True,Miss from cloudfront,423b36676298,3,IN_PROGRESS,0
+E05,2026-12-18T14:15:20.626Z,A_precheck,GET,CloudFront,200,True,True,True,Miss from cloudfront,de6d8399cb42,3,IN_PROGRESS,0
+E05,2026-12-18T14:15:20.922Z,A_update,PATCH,CloudFront,200,True,True,True,Miss from cloudfront,75cff612b1dc,4,RESOLVED,0
+E05,2026-12-18T14:15:22.456Z,tab_A_to_B_first_read,GET,CloudFront,200,True,True,True,Miss from cloudfront,146a15452da4,4,RESOLVED,0
+E05,2026-12-18T14:15:23.323Z,A_read_after,GET,CloudFront,200,True,True,True,Miss from cloudfront,e459ad0e7865,4,RESOLVED,0
+E05,2026-12-18T14:15:24.496Z,B_reload_after,GET,CloudFront,200,True,True,True,Miss from cloudfront,b836b9066b3e,4,RESOLVED,0
+E05,2026-12-18T14:15:25.106Z,A_restore_precheck,GET,CloudFront,200,True,True,True,Miss from cloudfront,d9aea2cd2ec0,4,RESOLVED,0
+E05,2026-12-18T14:15:25.298Z,A_restore,PATCH,CloudFront,200,True,True,True,Miss from cloudfront,572b4ba99eba,5,IN_PROGRESS,0
+E05,2026-12-18T14:15:25.723Z,B_first_after_restore,GET,CloudFront,200,True,True,True,Miss from cloudfront,eec3d3aeb093,5,IN_PROGRESS,0
+E05,2026-12-18T14:15:27.286Z,A_reload_restored,GET,CloudFront,200,True,True,True,Miss from cloudfront,69fcde011926,5,IN_PROGRESS,0
+E05,2026-12-18T14:15:28.527Z,B_reload_restored,GET,CloudFront,200,True,True,True,Miss from cloudfront,33d11978eb80,5,IN_PROGRESS,0

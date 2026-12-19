@@ -1,0 +1,64 @@
+{
+  "environment": "manual-demo",
+  "region": "ap-southeast-2",
+  "frontend": "ccd188e65f01f2bfce17842be4352dd06643ae3c",
+  "checkedLocalMinute": "2026-12-19T07:57+07:00",
+  "bundles": {
+    "production": {
+      "commit": "ccd188e65f01f2bfce17842be4352dd06643ae3c",
+      "archive": "frontend-ccd188e.zip",
+      "archiveSha256": "8ee06e053ab4f00ff66641dd237b1517b28a915d4ab8ef457302b6dfda1eb110",
+      "indexSha256": "c21669e53ce5528bca91ad1adff7ff8edf4732fda2aaa84f32c07c9b57ab5ae6",
+      "verifiedFiles": 13
+    },
+    "rollback": {
+      "commit": "7c272abbc822b615d032222dd658bf69f4382d75",
+      "archive": "rollback-7c272ab.zip",
+      "archiveSha256": "ea63ee189b09699b270d43f0257ebb641dc29a4170f2d1b116e2bb391eff674b",
+      "indexSha256": "3571f4936bc759fc838dfb5e0c90d2692d18fb657bb9458c920fcb02f708fc58",
+      "verifiedFiles": 13
+    }
+  },
+  "offline": {
+    "unit_pass": 102,
+    "mock_playwright_pass": 34,
+    "aws_guards_pass": 9,
+    "aws_offline_playwright_pass": 17,
+    "identical_rebuild_files": {
+      "candidate": 13,
+      "baseline": 13
+    }
+  },
+  "s3": {
+    "previousFilesBackedUpWithMetadata": 13,
+    "newAssets": 7,
+    "sharedAssets": 5,
+    "oldAssetsRetained": 12,
+    "htmlLast": true
+  },
+  "cloudFront": {
+    "invalidation": "Completed",
+    "paths": [
+      "/",
+      "/index.html"
+    ],
+    "sample": "Root, index.html and all 12 assets per requested encoding",
+    "checks": {
+      "SGN50-P4": {
+        "identityPass": 14,
+        "gzipPass": 14,
+        "cacheMismatch": 0
+      },
+      "SYD3-P3": {
+        "identityPass": 14,
+        "gzipPass": 14,
+        "cacheMismatch": 0
+      }
+    }
+  },
+  "chromium": {
+    "loginPage": "Loaded in a new context and on reload",
+    "jsErrors": 0
+  },
+  "scopeNote": "Static delivery and sign-in page only. E01–E05 were recorded separately on #14."
+}

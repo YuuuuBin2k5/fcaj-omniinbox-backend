@@ -188,7 +188,7 @@ Bài thực hành dùng distribution chưa gắn Web ACL. Nếu bạn thấy tê
 
 3. Giữ hành động mặc định của từng quy tắc trong nhóm. Chọn **Add rule** ở góc dưới bên phải.
 
-   Trong nhóm này, quy tắc `NoUserAgent_HEADER` chặn yêu cầu thiếu trường `User-Agent`. Bạn sẽ kiểm tra quy tắc này ở phần 6.
+   Để khớp cấu hình Sydney ngày 19/12/2026, mở nhóm **Core rule set** trong Web ACL. Trong phần ghi đè hành động từng rule, chọn **Count** riêng cho `NoUserAgent_HEADER` để Telegram gửi được webhook thiếu `User-Agent`. Giữ `SizeRestrictions_QUERYSTRING` ở **Block** và giữ giới hạn theo IP. Không cần thêm rule riêng chặn thiếu `User-Agent`.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-managed-inspection.png" alt="Khung Add rules hiển thị Core rule set, phiên bản Default, phạm vi All requests và nút Add rule" >}}
 
@@ -358,64 +358,22 @@ Yêu cầu đến API và webhook Telegram có thể chứa token trong các tr�
 
 ### 6. Kiểm tra một yêu cầu hợp lệ và một yêu cầu bị chặn (E03)
 
-Bạn sẽ gửi hai yêu cầu đến cùng một tệp `index.html` trên CloudFront. Yêu cầu đầu tiên có trường `User-Agent`. Yêu cầu thứ hai bỏ trường này để kiểm tra quy tắc `NoUserAgent_HEADER` trong nhóm **Core rule set**.
+Trên distribution thử nghiệm của nhóm, gửi hai yêu cầu GET tới cùng tệp với cùng `User-Agent`. Thay tên miền mẫu bằng tên miền CloudFront của bạn. Chuỗi ASCII sau dấu `?` gồm cả `q=`.
 
-#### Mở trang chủ OmniInbox qua CloudFront
+```powershell
+$url = 'https://YOUR-DISTRIBUTION.cloudfront.net/index.html'
+foreach ($size in 12, 2049) {
+    $query = 'q=' + ('a' * ($size - 2))
+    Get-Date -Format o
+    curl.exe -sS -o NUL -A "OmniInbox-E03" -w "$size bytes HTTP %{http_code}\n" "${url}?${query}"
+}
+```
 
-1. Trong khung **Details** của distribution, sao chép **Distribution domain name**. Dán tên miền vào thanh địa chỉ của trình duyệt rồi nhấn **Enter**.
+Kỳ vọng **12 byte → HTTP 200** và **2.049 byte → HTTP 403**. Nếu khác, kiểm tra tên miền, liên kết Web ACL và hành động của `SizeRestrictions_QUERYSTRING`. Chỉ kết luận WAF chặn khi đối chiếu được rule và thời gian.
 
-2. Kiểm tra trình duyệt mở được trang chủ OmniInbox. Trong ảnh, nút **Đăng nhập Portal** nằm ở góc trên bên phải. Bạn chưa cần đăng nhập để thực hiện phép thử này.
+Ảnh lưu từ bài thử ban đầu của Vĩ dùng yêu cầu thiếu `User-Agent`. Với cấu hình Count hiện tại, dùng độ dài query để nghiệm thu E03.
 
-   {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-portal-check.png" alt="Trang chủ OmniInbox hiển thị nút Đăng nhập Portal trên tên miền CloudFront" >}}
-
-#### Gửi hai yêu cầu đến cùng một tệp trên CloudFront
-
-1. Trên Windows, nhấn **Windows + S**. Nhập `PowerShell` vào ô tìm kiếm.
-
-2. Trong nhóm **Best match**, chọn **Windows PowerShell**. Đợi cửa sổ dòng lệnh hiển thị dấu nhắc.
-
-   {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-powershell-open.png" alt="Windows PowerShell trong nhóm Best match của Windows Search" >}}
-
-3. Bấm biểu tượng sao chép ở khối lệnh bên dưới. Trong PowerShell, nhấn **Ctrl + V** để dán toàn bộ khối lệnh rồi nhấn **Enter**.
-
-   ```powershell
-   & {
-       $domain = (Read-Host "CloudFront domain (dxxxx.cloudfront.net)").Trim()
-       if ($domain -notmatch '^[a-z0-9-]+\.cloudfront\.net$') {
-           throw "Enter only the distribution domain, without https:// or a path."
-       }
-       $url = "https://$domain/index.html"
-       Get-Date -Format o
-       Write-Output "Normal"
-       curl.exe -sS -D - -o NUL "$url" |
-           Where-Object { $_ -match '^(HTTP/|x-amz-cf-id:)' }
-       Write-Output "No User-Agent"
-       curl.exe -sS -D - -o NUL -H "User-Agent:" "$url" |
-           Where-Object { $_ -match '^(HTTP/|x-amz-cf-id:)' }
-   }
-   ```
-
-4. Đợi PowerShell hiển thị dòng **CloudFront domain (dxxxx.cloudfront.net)**.
-
-   {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-powershell-domain.png" alt="PowerShell chờ nhập tên miền CloudFront sau khi chạy khối lệnh" >}}
-
-5. Sao chép tên miền đã lưu ở phần 1. Chỉ lấy phần kết thúc bằng `.cloudfront.net`, bỏ `https://` và đường dẫn nếu có. Dán tên miền sau dấu nhắc rồi nhấn **Enter**.
-
-#### Kiểm tra kết quả trong PowerShell
-
-1. Tìm dòng **Normal**. Ngay bên dưới, kiểm tra mã **200 OK**. Kết quả này cho biết CloudFront đã trả về tệp `index.html`.
-
-2. Tìm dòng **No User-Agent**. Kiểm tra mã **403 Forbidden** ngay bên dưới. Đây là kết quả mong đợi khi AWS WAF chặn yêu cầu thiếu trường `User-Agent`.
-
-   {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-07-e03-http.png" alt="PowerShell hiển thị 200 OK cho Normal và 403 Forbidden cho No User-Agent" >}}
-
-3. Ghi lại ngày, giờ và múi giờ ở dòng ngay trên **Normal**. Giữ kết quả PowerShell để đối chiếu với biểu đồ CloudWatch.
-
-Nếu kết quả khác với ảnh, kiểm tra các thiết lập sau trước khi chạy lại lệnh.
-
-- **Cả hai yêu cầu đều trả về 403.** Kiểm tra tệp `index.html` có ở thư mục gốc của bucket S3 hay chưa. Đối chiếu quyền đọc của CloudFront trong bucket policy và cấu hình Origin Access Control (OAC) ở đầu mục **5.3.6**.
-
-- **Cả hai yêu cầu đều trả về 200.** Đối chiếu tên miền vừa nhập với **Distribution domain name**. Kiểm tra lại liên kết ở tab **Security** và hành động **Block** của `NoUserAgent_HEADER` trong **Core rule set**. Nếu vừa lưu cấu hình, đợi vài phút rồi thử lại.
+{{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-07-e03-http.png" alt="PowerShell hiển thị 200 OK cho Normal và 403 Forbidden cho No User-Agent" >}}
 
 #### Mở danh sách chỉ số AWS WAF trong CloudWatch
 
@@ -451,21 +409,15 @@ Nếu chưa thấy đủ hai dòng, kiểm tra vùng **N. Virginia** và kết q
 
 3. Phía trên biểu đồ, chọn khoảng thời gian bao gồm lần chạy lệnh của bạn. Kiểm tra múi giờ bên cạnh **Custom**. Nếu biểu đồ dùng **UTC timezone**, đổi thời gian trong PowerShell sang UTC trước khi đối chiếu.
 
-   Ví dụ, dòng thời gian trong ảnh PowerShell có đuôi `+07:00`. Trừ 7 giờ từ `13:55:54`, bạn được `06:55:54 UTC` cùng ngày.
+   Ví dụ, 09:30 tại Việt Nam tương ứng 02:30 UTC cùng ngày.
 
-4. Trên biểu đồ **BlockedRequests**, đưa con trỏ đến điểm dữ liệu gần thời gian bạn vừa ghi. Đọc số lượt chặn của nhóm **Core rule set** trong phút đó. Trong ảnh minh họa, nhóm này ghi nhận **1** lượt chặn gần **06:55 UTC**.
+4. Đối chiếu phút kiểm thử với **BlockedRequests**. Kiểm tra thêm rule `SizeRestrictions_QUERYSTRING` và nhãn `SizeRestrictions_QueryString`. Các số liệu ALL, nhóm rule, rule và nhãn có thể cùng phản ánh một yêu cầu. Không cộng chúng lại.
 
-   {{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-cw-period.png" alt="Biểu đồ BlockedRequests có một điểm ở mức 1 gần 06:55 UTC, cả hai dòng dùng Sum và 1 minute" >}}
+Ngày 19/12/2026 (UTC+7), ảnh lúc 09:26 ghi nhận Web ACL có ba rule. Lúc 09:30, sau khi bỏ rule tùy chỉnh, nhóm kiểm tra lại với hai rule và vẫn nhận 200/403 cùng một lượt chặn trong CloudWatch. Lượt sau không có ảnh riêng. [Biên bản E03 và Telegram](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/49b9341f83b828a36ffd2dec39b110954646d7e8/docs/report/evidence/5-3-5-manual-2026-12-19-E03-Telegram.md)
 
-5. Lưu ảnh kết quả PowerShell và biểu đồ CloudWatch để dùng ở mục **5.4.2**. Đối chiếu kết quả của bạn với ba dấu hiệu sau để xác nhận phép thử **E03** thành công.
+Ảnh dưới đây minh họa cách đọc biểu đồ từ bài thử cũ của Vĩ lúc 06:55 UTC.
 
-   - Yêu cầu thông thường trả về **200 OK**.
-
-   - Yêu cầu thiếu `User-Agent` trả về **403 Forbidden**.
-
-   - Chỉ số `BlockedRequests` của nhóm **Core rule set** ghi nhận lượt chặn trong cùng khoảng thời gian.
-
-   Biểu đồ cho biết nhóm quy tắc đã chặn yêu cầu. Để dễ đối chiếu khi có nhiều người cùng dùng ứng dụng, hãy thực hiện phép thử vào lúc ít lưu lượng.
+{{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-cw-period.png" alt="Biểu đồ BlockedRequests có một điểm ở mức 1 gần 06:55 UTC, cả hai dòng dùng Sum và 1 minute" >}}
 
 #### Chuẩn bị cho phần kiểm tra bảo mật ở mục 5.4.2
 

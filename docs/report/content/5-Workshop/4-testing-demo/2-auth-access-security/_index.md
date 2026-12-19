@@ -23,11 +23,11 @@ Verify edge security and authentication controls for OmniInbox in the `manual-de
 
 ## Test results
 
-| ID/scenario | Preconditions and input | Expected result | Actual result (17 Dec 2026) | Evidence |
+| ID/scenario | Preconditions and input | Expected result | Actual result | Evidence |
 | --- | --- | --- | --- | --- |
 | **E01 – Private S3 & OAC** | Direct S3 `GET` to `omniinbox-frontend-sydney-k7m2.../index.html` vs `GET https://dm57eupshw0mv.cloudfront.net/index.html` | Direct S3 `403 Forbidden`; CloudFront OAC `200 OK` | **Pass:** Direct S3 returned `HTTP/1.1 403 Forbidden`; CloudFront OAC returned `HTTP/1.1 200 OK` (`X-Cache: RefreshHit from cloudfront`) | `5-4-2/04-edge-e01-e02-e04-e05.png` |
 | **E02 – `/prod/*` routing via CloudFront** | `GET https://dm57eupshw0mv.cloudfront.net/prod/conversations` with a valid Cognito ID Token | `200 OK`, `Content-Type: application/json` | **Pass:** Returned `HTTP/1.1 200 OK`, `Content-Type: application/json` | `5-4-2/04-edge-e01-e02-e04-e05.png` |
-| **E03 – AWS WAF Block** | `GET https://dm57eupshw0mv.cloudfront.net/index.html` with vs without `User-Agent` (`NoUserAgent_HEADER` in `AWSManagedRulesCommonRuleSet`) | Normal `200 OK`; missing `User-Agent` blocked with `403 Forbidden` and recorded in `BlockedRequests` | **Pass** (verified in section 5.3.6 by Vi) | `5-3-6/waf-07-e03-http.png`, `5-3-6/waf-cw-period.png` |
+| **E03 – AWS WAF Block** | GET `/index.html` · same `User-Agent` · `SizeRestrictions_QUERYSTRING` | 12 B → 200 · 2049 B → 403 · CloudWatch `BlockedRequests` | **Pass** (19/12/2026) | [E03 and Telegram evidence](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/49b9341f83b828a36ffd2dec39b110954646d7e8/docs/report/evidence/5-3-5-manual-2026-12-19-E03-Telegram.md) |
 | **E04 – Direct API origin rejection** | `GET https://38524anc63.execute-api.ap-southeast-2.amazonaws.com/prod/conversations` with a valid Cognito ID Token but without `X-Omni-Origin-Verify` | `403 Forbidden`, `Cache-Control: no-store` | **Pass:** Returned `HTTP/1.1 403 Forbidden`, `Content-Type: application/json`, `Cache-Control: no-store` | `5-4-2/04-edge-e01-e02-e04-e05.png` |
 | **E05 – Uncached API & preserved JSON errors** | Call `GET /prod/conversations` with and without a token through CloudFront | Authenticated call uncached (`Miss from cloudfront`, `no-store`); unauthenticated call returns `401 Unauthorized` JSON, not `200` HTML | **Pass:** Authenticated call returned `Cache-Control: no-store`, `X-Cache: Miss from cloudfront`; unauthenticated call returned `HTTP/1.1 401 Unauthorized`, `Content-Type: application/json`, `X-Cache: Error from cloudfront` | `5-4-2/04-edge-e01-e02-e04-e05.png` |
 | **WS-01 – Connection without ticket** | `wscat -c wss://zfvwpb2tz1.execute-api.ap-southeast-2.amazonaws.com/prod` (no `?ticket=`) | Rejected with `401` | **Pass:** `Unexpected server response: 401` | `5-4-2/03-websocket-missing-ticket-401.png` |
@@ -39,7 +39,9 @@ Verify edge security and authentication controls for OmniInbox in the `manual-de
 
 ## Evidence and conclusion
 
-Screenshots from 17 December 2026 confirm that edge checks **E01, E02, E04, and E05** (together with **E03** in section 5.3.6) and the **WebSocket ticket** test suite (missing ticket, valid ticket + `PONG`, reused ticket, and expired ticket after 60 seconds) all passed against the Sydney deployment. Cognito tokens were entered securely without appearing in screenshots.
+**E03.** On 19 December 2026 (UTC+7), the 09:26 screenshots cover the three-rule web ACL. At 09:30, after removing the custom rule, the team repeated the test with two rules and again observed 200/403 and one CloudWatch block. No separate screenshots were taken for the second run.
+
+Screenshots from 17 December 2026 confirm that edge checks **E01, E02, E04, and E05** and the **WebSocket ticket** test suite (missing ticket, valid ticket + `PONG`, reused ticket, and expired ticket after 60 seconds) all passed against the Sydney deployment. Cognito tokens were entered securely without appearing in screenshots.
 
 ![E01, E02, E04, and E05 verification results in CloudShell on 17 December 2026](/images/5-Workshop/5-4-2/04-edge-e01-e02-e04-e05.png)
 
@@ -51,4 +53,4 @@ Screenshots from 17 December 2026 confirm that edge checks **E01, E02, E04, and 
 
 ## Actual issues and resolutions
 
-No security defects occurred during the E01–E05 and WebSocket ticket tests on 17 December 2026. All `401`/`403` responses in negative scenarios matched the intended protections.
+The 17 December checks covered E01, E02, E04, E05 and WebSocket tickets. The team repeated E03 on 19 December 2026. All `401`/`403` responses in negative scenarios matched the intended protections.
