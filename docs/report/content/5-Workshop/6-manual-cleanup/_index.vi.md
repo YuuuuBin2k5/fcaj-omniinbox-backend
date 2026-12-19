@@ -20,6 +20,8 @@ params:
 3. Sau khi nhóm chốt dừng demo, Nhật Anh và Duy ngừng Simulator, webhook và lưu lượng thử. Hoài Nam đối chiếu queue, DLQ, tác vụ đang xử lý và dữ liệu cần giữ trước khi dừng consumer. Duy và Vi phối hợp xử lý các liên kết CloudFront, WAF, OAC. Owner của từng API và Lambda xác nhận nguồn đã ngừng ghi. Giữ monitoring trong suốt bước này.
 4. Khi các owner xác nhận đã thu xong dữ liệu, xử lý lần lượt **hai Alarm → Metric Filter → bảy Log Group → SNS Topic**. Owner của CloudTrail và log bucket chốt thời hạn lưu audit riêng.
 
+**Dữ liệu QA R3.** Sau khi [R1812](../4-testing-demo/1-message-flow/) đạt 17/17, nhóm đã lưu ảnh trước và sau lần gửi lại duy nhất của MF-06. Giữ nguyên ba hội thoại và sáu tin nhắn cho đến khi nhóm duyệt việc thu hồi riêng. Nhật Anh giữ nhật ký tạo dữ liệu và đối chiếu đủ chín khóa trước khi thu hồi. Nếu có thay đổi ngoài dự kiến, hãy dừng để đối soát. Sau khi thu hồi, kiểm tra cả bảng gốc và 50 hội thoại đầu trên Portal. Không chạy lại MF-06.
+
 ### Bàn giao frontend trước khi dừng hosting
 
 Nhật Anh giữ bản build và minh chứng của môi trường Sydney. Giữ nguyên dữ liệu QA đang đối chiếu. Duy chỉ dọn hosting sau khi nhóm xác nhận đã hoàn tất QA, quay video, demo và chấm bài, đã xử lý các yêu cầu đang chạy và không còn cần khôi phục.
