@@ -38,7 +38,7 @@ npm run test:e2e -- performance.spec.js --workers=1
 
 ## 2. Prepare a Sydney run
 
-1. Match the CloudFront release to `build-manifest.json` as described in Section 5.3.5. Record the deployed frontend and Lambda revisions. The #7 rollback build lacks the #11 metrics panel. The `http` label only identifies the transport.
+1. Match the CloudFront release to `build-manifest.json` as described in Section 5.3.5. Record the deployed frontend and Lambda revisions. For R1809 and R1810 on #11, the team kept #7 for rollback. That build lacks the metrics panel. On 19 December 2026 the team deployed #15 (`ccd188e`) and retained #14 (`7c272ab`) for rollback. The measurements below remain those of #11. The `http` label only identifies the transport.
 2. Confirm E01–E05 and verify two-way WebChat using [MF-03 in Section 5.4.1](../1-message-flow/). Send test data only during the agreed window. Check `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. Ask the owner to confirm `ALLOW_SIMULATOR=true` for the run. Record the original setting.
 3. Use two independent browser profiles on the same computer so both sessions share a clock. Follow the MF-03 convention. **A receives in Portal and B sends from Simulator**. The [frontend guide](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) labels the tabs in the opposite order. Name each export by role.
 4. Assign a run ID. Record start and end times with the time zone, environment, browser, network, tab count, concurrent senders, channel, message size, sending interval, planned attempts and observation window after the final send. Choose a quiet period so you can identify the test traffic.
