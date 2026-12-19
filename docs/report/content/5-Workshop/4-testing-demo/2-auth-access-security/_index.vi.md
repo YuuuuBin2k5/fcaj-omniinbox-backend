@@ -23,11 +23,11 @@ Xác minh các lớp bảo mật biên và xác thực của OmniInbox trên mô
 
 ## Kết quả kiểm thử
 
-| Mã/kịch bản | Điều kiện và đầu vào | Kết quả mong đợi | Kết quả thực tế (17/12/2026) | Minh chứng |
+| Mã/kịch bản | Điều kiện và đầu vào | Kết quả mong đợi | Kết quả thực tế | Minh chứng |
 | --- | --- | --- | --- | --- |
 | **E01 – S3 riêng tư & OAC** | `GET` trực tiếp URL S3 `omniinbox-frontend-sydney-k7m2.../index.html` vs `GET https://dm57eupshw0mv.cloudfront.net/index.html` | S3 trực tiếp `403 Forbidden`; CloudFront OAC `200 OK` | **Đạt:** Direct S3 trả `HTTP/1.1 403 Forbidden`; CloudFront OAC trả `HTTP/1.1 200 OK` (`X-Cache: RefreshHit from cloudfront`) | `5-4-2/04-edge-e01-e02-e04-e05.png` |
 | **E02 – Routing `/prod/*` qua CloudFront** | `GET https://dm57eupshw0mv.cloudfront.net/prod/conversations` kèm Cognito ID Token hợp lệ | `200 OK`, `Content-Type: application/json` | **Đạt:** Trả `HTTP/1.1 200 OK`, `Content-Type: application/json` | `5-4-2/04-edge-e01-e02-e04-e05.png` |
-| **E03 – AWS WAF Block** | `GET https://dm57eupshw0mv.cloudfront.net/index.html` có `User-Agent` vs bỏ `User-Agent` (quy tắc `NoUserAgent_HEADER` trong `AWSManagedRulesCommonRuleSet`) | Hợp lệ `200 OK`; thiếu `User-Agent` bị chặn `403 Forbidden` và ghi nhận trên `BlockedRequests` | **Đạt** (đã xác minh tại mục 5.3.6 bởi Vi) | `5-3-6/waf-07-e03-http.png`, `5-3-6/waf-cw-period.png` |
+| **E03 – AWS WAF Block** | GET `/index.html` · cùng `User-Agent` · `SizeRestrictions_QUERYSTRING` | 12 B → 200 · 2049 B → 403 · CloudWatch `BlockedRequests` | **Đạt** (19/12/2026) | [Biên bản E03 và Telegram](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/49b9341f83b828a36ffd2dec39b110954646d7e8/docs/report/evidence/5-3-5-manual-2026-12-19-E03-Telegram.md) |
 | **E04 – Chặn truy cập trực tiếp API origin** | `GET https://38524anc63.execute-api.ap-southeast-2.amazonaws.com/prod/conversations` có Cognito ID Token hợp lệ nhưng thiếu header `X-Omni-Origin-Verify` | `403 Forbidden`, `Cache-Control: no-store` | **Đạt:** Trả `HTTP/1.1 403 Forbidden`, `Content-Type: application/json`, `Cache-Control: no-store` | `5-4-2/04-edge-e01-e02-e04-e05.png` |
 | **E05 – API không cache & giữ nguyên mã lỗi JSON** | Gọi `GET /prod/conversations` có token và thiếu token qua CloudFront | Có token không bị cache (`Miss from cloudfront`, `no-store`); thiếu token trả `401 Unauthorized` JSON, không rewrite thành `200` HTML | **Đạt:** Có token trả `Cache-Control: no-store`, `X-Cache: Miss from cloudfront`; thiếu token trả `HTTP/1.1 401 Unauthorized`, `Content-Type: application/json`, `X-Cache: Error from cloudfront` | `5-4-2/04-edge-e01-e02-e04-e05.png` |
 | **WS-01 – Kết nối thiếu ticket** | `wscat -c wss://zfvwpb2tz1.execute-api.ap-southeast-2.amazonaws.com/prod` (không có `?ticket=`) | Bị từ chối `401` | **Đạt:** Trả `Unexpected server response: 401` | `5-4-2/03-websocket-missing-ticket-401.png` |
@@ -39,7 +39,9 @@ Xác minh các lớp bảo mật biên và xác thực của OmniInbox trên mô
 
 ## Minh chứng và kết luận
 
-Các ảnh chụp ngày 17/12/2026 xác nhận bốn phép thử biên **E01, E02, E04, E05** (cùng **E03** ở mục 5.3.6) và toàn bộ nhóm kiểm thử xác thực **WebSocket ticket** (thiếu vé, vé hợp lệ + `PONG`, dùng lại vé, vé quá hạn 60 giây) đều đạt kỳ vọng trên môi trường AWS Sydney. Token Cognito được nhập ẩn và không lộ trong ảnh chụp.
+**E03.** Ngày 19/12/2026 (UTC+7), ảnh lúc 09:26 ghi nhận Web ACL có ba rule. Lúc 09:30, sau khi bỏ rule tùy chỉnh, nhóm kiểm tra lại với hai rule và vẫn nhận 200/403 cùng một lượt chặn trong CloudWatch. Lượt sau không có ảnh riêng.
+
+Các ảnh chụp ngày 17/12/2026 xác nhận bốn phép thử biên **E01, E02, E04, E05** và toàn bộ nhóm kiểm thử xác thực **WebSocket ticket** (thiếu vé, vé hợp lệ + `PONG`, dùng lại vé, vé quá hạn 60 giây) đều đạt kỳ vọng trên môi trường AWS Sydney. Token Cognito được nhập ẩn và không lộ trong ảnh chụp.
 
 ![Kết quả kiểm thử E01, E02, E04 và E05 trên CloudShell ngày 17/12/2026](/images/5-Workshop/5-4-2/04-edge-e01-e02-e04-e05.png)
 
@@ -51,4 +53,4 @@ Các ảnh chụp ngày 17/12/2026 xác nhận bốn phép thử biên **E01, E0
 
 ## Lỗi thực tế và cách xử lý
 
-Chưa ghi nhận lỗi bảo mật phát sinh trong các phép thử E01–E05 và WebSocket ticket ngày 17/12/2026. Các kết quả `401`/`403` trong kịch bản âm tính đều là hành vi chặn đúng thiết kế.
+Ngày 17/12/2026, nhóm kiểm tra E01, E02, E04, E05 và WebSocket ticket. Nhóm kiểm tra lại E03 ngày 19/12/2026. Các kết quả `401`/`403` trong kịch bản âm tính đều là hành vi chặn đúng thiết kế.
