@@ -38,7 +38,7 @@ npm run test:e2e -- performance.spec.js --workers=1
 
 ## 2. Chuẩn bị lượt đo Sydney
 
-1. Đối chiếu bản CloudFront với `build-manifest.json` theo mục 5.3.5. Ghi phiên bản frontend và Lambda thực tế. Bản khôi phục #7 thiếu bảng đo của #11. Nhãn `http` chỉ cho biết ứng dụng dùng HTTP.
+1. Đối chiếu bản CloudFront với `build-manifest.json` theo mục 5.3.5. Ghi phiên bản frontend và Lambda thực tế. Khi đo R1809 và R1810 trên #11, nhóm giữ #7 để khôi phục. Bản #7 thiếu bảng đo. Ngày 19/12/2026, nhóm triển khai #15 (`ccd188e`) và giữ #14 (`7c272ab`) để khôi phục. Các số đo bên dưới vẫn thuộc #11. Nhãn `http` chỉ cho biết ứng dụng dùng HTTP.
 2. Xác nhận E01–E05 và thử WebChat hai chiều theo [MF-03 ở mục 5.4.1](../1-message-flow/). Chỉ gửi dữ liệu thử trong thời gian đã duyệt. Kiểm tra `VITE_SIMULATOR_WEBHOOK_AUTH=true`, `REQUIRE_SIMULATOR_AUTH=true` và nhờ người phụ trách xác nhận `ALLOW_SIMULATOR=true` cho lượt thử. Ghi lại giá trị ban đầu.
 3. Dùng hai hồ sơ trình duyệt độc lập trên cùng máy để hai phiên dùng chung đồng hồ. Giữ quy ước MF-03. **A nhận ở Portal, B gửi từ Simulator**. [Hướng dẫn frontend](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) gọi hai tab theo thứ tự ngược lại. Đặt tên tệp theo vai trò.
 4. Đặt mã lượt đo. Ghi giờ bắt đầu và kết thúc kèm múi giờ, môi trường, trình duyệt, mạng, số tab, số người gửi đồng thời, kênh, kích thước tin, nhịp gửi, số lần dự kiến và khoảng chờ sau tin cuối. Chọn lúc ít lưu lượng khác để nhận diện đúng các tin thử.
