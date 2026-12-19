@@ -18,7 +18,7 @@ Follow one test message from submission to the recipient's screen, then reload t
 
 > **Frontend #15 in Sydney, 19 December 2026.** The two MF-11 WebChat tests for `SENDING` and `UNKNOWN` passed **2/2** on CloudFront `ccd188e`. The `UNKNOWN` warning now names WebChat correctly. This run covered only those two states.
 
-> **Frontend #14 in Sydney.** On 18 December 2026, R1812 passed **17/17 Playwright tests** on CloudFront `7c272ab`, covering MF-01 through MF-11. The order of the two Lambda writes in MF-10 (GAP C) still requires separate verification.
+> **Frontend #14 in Sydney.** On 18 December 2026, R1812 passed **17/17 Playwright tests** on CloudFront `7c272ab`, covering MF-01 through MF-11. The team verified GAP C separately on DynamoDB in Sydney on 19 December.
 
 > **Release used for the 13 passing Sydney tests on 18 December 2026.** CloudFront served frontend PR #11 (`976d013`), matching the manifest across 14 URLs. On 17 December the team compared API Handler, Normalizer and Outbound code with [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). The two reruns used the [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) test suite against the same application. The PR #12 pagination change was not deployed for this session.
 
@@ -257,17 +257,25 @@ Two `NEW_MESSAGE` events with the same version but different `messageId` values 
 1. **WebSocket arrives before the REST response.** Send one reply. Count exactly one bubble while sending, when `OUTBOUND_MESSAGE` arrives and when the POST completes. Portal matches the `messageId` derived from `requestId` within the same conversation to replace the temporary bubble. While the **Đang gửi…** (sending) button is disabled, type a new draft. After the POST completes, the new draft must remain intact and the network log must show only one send request.
 2. **A new message arrives before an older REST response.** After the reply is stored, have an inbound `NEW_MESSAGE` arrive while the POST response is pending. Rule out an automatic mark-read PATCH. The older response must preserve the newer version, preview and unread count. Reload and check for exactly one stored outbound message.
 
-**Write order on AWS (GAP C).** Work with the backend owner to confirm that the inbound message commits **after Outbound reads the conversation version and before it finishes writing the delivery result**. Verify that unread is preserved and no automatic mark-read PATCH occurred. Leave this check pending if you only observed response order in the browser. The mock writes the reply in one operation and cannot reproduce the interval between DynamoDB accesses.
+**Reading MF-10.** WebSocket and HTTP arrival order shows how Portal handles the reply. GAP C checks whether the second inbound message commits after Outbound claims the conversation and before it commits the delivery result.
 
-**MF-10 readback.** At 20:06 (UTC+7), REST returned two inbound messages, one reply, `version=4` and one unread message. The browser blocked an automatic PATCH to preserve the test data. The screenshot shows the same PR #11 ordering issue as MF-03. GAP C requires a separate check of the server-side writes.
+**MF-10 readback.** At 20:06 (UTC+7), REST returned two inbound messages, one reply, `version=4` and one unread message. The browser blocked an automatic PATCH to preserve the test data. The screenshot shows the same PR #11 ordering issue as MF-03. The history screenshot cannot establish the order of the two services’ writes.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-history.png" alt="MF-10 on PR #11 with one reply and one unread message" >}}
 
-**R1812 · #14.** Playwright delayed the HTTP response in the browser so WebSocket arrived first. Portal displayed one reply, preserved the new draft and kept one unread message. GAP C still requires evidence of server write order.
+**R1812 · #14.** Playwright delayed the HTTP response in the browser so WebSocket arrived first. Portal displayed one reply, preserved the new draft and kept one unread message.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-ui-concurrent.png" alt="One sent reply, one unread message and the new draft" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Redacted write sequence and unread count preserved when Outbound completes" >}}
+#### GAP C on DynamoDB in Sydney · Passed on 19 December 2026 {#gap-c-sydney}
+
+The team used a separate WebChat conversation with WebSocket broadcasts disabled. Outbound read version 1 and claimed the conversation. The update returned version 2. Outbound reserved the reply as `SENDING`. Normalizer then committed the second inbound message, bringing the conversation to version 3 with two unread messages.
+
+In row 11, DynamoDB rejected the stale version (`ConditionalCheckFailed`). Outbound reread version 3 and committed on its second attempt. The HTTP 200 response in row 14 shows `version=4` and `unreadCount=2`. Outbound retried the database transaction. History contained a single `SENT` reply.
+
+Screenshot of the [GitHub CSV](../../../evidence/5-4-gap-c-sydney-2026-12-19.csv) in UTC. This check is separate from the 17 R1812 Playwright tests.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="GitHub GAP C timeline, rows 11–14 show the second write succeeding with both unread messages preserved" >}}
 
 ### MF-11. Pending sends
 
@@ -334,11 +342,11 @@ Simulator opened at 20:55:56 with authentication required throughout. It closed 
 | MF-11 · UNKNOWN | 23:46:05 | 11 777 ms | 0 | Status refreshed without resending. MF-11 passed 3/3. |
 | MF-06 · FAILED | 23:57:21 | 14 766 ms | 1 | The same message changed to SENT. MF-06 passed 1/1. |
 
-The team captured the three R3 cases on #14 in separate read-only sessions. POST counts come from Playwright assertions. Test durations include login and UI actions. Use R1810 for [latency in Section 5.4.4](../4-performance-demo-video/). GAP C still requires evidence of server write order on AWS.
+The team captured the three R3 cases on #14 in separate read-only sessions. POST counts come from Playwright assertions. Test durations include login and UI actions. Use R1810 for [latency in Section 5.4.4](../4-performance-demo-video/). The GAP C check on 19 December is counted separately.
 
 ### Earlier results on frontend #11
 
-**18 December 2026 (UTC+7).** Evidence supports 13 of 17 cases across several runs. Eight of ten Simulator cases passed initially. MF-08 and MF-10 encountered ambiguous unread labels across conversations. After scoping each label to the target row, both passed with fresh test data. The total does not establish the GAP C write order on AWS.
+**18 December 2026 (UTC+7).** Evidence supports 13 of 17 cases across several runs. Eight of ten Simulator cases passed initially. MF-08 and MF-10 encountered ambiguous unread labels across conversations. After scoping each label to the target row, both passed with fresh test data. The 18 December result covers Portal behavior only.
 
 | Case | AWS result | Time (UTC+7) | Observations and limitations |
 | --- | --- | --- | --- |
@@ -351,7 +359,7 @@ The team captured the three R3 cases on #14 in separate read-only sessions. POST
 | MF-07 | Passed | 11:53 | After reconnect, the Portal retrieved the missed message and displayed the next live message once. |
 | MF-08 | Passed 2/3 | 11:54, 13:02 | Six PATCH requests advanced version 1 to 7. One stale PATCH returned 409 and preserved both unread messages. The legacy case still requires a missing `version` attribute. |
 | MF-09 | Passed | 14:57 | R1809, 50 + 1 unique messages. B sent no PATCH. A retained 51 unread while hidden, then cleared them on becoming visible. Both sessions read the same owner and version 53. |
-| MF-10 | UI passed | 13:02–13:03 | One reply and one bubble. The new draft survived the delayed response and unread stayed at 1 after reload. GAP C passed locally. AWS write order remains unverified. |
+| MF-10 | UI passed | 13:02–13:03 | One reply and one bubble. The new draft survived the delayed response and unread stayed at 1 after reload. See the [separate GAP C check](#gap-c-sydney). |
 | MF-11 | Passed 1/3 | 11:55 | Reassignment returned 409. Portal kept the draft and history contained no outbound record. The team later tested `SENDING` and `UNKNOWN` on #14. |
 
 **[MF-09 data in R1809](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L220-L249).** After all 51 events arrived, the team reset both meters and used a separate conversation for the performance run. Claiming the MF-09 conversation advanced `version` from 51 to 52. When A became visible, the mark-read PATCH sent `expectedVersion=52` and the original last-message timestamp. Both sessions showed `version=53`, `unreadCount=0` and 51 distinct message IDs after reload. Playwright simulated tab visibility. Manual tab switching still requires a separate check.

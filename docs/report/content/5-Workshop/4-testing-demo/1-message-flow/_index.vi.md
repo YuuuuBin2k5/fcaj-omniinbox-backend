@@ -18,7 +18,7 @@ Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận 
 
 > **Frontend #15 tại Sydney, ngày 19/12/2026.** Hai bài MF-11 cho WebChat `SENDING` và `UNKNOWN` đạt **2/2** trên CloudFront `ccd188e`. Cảnh báo `UNKNOWN` đã hiển thị đúng kênh WebChat. Lượt này chỉ kiểm tra lại hai trạng thái đó.
 
-> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt **17/17 bài Playwright** trên CloudFront `7c272ab`. Kết quả bao phủ 11 kịch bản MF-01 đến MF-11. Thứ tự ghi của hai Lambda trong MF-10 (GAP C) vẫn cần xác minh riêng.
+> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt **17/17 bài Playwright** trên CloudFront `7c272ab`. Kết quả bao phủ 11 kịch bản MF-01 đến MF-11. Nhóm kiểm chứng riêng GAP C trên DynamoDB Sydney ngày 19/12.
 
 > **Bản dùng cho 13 bài đã đạt tại Sydney, ngày 18/12/2026.** CloudFront phục vụ frontend PR #11 (`976d013`), khớp 14 URL trong manifest. Nhóm đối chiếu mã API Handler, Normalizer và Outbound với [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8) ngày 17/12. Hai bài chạy lại dùng bộ kiểm thử [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) trên cùng bản ứng dụng. Phần phân trang của PR #12 chưa được triển khai trong lượt này.
 
@@ -257,17 +257,25 @@ Nếu hai `NEW_MESSAGE` cùng version nhưng khác `messageId`, giữ cả hai t
 1. **WebSocket đến trước phản hồi REST.** Gửi một tin. Đếm đúng một bong bóng khi đang gửi, khi nhận `OUTBOUND_MESSAGE` và khi POST hoàn tất. Portal đối chiếu `messageId` tạo từ `requestId` trong cùng hội thoại để thay bong bóng tạm. Trong lúc chờ, nút **Đang gửi…** bị khóa nhưng vẫn có thể gõ nháp tiếp. Khi POST hoàn tất, nháp mới phải còn nguyên và chỉ có một yêu cầu gửi.
 2. **Tin mới đến trước phản hồi REST cũ.** Khi tin đi đã được lưu, cho tin đến qua `NEW_MESSAGE` trong lúc phản hồi POST còn chờ. Loại trừ PATCH tự đánh dấu đọc. Phản hồi cũ không được hạ version, làm lùi nội dung xem trước hoặc xóa unread mới. Tải lại và kiểm tra chỉ có một bản ghi tin đi.
 
-**Thứ tự ghi trên AWS (GAP C).** Phối hợp với người phụ trách backend để xác nhận tin đến được lưu **sau khi Outbound đọc phiên bản hội thoại và trước khi Outbound ghi xong kết quả gửi**. Kiểm tra unread của tin đến vẫn còn và không có PATCH tự đánh dấu đọc. Nếu chỉ thấy thứ tự phản hồi ở trình duyệt, giữ phần này ở trạng thái chờ kiểm chứng. Mock ghi tin đi trong một thao tác nên không tái hiện được khoảng thời gian giữa hai lần truy cập DynamoDB.
+**Cách đọc MF-10.** Thứ tự WebSocket và HTTP cho biết Portal xử lý phản hồi ra sao. Để kiểm tra GAP C, cần xác định tin đến thứ hai được lưu sau khi Outbound nhận ca và trước khi ghi kết quả gửi.
 
-**Đọc lại MF-10.** Lúc 20:06 (UTC+7), REST trả hai tin đến, một phản hồi, `version=4` và một tin chưa đọc. Công cụ chặn PATCH tự động ngay tại trình duyệt để giữ nguyên dữ liệu. Ảnh có cùng lỗi thứ tự trên PR #11 như MF-03. Cần xác nhận GAP C bằng thứ tự ghi phía dịch vụ.
+**Đọc lại MF-10.** Lúc 20:06 (UTC+7), REST trả hai tin đến, một phản hồi, `version=4` và một tin chưa đọc. Công cụ chặn PATCH tự động ngay tại trình duyệt để giữ nguyên dữ liệu. Ảnh có cùng lỗi thứ tự trên PR #11 như MF-03. Ảnh lịch sử không xác định được thứ tự ghi của hai dịch vụ.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-history.png" alt="MF-10 trên PR #11 có một phản hồi và còn một tin chưa đọc" >}}
 
-**R1812 · #14.** Playwright giữ phản hồi HTTP tại trình duyệt để WebSocket đến trước. Portal chỉ hiện một bản tin đi, giữ nháp mới và một tin chưa đọc. Vẫn cần bằng chứng thứ tự ghi phía dịch vụ cho GAP C.
+**R1812 · #14.** Playwright giữ phản hồi HTTP tại trình duyệt để WebSocket đến trước. Portal chỉ hiện một bản tin đi, giữ nháp mới và một tin chưa đọc.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-ui-concurrent.png" alt="Một phản hồi đã gửi, một tin chưa đọc và bản nháp mới" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Thứ tự ghi đã ẩn dữ liệu nhạy cảm và số unread được giữ khi Outbound hoàn tất" >}}
+#### GAP C trên DynamoDB Sydney · Đạt ngày 19/12/2026 {#gap-c-sydney}
+
+Nhóm dùng một hội thoại WebChat riêng và tắt phát WebSocket. Outbound đọc phiên bản 1, nhận ca và nhận lại phiên bản 2 từ `UpdateCommand`, rồi lưu phản hồi ở trạng thái `SENDING`. Normalizer ghi tin đến thứ hai, đưa hội thoại lên phiên bản 3 với hai tin chưa đọc.
+
+Ở dòng 11, DynamoDB từ chối giao dịch dùng phiên bản cũ (`ConditionalCheckFailed`). Outbound đọc lại phiên bản 3 rồi ghi thành công ở lần thứ hai. Phản hồi HTTP 200 ở dòng 14 cho thấy `version=4` và `unreadCount=2`. Đây là lần thử lại giao dịch ghi. Lịch sử chỉ có một phản hồi `SENT`.
+
+Ảnh chụp [bảng CSV trên GitHub](../../../../evidence/5-4-gap-c-sydney-2026-12-19.csv) theo giờ UTC. Phép thử này nằm ngoài 17 bài Playwright R1812.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="GAP C trên GitHub, dòng 11–14 cho thấy lần ghi thứ hai thành công và giữ hai tin chưa đọc" >}}
 
 ### MF-11. Kết quả gửi chưa xác định
 
@@ -334,11 +342,11 @@ Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00
 | MF-11 · UNKNOWN | 23:46:05 | 11 777 ms | 0 | Tải lại trạng thái, không gửi trùng. MF-11 đạt 3/3. |
 | MF-06 · FAILED | 23:57:21 | 14 766 ms | 1 | Cùng mã tin chuyển sang SENT. MF-06 đạt 1/1. |
 
-Ảnh của ba ca QA R3 trên #14 được chụp trong các phiên chỉ đọc riêng. Số POST lấy từ kiểm tra của Playwright. Thời lượng cả bài bao gồm đăng nhập và thao tác giao diện. Dùng lượt R1810 cho [độ trễ tại mục 5.4.4](../4-performance-demo-video/). GAP C vẫn cần minh chứng thứ tự ghi trên AWS.
+Ảnh của ba ca QA R3 trên #14 được chụp trong các phiên chỉ đọc riêng. Số POST lấy từ kiểm tra của Playwright. Thời lượng cả bài bao gồm đăng nhập và thao tác giao diện. Dùng lượt R1810 cho [độ trễ tại mục 5.4.4](../4-performance-demo-video/). Phép thử GAP C ngày 19/12 được tính riêng.
 
 ### Kết quả trước đó trên frontend #11
 
-**Ngày 18/12/2026, giờ Việt Nam (UTC+7).** Có minh chứng đạt cho 13/17 bài qua nhiều lượt. Lượt Simulator đầu đạt 8/10. Hai bài MF-08 và MF-10 gặp lỗi bộ chọn khi nhiều hội thoại cùng số tin chưa đọc. Sau khi giới hạn nhãn trong đúng hàng hội thoại, cả hai bài đạt với dữ liệu mới. Số liệu này chưa bao gồm kết quả kiểm tra thứ tự ghi GAP C trên AWS.
+**Ngày 18/12/2026, giờ Việt Nam (UTC+7).** Có minh chứng đạt cho 13/17 bài qua nhiều lượt. Lượt Simulator đầu đạt 8/10. Hai bài MF-08 và MF-10 gặp lỗi bộ chọn khi nhiều hội thoại cùng số tin chưa đọc. Sau khi giới hạn nhãn trong đúng hàng hội thoại, cả hai bài đạt với dữ liệu mới. Kết quả ngày 18/12 chỉ phản ánh thao tác trên Portal.
 
 | Mã | Kết quả AWS | Giờ (UTC+7) | Quan sát và giới hạn |
 | --- | --- | --- | --- |
@@ -351,7 +359,7 @@ Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00
 | MF-07 | Đạt | 11:53 | Sau khi kết nối lại, Portal tải bù tin bị lỡ và nhận tin tiếp theo đúng một lần. |
 | MF-08 | Đạt 2/3 | 11:54, 13:02 | Sáu PATCH đưa phiên bản từ 1 lên 7. PATCH cũ trả 409 một lần, còn 2 tin chưa đọc. Chờ ca legacy thiếu `version`. |
 | MF-09 | Đạt | 14:57 | R1809, 50 + 1 tin duy nhất. B không gửi PATCH. A giữ 51 chưa đọc khi tab ẩn, về 0 khi hiện lại. Hai phiên đọc lại cùng chủ ca và version 53. |
-| MF-10 | Đạt UI | 13:02–13:03 | Một phản hồi, một bong bóng, giữ nháp mới và unread 1 sau tải lại. GAP C đạt kiểm thử backend cục bộ, chưa xác minh thứ tự ghi trên AWS. |
+| MF-10 | Đạt UI | 13:02–13:03 | Một phản hồi, một bong bóng, giữ nháp mới và unread 1 sau tải lại. Xem [phép thử GAP C riêng](#gap-c-sydney). |
 | MF-11 | Đạt 1/3 | 11:55 | Đổi chủ trả 409 và giữ nháp. Lịch sử không có tin đi. Hai ca `SENDING` và `UNKNOWN` được kiểm tra sau trên #14. |
 
 **[Dữ liệu MF-09 trong R1809](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L220-L249).** Sau khi nhận đủ 51 sự kiện, nhóm đặt lại hai bảng đo và chuyển sang hội thoại khác để đo hiệu năng. Với ca MF-09, nhận ca đưa `version` từ 51 lên 52. Khi tab A hiện lại, PATCH đánh dấu đã đọc gửi `expectedVersion=52` cùng mốc tin cuối. Sau khi tải lại, cả hai phiên đều thấy `version=53`, `unreadCount=0` và 51 mã tin khác nhau. Playwright mô phỏng trạng thái ẩn của tab. Thao tác chuyển tab thủ công vẫn cần kiểm tra riêng.
