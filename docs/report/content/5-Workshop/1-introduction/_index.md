@@ -9,7 +9,7 @@ params:
   owner: "Vi"
   contributors: ["Hoài Nam","Duy","Nhật Anh"]
   report_section: "5.1"
-  screenshot_revision: "955c7cbaa70a"
+  screenshot_revision: "828f847d14b0"
 ---
 
 ## 1. Scope & Goals
@@ -18,8 +18,7 @@ OmniInbox is sized for a small online store (**2 support agents, ~6,000 messages
 
 - **Live channel:** Telegram — receives real webhooks from the Telegram Bot API and sends two-way replies.
 - **Simulated channels:** Shopee, Zalo, and WebChat — triggered via the built-in Simulator to demonstrate omnichannel handling, stored with a simulated delivery label.
-- **Core goals:** asynchronous ingestion without message loss, deduplication, real-time WebSocket updates, and optimistic conversation assignment to avoid duplicate replies. The estimated infrastructure cost is **$8.50 per month**, with a proposed monthly budget of **$10**.
-- **Optional extension:** Amazon Bedrock (agent reply suggestions) is decoupled as an optional phase and does not block core flows.
+- **Core goals:** asynchronous ingestion without message loss, deduplication, real-time WebSocket updates, and optimistic conversation assignment to avoid duplicate replies. The estimated infrastructure cost is **$8.45 per month**, with a proposed monthly budget of **$10**.
 
 ## 2. System Architecture & Data Flow
 
@@ -42,5 +41,5 @@ Regional resources run in Sydney (ap-southeast-2), fronted by Amazon CloudFront 
 13. **Automated alerting:** When a CloudWatch Alarm triggers (DLQ messages or normalizer failures), Amazon SNS delivers alert notifications to administrators.
 
 {{% notice info %}}
-**Supporting components:** AWS IAM enforces separate least-privilege roles per Lambda, and the AI Suggestions (Optional) branch using Amazon Bedrock remains disabled in the baseline setup.
+Each Lambda function uses a dedicated IAM role with only the permissions it needs.
 {{% /notice %}}

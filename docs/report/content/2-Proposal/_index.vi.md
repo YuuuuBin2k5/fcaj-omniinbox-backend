@@ -5,7 +5,7 @@ weight: 2
 chapter: false
 pre: " <b> 2. </b> "
 params:
-  screenshot_revision: "955c7cbaa70a"
+  screenshot_revision: "828f847d14b0"
 ---
 
 # OmniInbox — Chăm sóc khách hàng đa kênh
@@ -25,7 +25,7 @@ Xây dựng một cổng chat chung: tin mới hiển thị trực tiếp không
 ### Lợi ích và hiệu quả đầu tư (ROI)
 - Giảm thời gian chuyển qua lại giữa các ứng dụng.
 - Hỗ trợ bàn giao hội thoại giữa nhân viên và hạn chế hai người cùng xử lý một khách.
-- Với 2 nhân viên hỗ trợ và 6.000 tin nhắn mỗi tháng, chi phí hạ tầng ước tính là **8,50 USD/tháng**, chưa bao gồm tính năng AI tùy chọn và thuế. Nhóm đề xuất đặt ngân sách **10 USD/tháng** trong AWS Budgets và nhận cảnh báo khi chi phí đạt **80% và 100%** ngân sách.
+- Với 2 nhân viên hỗ trợ và 6.000 tin nhắn mỗi tháng, chi phí hạ tầng ước tính là **8,45 USD/tháng** trước thuế. Nhóm đề xuất đặt ngân sách **10 USD/tháng** trong AWS Budgets và nhận cảnh báo khi chi phí đạt **80% và 100%** ngân sách.
 
 ## 3. Kiến trúc giải pháp
 
@@ -42,7 +42,6 @@ Các tài nguyên theo vùng đặt tại Sydney (ap-southeast-2). Amazon CloudF
 - **Amazon S3:** lưu giao diện web trong bucket riêng tư, cho CloudFront truy cập qua Origin Access Control (OAC).
 - **Amazon Cognito, AWS IAM và AWS Systems Manager Parameter Store:** xác thực nhân viên, phân quyền tối thiểu và lưu thông tin bí mật.
 - **Amazon CloudWatch, Amazon SNS và AWS CloudTrail:** giám sát, cảnh báo và ghi nhận thay đổi hệ thống.
-- **Amazon Bedrock (tùy chọn):** gợi ý câu trả lời cho nhân viên.
 
 ### Thiết kế thành phần
 - **Kênh giao tiếp:** Telegram (kênh thật) và ba kênh mô phỏng (Shopee, Zalo, WebChat), luôn gắn nhãn "Mô phỏng".
@@ -76,26 +75,26 @@ Các tài nguyên theo vùng đặt tại Sydney (ap-southeast-2). Amazon CloudF
 
 - **Quy mô:** 2 nhân viên, 8 giờ/ngày, 22 ngày/tháng; 6.000 tin nhắn/tháng gồm 3.000 tin đến và 3.000 tin trả lời.
 - **Web và API:** 10.000 request web tĩnh và 12.000 REST API/webhook đi qua cùng CloudFront và WAF, tổng khoảng 22.000 request/tháng; API/webhook không cache.
-- **Truyền dữ liệu:** dự toán 1.12 GB/tháng từ CloudFront tới người dùng, gồm 1 GB web tĩnh và 0.12 GB phản hồi API; 0.12 GB/tháng từ CloudFront tới API origin. Dành riêng 0.18 GB/tháng cho WebSocket, Telegram và lưu lượng trực tiếp khác; không cộng lại phần phản hồi REST qua CloudFront vào khoản này.
-- **WebSocket:** 21.120 phút kết nối, 20.000 message và tối thiểu 176 phiên/tháng. Điều chỉnh tải Lambda lên khoảng 19.276 lượt gọi và 905.27 GB-giây; 12.000 REST request đã bao gồm phần cấp ticket tăng thêm.
+- **Truyền dữ liệu:** CloudFront truyền 1,12 GB/tháng tới người dùng (1 GB nội dung tĩnh và 0,12 GB phản hồi API) và 0,12 GB/tháng tới API origin. Dự toán chưa tính 0,18 GB/tháng truyền trực tiếp qua WebSocket, Telegram và các kết nối khác ngoài CloudFront.
+- **WebSocket và Lambda:** WebSocket có 21.120 phút kết nối, 20.000 thông điệp và ít nhất 176 phiên/tháng. Lambda có 19.276 lượt gọi/tháng trên kiến trúc Arm, với bộ nhớ 256 MB và thời gian chạy trung bình 188 ms. Số yêu cầu cấp ticket WebSocket đã nằm trong 12.000 yêu cầu REST API/webhook.
 - **Cơ sở so sánh:** chưa dùng CloudFront Free/flat-rate plan, Savings Bundle hoặc AWS credits; các khoản tính theo mức dùng được dự toán theo đơn giá niêm yết trước hạn mức miễn phí. Cognito Lite và các dịch vụ có mức sử dụng cơ bản miễn phí vẫn áp dụng mức giá tương ứng. Không bổ sung dịch vụ ngoài kiến trúc đã chốt.
 
 ### Chi phí hạ tầng theo tháng
 
 | Hạng mục | USD/tháng |
 | --- | ---: |
-| API Gateway (REST + WebSocket) | 0.08 |
-| AWS Lambda | 0.02 |
-| Amazon SQS | 0.26 |
-| Amazon DynamoDB | 0.06 |
-| Amazon S3 | 0.03 |
-| Amazon CloudFront (web + REST API/webhook) | 0.17 |
-| Amazon Cognito | 0.00 |
-| AWS WAF (1 Global Web ACL, 2 rule, 22.000 request) | 7.01 |
-| CloudWatch, SNS, CloudTrail, Parameter Store | 0.85 |
-| Truyền dữ liệu trực tiếp ngoài CloudFront | 0.02 |
-| **Tổng cơ sở, chưa gồm Bedrock và thuế** | **8.50** |
-| Amazon Bedrock (tùy chọn, tính riêng) | 0.06 |
+| API Gateway (REST + WebSocket) | 0,08 |
+| AWS Lambda | 0,01 |
+| Amazon SQS | 0,26 |
+| Amazon DynamoDB | 0,05 |
+| Amazon S3 | 0,03 |
+| Amazon CloudFront (web + REST API/webhook) | 0,17 |
+| Amazon Cognito | 0,00 |
+| AWS WAF (1 Global Web ACL, 2 rule, 22.000 request) | 7,01 |
+| CloudWatch, SNS, CloudTrail, Parameter Store | 0,84 |
+| **Tổng chi phí trước thuế** | **8,45** |
+
+[AWS Pricing Calculator – OmniInbox tại Sydney](https://calculator.aws/#/estimate?id=2ec318ee48e87a4d9bcf951d3d545e9e7c58b79f)
 
 ## 7. Đánh giá rủi ro
 
@@ -111,7 +110,7 @@ Các tài nguyên theo vùng đặt tại Sydney (ap-southeast-2). Amazon CloudF
 Dùng hàng đợi và cơ chế thử lại; yêu cầu đăng nhập và giới hạn quyền; lọc yêu cầu bằng WAF tại CloudFront và chặn truy cập trực tiếp REST API origin. Thiết lập cảnh báo lỗi và AWS Budgets ở mức 10 USD/tháng, theo dõi chi phí khi đạt 80% và 100% ngân sách.
 
 ### Phương án dự phòng
-Lưu tin lỗi để xử lý lại sau khi khắc phục. Cho phép tải lại hội thoại khi mất cập nhật trực tiếp. Dùng câu trả lời mẫu nếu AI chưa sẵn sàng.
+Lưu tin lỗi để xử lý lại sau khi khắc phục. Cho phép nhân viên tải lại hội thoại khi mất kết nối WebSocket.
 
 ## 8. Kết quả kỳ vọng
 
@@ -119,4 +118,4 @@ Lưu tin lỗi để xử lý lại sau khi khắc phục. Cho phép tải lại
 Có bản demo nhận và trả lời tin Telegram trên một giao diện chung, minh họa xử lý đa kênh bằng các kênh mô phỏng, kèm theo dõi trạng thái hội thoại.
 
 ### Giá trị dài hạn
-Tạo nền tảng để mở rộng thêm kênh thật và hỗ trợ AI, đồng thời là một bài thực hành AWS gắn với nhu cầu của cửa hàng nhỏ.
+Khi tích hợp thêm kênh bán hàng, cửa hàng có thể tiếp tục dùng chung giao diện quản lý hội thoại và quy trình phân công nhân viên.

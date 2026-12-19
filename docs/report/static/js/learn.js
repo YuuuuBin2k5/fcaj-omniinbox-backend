@@ -182,7 +182,7 @@ jQuery(document).ready(function () {
 
   // clipboard
   var clipInit = false;
-  $("code").each(function () {
+  $("body:not([data-url*='/5-workshop/5-cost-optimization/']) code").each(function () {
     var code = $(this),
       text = code.text();
 
