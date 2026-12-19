@@ -7,7 +7,11 @@
   <span>
     <strong>{{ if eq .Page.Language.Lang "vi" }}Ảnh {{ printf "%02d" (add .Ordinal 1) }} (chờ bổ sung){{ else }}Screenshot {{ printf "%02d" (add .Ordinal 1) }} (pending){{ end }}</strong>
     <span>{{ .Get "alt" }}</span>
+    {{ if eq (.Get "plainfilename") "true" }}
+    <span>{{ path.Base $src }}</span>
+    {{ else }}
     <code>{{ path.Base $src }}</code>
+    {{ end }}
   </span>
 </span>
 {{- end -}}

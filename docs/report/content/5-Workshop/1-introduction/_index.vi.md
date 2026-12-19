@@ -9,7 +9,7 @@ params:
   owner: "Vi"
   contributors: ["Hoài Nam","Duy","Nhật Anh"]
   report_section: "5.1"
-  screenshot_revision: "955c7cbaa70a"
+  screenshot_revision: "828f847d14b0"
 ---
 
 ## 1. Phạm vi và mục tiêu
@@ -18,8 +18,7 @@ Hệ thống được thiết kế cho cửa hàng trực tuyến quy mô nhỏ 
 
 - **Kênh thật:** Telegram — nhận webhook trực tiếp từ Telegram Bot API và gửi phản hồi hai chiều.
 - **Kênh mô phỏng:** Shopee, Zalo và WebChat — gửi qua trang Simulator để minh họa xử lý đa kênh, lưu lịch sử vào hệ thống và gắn nhãn mô phỏng.
-- **Mục tiêu cốt lõi:** tiếp nhận tin nhắn bất đồng bộ không mất tin, chống trùng lặp, cập nhật theo thời gian thực qua WebSocket và phân công hội thoại để tránh hai nhân viên trả lời trùng. Chi phí hạ tầng ước tính là **8,50 USD/tháng**, với ngân sách đề xuất **10 USD/tháng**.
-- **Thành phần tùy chọn:** Amazon Bedrock (gợi ý câu trả lời cho nhân viên) tách riêng thành pha mở rộng, không ảnh hưởng luồng vận hành lõi.
+- **Mục tiêu cốt lõi:** tiếp nhận tin nhắn bất đồng bộ không mất tin, chống trùng lặp, cập nhật theo thời gian thực qua WebSocket và phân công hội thoại để tránh hai nhân viên trả lời trùng. Chi phí hạ tầng ước tính là **8,45 USD/tháng**, với ngân sách đề xuất **10 USD/tháng**.
 
 ## 2. Kiến trúc hệ thống và luồng hoạt động
 
@@ -42,5 +41,5 @@ Các tài nguyên theo vùng đặt tại Sydney (ap-southeast-2), kết hợp A
 13. **Cảnh báo tự động:** Khi CloudWatch Alarm kích hoạt (có tin trong DLQ hoặc phát sinh lỗi chuẩn hóa), thông báo được gửi ngay qua Amazon SNS tới email quản trị.
 
 {{% notice info %}}
-**Thành phần bổ trợ:** AWS IAM cấp quyền tối thiểu riêng cho từng Lambda; cụm AI Suggestions (Optional) sử dụng Amazon Bedrock là nhánh tùy chọn, chưa bật ở cấu hình cơ sở.
+Mỗi hàm Lambda sử dụng một IAM Role riêng với các quyền tối thiểu cần thiết để thực hiện nhiệm vụ.
 {{% /notice %}}

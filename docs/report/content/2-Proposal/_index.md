@@ -5,7 +5,7 @@ weight: 2
 chapter: false
 pre: " <b> 2. </b> "
 params:
-  screenshot_revision: "955c7cbaa70a"
+  screenshot_revision: "828f847d14b0"
 ---
 
 # OmniInbox — Omnichannel Customer Support Inbox
@@ -25,7 +25,7 @@ Build a unified chat portal where new messages appear in real time without page 
 ### Benefits & Return on Investment (ROI)
 - Reduces time spent switching between messaging apps.
 - Supports conversation handoff between agents and prevents duplicate replies to the same customer.
-- For 2 support agents and 6,000 messages per month, the estimated infrastructure cost is **$8.50 per month**, excluding optional AI features and taxes. We propose setting a **$10 monthly budget** in AWS Budgets and receiving alerts when costs reach **80% and 100%** of that budget.
+- For 2 support agents and 6,000 messages per month, the estimated infrastructure cost is **$8.45 per month** before tax. We propose setting a **$10 monthly budget** in AWS Budgets and receiving alerts when costs reach **80% and 100%** of that budget.
 
 ## 3. Solution Architecture
 
@@ -42,7 +42,6 @@ Regional AWS resources are placed in Sydney (ap-southeast-2), while Amazon Cloud
 - **Amazon S3:** hosts static web assets in a private bucket accessible only by CloudFront via Origin Access Control (OAC).
 - **Amazon Cognito, AWS IAM & AWS Systems Manager Parameter Store:** authenticate agents, enforce least-privilege access, and store secrets.
 - **Amazon CloudWatch, Amazon SNS & AWS CloudTrail:** monitor health, deliver alarms, and audit configuration changes.
-- **Amazon Bedrock (Optional):** generates reply suggestions for support agents.
 
 ### Component Design
 - **Communication Channels:** Telegram (live channel) and three simulated channels (Shopee, Zalo, WebChat), always labeled as "Simulated".
@@ -76,8 +75,8 @@ Regional AWS resources are placed in Sydney (ap-southeast-2), while Amazon Cloud
 
 - **Workload Scale:** 2 support agents, 8 hours/day, 22 days/month; 6,000 messages/month (3,000 inbound and 3,000 outbound replies).
 - **Web & API Traffic:** 10,000 static web requests and 12,000 REST API/webhook requests routed through the same CloudFront distribution and WAF (~22,000 requests/month total); API/webhook paths are uncached.
-- **Data Transfer:** estimated 1.12 GB/month from CloudFront to viewers (1 GB static web + 0.12 GB API responses) and 0.12 GB/month from CloudFront to the API origin. An additional 0.18 GB/month is allocated for WebSocket, Telegram, and other direct traffic (REST responses served through CloudFront are not double-counted).
-- **WebSocket & Lambda:** 21,120 connection minutes, 20,000 WebSocket messages, and at least 176 sessions/month. Adjusted Lambda load is ~19,276 invocations and 905.27 GB-seconds; the 12,000 REST requests include additional WebSocket ticket requests.
+- **Data Transfer:** CloudFront transfers 1.12 GB/month to viewers (1 GB of static content and 0.12 GB of API responses) and 0.12 GB/month to the API origin. The estimate excludes 0.18 GB/month of direct traffic from WebSocket, Telegram and other connections outside CloudFront.
+- **WebSocket & Lambda:** WebSocket accounts for 21,120 connection minutes, 20,000 messages and at least 176 sessions per month. The estimate assumes 19,276 monthly Lambda invocations on Arm with 256 MB of memory and an average duration of 188 ms. The 12,000 REST API and webhook requests include WebSocket ticket requests.
 - **Baseline Comparison Basis:** excludes CloudFront Free/flat-rate plans, Savings Bundles, and AWS credits; metered items are estimated at list prices before free-tier allowances. Cognito Lite and free-tier baseline items follow published pricing without adding services outside the approved architecture.
 
 ### Monthly Infrastructure Cost Estimate
@@ -85,17 +84,17 @@ Regional AWS resources are placed in Sydney (ap-southeast-2), while Amazon Cloud
 | Item | USD/month |
 | --- | ---: |
 | API Gateway (REST + WebSocket) | 0.08 |
-| AWS Lambda | 0.02 |
+| AWS Lambda | 0.01 |
 | Amazon SQS | 0.26 |
-| Amazon DynamoDB | 0.06 |
+| Amazon DynamoDB | 0.05 |
 | Amazon S3 | 0.03 |
 | Amazon CloudFront (web + REST API/webhook) | 0.17 |
 | Amazon Cognito | 0.00 |
 | AWS WAF (1 Global Web ACL, 2 rules, 22,000 requests) | 7.01 |
-| CloudWatch, SNS, CloudTrail, Parameter Store | 0.85 |
-| Direct data transfer outside CloudFront | 0.02 |
-| **Core Baseline Total (excluding Bedrock and tax)** | **8.50** |
-| Amazon Bedrock (optional, billed separately) | 0.06 |
+| CloudWatch, SNS, CloudTrail, Parameter Store | 0.84 |
+| **Total before tax** | **8.45** |
+
+[AWS Pricing Calculator – OmniInbox in Sydney](https://calculator.aws/#/estimate?id=2ec318ee48e87a4d9bcf951d3d545e9e7c58b79f)
 
 ## 7. Risk Assessment
 
@@ -111,7 +110,7 @@ Regional AWS resources are placed in Sydney (ap-southeast-2), while Amazon Cloud
 Use SQS queues and retry/DLQ policies; enforce Cognito authentication and least-privilege IAM roles; filter traffic with WAF at CloudFront and guard against direct REST API origin access. Configure CloudWatch error alarms and AWS Budgets at **$10/month** with alerts at 80% and 100%.
 
 ### Contingency Plan
-Retain failed messages in the DLQ for reprocessing after resolution. Allow manual conversation refresh if real-time WebSocket updates drop. Fall back to canned response templates if optional AI is unavailable.
+Retain failed messages in the DLQ for reprocessing after resolution. Allow agents to reload conversations if the WebSocket connection drops.
 
 ## 8. Expected Outcomes
 
@@ -119,4 +118,4 @@ Retain failed messages in the DLQ for reprocessing after resolution. Allow manua
 A working demo supporting live two-way Telegram messaging alongside simulated multichannel flows in a single unified inbox with conversation status and assignment tracking.
 
 ### Long-Term Value
-Provides a foundation for adding additional live channels and AI assistance while serving as a practical AWS Serverless reference tailored to small e-commerce operations.
+As the store integrates more sales channels, staff can continue to use the same inbox and conversation assignment process.
