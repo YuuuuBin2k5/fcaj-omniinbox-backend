@@ -11,7 +11,7 @@ params:
   report_section: "5.6"
 ---
 
-**Status on 18 December 2026 · Draft for owner review.** Retain the Sydney `manual-demo` environment (`ap-southeast-2`) through the demo and grading period. Vi and the owners will agree on the cleanup date. The AWS cleanup steps below are pending.
+**Workshop scope.** Prepare a cleanup plan for the `manual-demo` environment in Sydney (`ap-southeast-2`). Document the inventory, proposed sequence and verification criteria only. Leave all QA data and AWS resources unchanged. Use the steps below as a reference for the report.
 
 ## 1. Preserve the evidence and agree on the order
 

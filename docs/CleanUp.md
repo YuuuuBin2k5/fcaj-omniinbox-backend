@@ -1,6 +1,6 @@
 # Bàn giao Cleanup cho môi trường manual-demo
 
-Trung Nam tổng hợp mục 5.6. Nhóm đang rà soát kế hoạch và giữ demo đến hết thời gian chấm. Ngày dọn và ngày kiểm tra Billing do Vi cùng các owner xác nhận. Các kết quả kiểm tra sau dọn sẽ được điền khi có thao tác thực tế.
+**Phạm vi bàn giao.** Trung Nam tổng hợp danh sách tài nguyên, quan hệ phụ thuộc và cách kiểm tra cho mục 5.6. Nhóm chỉ viết và rà soát hướng dẫn Cleanup. Các bước thao tác và tiêu chí kiểm tra dưới đây là nội dung tham khảo. Nhóm không thực hiện dọn tài nguyên AWS hay thu hồi dữ liệu QA trong phạm vi này.
 
 ## Monitoring của Trung Nam
 

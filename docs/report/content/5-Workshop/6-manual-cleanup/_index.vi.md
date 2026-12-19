@@ -11,7 +11,7 @@ params:
   report_section: "5.6"
 ---
 
-**Trạng thái ngày 18/12/2026 · Bản nháp chờ owner rà soát.** Giữ môi trường `manual-demo` tại Sydney (`ap-southeast-2`) đến hết thời gian demo và chấm bài. Vi và các owner sẽ chốt ngày dọn. Các bước dưới đây chưa thực hiện trên AWS.
+**Phạm vi thực hành.** Trong mục này, bạn lập kế hoạch Cleanup cho môi trường `manual-demo` tại Sydney (`ap-southeast-2`). Chỉ ghi lại tài nguyên, thứ tự xử lý và cách xác minh dự kiến. Giữ nguyên dữ liệu QA và tài nguyên AWS. Các bước dưới đây dùng để tham khảo khi viết báo cáo.
 
 ## 1. Chốt dữ liệu và thứ tự dọn
 
