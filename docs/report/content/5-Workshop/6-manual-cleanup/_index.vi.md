@@ -11,42 +11,48 @@ params:
   report_section: "5.6"
 ---
 
-**Phạm vi thực hành.** Trong mục này, bạn lập kế hoạch Cleanup cho môi trường `manual-demo` tại Sydney (`ap-southeast-2`). Chỉ ghi lại tài nguyên, thứ tự xử lý và cách xác minh dự kiến. Giữ nguyên dữ liệu QA và tài nguyên AWS. Các bước dưới đây dùng để tham khảo khi viết báo cáo.
+**Kế hoạch Cleanup cho `manual-demo`.** OmniInbox được triển khai tại Sydney (`ap-southeast-2`), với CloudFront và WAF ở phạm vi Global. Nhóm đã lập danh sách tài nguyên và đề xuất thứ tự xử lý sau khi kết thúc demo. **Chưa thực hiện Cleanup trên AWS. Toàn bộ dữ liệu QA được giữ nguyên.**
 
-## 1. Chốt dữ liệu và thứ tự dọn
+## 1. Thứ tự Cleanup và phân công
 
-1. Trung Nam và từng owner đối chiếu tên, ARN, tài khoản, Region và phạm vi dùng chung. Ghi quyết định **giữ** hoặc **xóa** cho từng tài nguyên. Nếu còn người dùng, giữ tài nguyên và ghi người phụ trách cùng ngày xem lại.
-2. Lưu minh chứng ngay trong kỳ retention **7 ngày** của bảy Log Group ở [mục 5.3.7](../3-manual-deployment/7-monitoring-cloudtrail/). Lưu bản trích đã che định danh và bí mật, khoảng thời gian kèm múi giờ, cấu hình và nơi lưu. Kiểm tra mở lại được dữ liệu cần cho báo cáo, video và đối chiếu chi phí.
-3. Sau khi nhóm chốt dừng demo, Nhật Anh và Duy ngừng Simulator, webhook và lưu lượng thử. Hoài Nam đối chiếu queue, DLQ, tác vụ đang xử lý và dữ liệu cần giữ trước khi dừng consumer. Duy và Vĩ phối hợp xử lý các liên kết CloudFront, WAF, OAC. Owner của từng API và Lambda xác nhận nguồn đã ngừng ghi. Giữ monitoring trong suốt bước này.
-4. Khi các owner xác nhận đã thu xong dữ liệu, xử lý lần lượt **hai Alarm → Metric Filter → bảy Log Group → SNS Topic**. Owner của CloudTrail và log bucket chốt thời hạn lưu audit riêng.
+Chọn từng bước trong sơ đồ để xem điều kiện cần kiểm tra. CloudWatch và SNS vẫn cần hoạt động trong lúc nhóm đối soát tin nhắn và xác định nguồn ghi log cuối cùng.
 
-**Dữ liệu QA R3.** Sau khi [R1812](../4-testing-demo/1-message-flow/) đạt 17/17, nhóm đã lưu ảnh trước và sau lần gửi lại duy nhất của MF-06. Giữ nguyên ba hội thoại và sáu tin nhắn cho đến khi nhóm duyệt việc thu hồi riêng. Nhật Anh giữ nhật ký tạo dữ liệu và đối chiếu đủ chín khóa trước khi thu hồi. Nếu có thay đổi ngoài dự kiến, hãy dừng để đối soát. Sau khi thu hồi, kiểm tra cả bảng gốc và 50 hội thoại đầu trên Portal. Không chạy lại MF-06.
+{{< cleanup-flow >}}
 
-### Bàn giao frontend trước khi dừng hosting
-
-Nhật Anh giữ bản build và minh chứng của môi trường Sydney. Giữ nguyên dữ liệu QA đang đối chiếu. Duy chỉ dọn hosting sau khi nhóm xác nhận đã hoàn tất QA, quay video, demo và chấm bài, đã xử lý các yêu cầu đang chạy và không còn cần khôi phục.
-
-1. **Kết thúc lượt thử.** Ngừng gửi từ Simulator và dừng các tiến trình kiểm thử. Chờ các yêu cầu đang xử lý có kết quả. Nếu chưa biết tin đã gửi hay chưa, đối chiếu lịch sử với người nhận trước khi quyết định gửi lại. Dừng đo và xuất CSV ở cả hai tab trước khi đăng xuất.
-2. **Đóng phiên.** Đăng xuất từng phiên Portal, đóng tất cả tab Portal và Simulator, dừng `npm run dev:aws` nếu đang chạy. Kiểm tra trình duyệt thử không còn gửi webhook, xin vé hoặc kết nối lại WebSocket. Nhờ người quản lý Ingest xác nhận `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true` sau khi tải lại cấu hình. Việc đóng trình duyệt chỉ ngừng lưu lượng từ máy đó.
-3. **Lưu bản phát hành.** Giữ bản production #15 (`ccd188e`) và bản khôi phục trực tiếp #14 (`7c272ab`). Lưu #11 (`976d013`) và #7 (`6a1d087`) ngoại tuyến làm lịch sử theo thời hạn đã thống nhất. Với mỗi bản, giữ ZIP, manifest, SHA-256, chính sách cache và bản sao metadata S3 ở kho nội bộ. Đối chiếu từng tệp với manifest. Giữ CSV đã làm sạch và minh chứng đã duyệt. Loại hồ sơ trình duyệt, dữ liệu phiên và tệp `.env`.
-4. **Gỡ cấu hình thử.** Sau khi lưu đủ dữ liệu, gỡ biến thử của tiến trình và cấu hình Sydney khỏi bản sao dùng riêng cho demo. Kiểm tra `npm run dev` với `VITE_USE_MOCK=true` không gọi API, Cognito hoặc WebSocket của Sydney. Nếu chạy CDK, tạo bản build riêng từ đầu ra của stack đó.
-
-Ghi giờ ngừng thử, người giữ bản lưu và quyết định giữ hoặc dọn vào `docs/CleanUp.md`. Trước khi dọn bản lưu trên S3, Duy kiểm tra cả các phiên bản object dùng để khôi phục.
-
-### Phối hợp dọn các kết nối và hosting
-
-Các bước dưới đây dựa trên cấu hình trong workshop. Chờ Hoài Nam xác nhận đã xử lý xong hàng đợi trước khi gỡ WebSocket và outbound. Duy và Vĩ cần đối chiếu với tài nguyên thực tế và xác nhận phạm vi dùng chung trước khi dọn.
-
-| Người phụ trách | Điều kiện và thứ tự | Cách kiểm tra |
+| Người phụ trách | Phạm vi | Quyết định dự kiến |
 | --- | --- | --- |
-| Nhật Anh và Duy | #15 thay `index.html`, thêm 7 asset và dùng chung 5 asset với #14. Giữ 12 asset của #14 cho tab đang mở và khôi phục. Không phát sinh dịch vụ AWS mới. | Ngày 19/12/2026, CloudFront đạt 28/28 kiểm tra tại mỗi điểm đo. Đối chiếu 13/13 tệp từng bản với manifest. Kiểm kê các phiên bản object S3 riêng và chỉ tính mỗi asset dùng chung một lần. |
-| Duy | Lưu trạng thái webhook Telegram đã che định danh. Khi đã kết thúc demo, ngừng nhận tin mới, chờ xử lý xong phản hồi rồi gỡ liên kết webhook dành riêng cho demo. | Kiểm tra trạng thái webhook với Duy, số cập nhật còn chờ và log Ingest. Đối chiếu từng phản hồi chưa rõ kết quả. |
-| Duy và Hoài Nam | Sau khi ngừng phiên Portal, kiểm tra các kết nối và lần gửi còn chạy. Gỡ tích hợp, quyền gọi và tài nguyên WebSocket, outbound dành riêng cho demo trước khi dọn các bảng liên quan. | Đối chiếu stage `prod`, `omni-ws-handler`, `omni-outbound-sender` và các nguồn ghi vào DynamoDB. |
-| Duy và Vĩ | Lưu cấu hình đã lọc và danh sách phiên bản S3. Ngừng phân phối demo trước khi tháo bảo vệ. Đối chiếu liên kết với `omniinbox-prod-web-acl`, REST origin và OAC. Chỉ gỡ tài nguyên riêng khi đã hết tham chiếu. | Kiểm tra trạng thái distribution, liên kết Web ACL và OAC. Kiểm kê object version và delete marker trong `omniinbox-frontend-sydney-k7m2` trước khi quyết định dọn bucket. |
+| Nhật Anh | Portal, Simulator, bản phát hành và 9 bản ghi QA R3 | Giữ bản production, bản rollback và nhật ký tạo dữ liệu. Việc thu hồi R3 cần được duyệt riêng. |
+| Duy | Telegram, WebSocket, Outbound, CloudFront, OAC và S3 hosting | Giữ hosting đến hết thời gian chấm bài và rollback. Chỉ xem xét dọn bot và OAC khi đã xác định được phạm vi sử dụng. |
+| Hoài Nam | REST API, Ingest, Normalizer, API Handler, SQS và DynamoDB | Giữ consumer đến khi đối soát xong từng lô. Các bảng còn nguồn ghi hoặc chưa rõ khả năng khôi phục đều được giữ lại. |
+| Trung Nam | 2 Alarm, 1 Metric Filter, 7 Log Group và 1 SNS Topic | Dự kiến dọn theo thứ tự này khi các nguồn ghi đã dừng và minh chứng đã lưu đủ. Giữ Topic nếu còn bên sử dụng. |
+| Vĩ | WAF, Cognito, Parameter Store, IAM, CloudTrail, S3 audit và Budgets | Giữ Web ACL đang chờ xác minh, Role dùng chung và Budget của tài khoản. Bản lưu audit có thời hạn rà soát riêng. |
 
-### Điểm ngừng ghi log của Duy
+### Lưu minh chứng và dữ liệu QA {#evidence}
 
-Duy đối chiếu ba nguồn dưới đây với Hoài Nam trước khi bàn giao cho Trung Nam. Lưu cấu hình đã che thông tin nhạy cảm, thời điểm sự kiện cuối và kết quả đối chiếu. Khoảng chờ **2–5 phút** do Duy đề xuất chỉ để quan sát log đến muộn. Nếu còn sự kiện mới, giữ Log Group và kiểm tra lại nguồn ghi.
+Bảy Log Group ở [mục 5.3.7](../3-manual-deployment/7-monitoring-cloudtrail/) có thời hạn lưu **7 ngày**. Trung Nam cần lưu các đoạn log đã che định danh và bí mật trước khi hết hạn, ghi rõ khoảng thời gian, múi giờ và nơi lưu. Nhóm kiểm tra khả năng mở lại từng tệp phục vụ báo cáo, video và đối chiếu chi phí. Dữ liệu hiệu năng R1810 và R1809 được lưu theo hai lượt riêng.
+
+[R1812](../4-testing-demo/1-message-flow/) đạt **17/17** trên bản frontend #14. Nhóm đã lưu ảnh trước và sau lần retry duy nhất của MF-06. Nhật Anh giữ nhật ký tạo **3 hội thoại và 6 tin nhắn**. Nếu nhóm duyệt thu hồi riêng, Nhật Anh sẽ đối chiếu từng khóa với nhật ký và dừng nếu có sai lệch. Kết quả cần được kiểm tra ở cả bảng gốc và danh sách 50 hội thoại đầu trên Portal. Không chạy lại MF-06.
+
+### Bàn giao frontend trước khi dừng hosting {#traffic}
+
+Nhật Anh giữ bản build và minh chứng của môi trường Sydney. Duy chỉ xem xét dọn hosting khi nhóm đã hoàn tất QA, quay video, demo, chấm bài và không còn cần rollback.
+
+1. **Lượt thử cuối.** Nhật Anh dự kiến ngừng gửi từ Simulator, kiểm tra các yêu cầu đang xử lý và xuất CSV ở cả hai tab. Với tin chưa rõ kết quả, cần đối chiếu lịch sử với người nhận để tránh gửi trùng.
+2. **Phiên Portal.** Sau khi đăng xuất, đóng các tab và dừng tiến trình `npm run dev:aws`, trình duyệt thử phải ngừng gửi webhook, xin vé và kết nối lại WebSocket. Hoài Nam sẽ kiểm tra riêng hai cờ trên Ingest, `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`.
+3. **Bản phát hành.** Theo bàn giao ngày 19/12/2026, bản production là #15 (`ccd188e`), bản rollback trực tiếp là #14 (`7c272ab`). Nhật Anh giữ #11 (`976d013`) và #7 (`6a1d087`) ngoại tuyến. Mỗi bản cần ZIP, manifest, SHA-256, chính sách cache và metadata S3. Kho lưu nội bộ chỉ nhận dữ liệu đã lọc, loại trừ hồ sơ trình duyệt, dữ liệu phiên và tệp `.env`.
+4. **Cấu hình thử.** Bản sao dùng cho demo cần tách khỏi cấu hình Sydney. Khi chạy ở chế độ `VITE_USE_MOCK=true`, ứng dụng chỉ dùng dữ liệu mô phỏng. Môi trường CDK sẽ dùng một bản build riêng từ đầu ra của stack tương ứng.
+
+Nhật Anh phụ trách xác nhận thời điểm kết thúc thử và nơi lưu bản build. Duy kiểm kê cả các phiên bản object S3 dùng để khôi phục.
+
+### Điều kiện ngừng lưu lượng qua CloudFront
+
+Distribution `OmniInbox-Manual` (`E39MR637G1IOL4`) dùng OAC để đọc S3 riêng tư và chuyển `/prod/*` đến REST API. Duy cần đối chiếu cả lưu lượng từ Portal lẫn các cập nhật Telegram đang chờ. Khi demo ngừng phục vụ, Duy và Vĩ mới xem xét tách `omniinbox-prod-web-acl` và chờ CloudFront cập nhật xong. OAC được giữ đến khi không còn distribution tham chiếu. CloudFront Free vẫn là đề xuất, cấu hình WAF có metric tại `us-east-1` và chưa có đích ghi log riêng theo bàn giao của Duy.
+
+Bản #15 thay `index.html`, thêm 7 asset, dùng lại 5 asset của #14 và không phát sinh dịch vụ AWS mới. Ngày 19/12/2026, CloudFront đạt **28/28** kiểm tra tại mỗi điểm đo. Khi đối chiếu với manifest, Nhật Anh kiểm tra đủ **13/13 tệp** từng bản. Duy kiểm kê từng phiên bản object và delete marker trong `omniinbox-frontend-sydney-k7m2`. Mỗi asset dùng chung chỉ tính một lần, nhưng cần giữ đủ 12 asset của #14 cho các tab đang mở và rollback.
+
+### Xác định thời điểm ngừng ghi log
+
+Duy và Hoài Nam cần đối soát hàng đợi trước khi gỡ WebSocket và Outbound. Hồ sơ bàn giao cho Trung Nam gồm cấu hình đã lọc, thời điểm sự kiện cuối và kết quả kiểm tra từng nguồn. Khoảng chờ **2–5 phút** do Duy đề xuất chỉ dùng để quan sát log đến muộn. Nếu còn sự kiện mới, nhóm giữ Log Group để kiểm tra lại nguồn ghi.
 
 | Nguồn | Điều kiện dự kiến | Cách xác minh |
 |---|---|---|
@@ -54,37 +60,38 @@ Duy đối chiếu ba nguồn dưới đây với Hoài Nam trước khi bàn gi
 | `OmniInbox-WebSocket-API` · `zfvwpb2tz1/prod` | Sau khi đóng Portal và Simulator, chờ Normalizer và API Handler ngừng gửi qua `WS_ENDPOINT`. Đối chiếu ba route `$connect`, `$disconnect`, `$default` với `omni-ws-handler`. | Kiểm tra stage và integration trước Lambda. Đối chiếu access log, execution log nếu có và log Lambda. Rà các quyền `ManageConnections` cùng Vĩ. |
 | `omni-outbound-sender` | Chờ phản hồi cuối, CloudFront ngừng chuyển tiếp và REST API ngừng gọi qua `POST /messages/reply`. | Đối chiếu integration, quyền invoke và sự kiện cuối trong log Outbound trước khi bàn giao các bảng DynamoDB. |
 
-**Hosting.** Distribution `OmniInbox-Manual` (`E39MR637G1IOL4`) dùng OAC cho S3 riêng tư và chuyển `/prod/*` đến REST API. Đối chiếu liên kết WAF với Vĩ khi distribution đã ngừng phục vụ. Chỉ xem xét dọn OAC khi không còn distribution tham chiếu. Kiểm kê phiên bản và delete marker trong `omniinbox-frontend-sydney-k7m2` theo danh sách build ở trên. CloudFront Free vẫn là đề xuất. Theo bàn giao của Duy, WAF có metric ở `us-east-1` và chưa cấu hình đích ghi log riêng.
+### Đối soát SQS và DLQ {#queues}
 
-### Dừng backend sau khi ngừng nguồn gửi
+Hoài Nam và Vĩ cần khớp tên tài nguyên, ARN, tài khoản, Region và stage `prod` trước khi xem xét từng mục. Hồ sơ bàn giao gồm cấu hình stage, mã băm gói Lambda, log đã lọc và trạng thái hàng đợi. Duy đối chiếu riêng các tin `SENDING` hoặc `UNKNOWN` với lịch sử để tránh gửi trùng.
 
-Hoài Nam đối chiếu tài khoản, Region, stage `prod` và từng ARN với Vĩ. Trước khi thao tác, lưu cấu hình stage, mã băm gói Lambda, log đã lọc và trạng thái queue. Duy xác nhận trạng thái webhook, WebSocket và outbound. Tách riêng các tin `SENDING` hoặc `UNKNOWN` để kiểm tra lịch sử và tránh gửi trùng.
+1. **Kiểm tra từng lô.** Hoài Nam cần đối chiếu số tin visible, delayed, in-flight và tuổi tin ở nhiều thời điểm với log xử lý từng lô. Nếu còn tin chưa rõ kết quả, nhóm giữ consumer và thống nhất phương án trước khi hết hạn lưu **4 ngày** ở queue chính hoặc **14 ngày** ở DLQ. Kế hoạch này không bao gồm purge hay redrive.
+2. **Event Source Mapping.** Khi đã đối chiếu đủ dữ liệu, Hoài Nam mới xem xét dừng polling của mapping `ref-153b4a7d`. Điều kiện để gỡ mapping là trạng thái `Disabled` và mọi lần gọi cũ đã kết thúc. Cần kiểm tra cả nguồn SQS và đích `omni-message-normalizer`.
 
-1. **Kiểm tra hàng đợi.** Trong SQS, kiểm tra nhiều lần số tin visible, delayed, in-flight và tuổi tin. Đối chiếu log từng lô và từng lỗi. Nếu còn tin chưa xử lý, dừng để thống nhất phương án trước khi hết retention 4 ngày ở queue chính hoặc 14 ngày ở DLQ. Giữ consumer cần thiết cho đến khi xử lý xong. Không tự purge hoặc redrive.
-2. **Gỡ Event Source Mapping.** Khi đã chốt dữ liệu, dừng polling và chờ mapping chuyển sang `Disabled`. Chờ các lần gọi đang chạy kết thúc rồi gỡ mapping. Kiểm tra lại cả nguồn SQS và đích `omni-message-normalizer`.
-3. **Gỡ REST API và Lambda.** Sau khi Duy xác nhận CloudFront đã ngừng dùng origin, kiểm tra domain mapping và các stage khác. Chỉ gỡ phần dành riêng cho demo. Khi đã hết trigger và caller, lần lượt kiểm tra và gỡ `omni-api-handler`, `omni-message-normalizer` và `omni-webhook-ingest`. Rà lại alias, version và quyền invoke còn sót. Giữ các role đang dùng.
-4. **Dọn SQS.** Xác nhận các tác vụ chuyển tin và retry đã kết thúc. Gỡ `omni-inbound-queue` trước. Chỉ gỡ `omni-inbound-dlq` khi từng lỗi đã được xử lý hoặc lưu lại và mọi queue nguồn đã ngừng tham chiếu. Kiểm tra lại cả hai tên trong SQS.
-5. **Dọn DynamoDB và kiểm tra backup.** Chờ mọi nguồn ghi dừng, kể cả WebSocket và outbound. Cùng Vĩ kiểm tra PITR, AWS Backup, export, bản sao khác Region và khả năng khôi phục trước khi xóa. Giữ bảng nếu còn nghi vấn. Với các bảng đã duyệt, xử lý theo thứ tự `OmniWSConnections` → `OmniIdempotency` → `OmniMessages` → `OmniConversations`. Đối chiếu GSI `gsi-all-by-time` cùng bảng mẹ. Ghi hạn giữ và chi phí từng bản sao còn lại.
+### Gỡ phụ thuộc giữa dịch vụ và dữ liệu {#services}
 
-Sau khi xác nhận các nguồn đã ngừng ghi và dữ liệu đã được bảo lưu, chuyển sang phần 2.
+1. **REST API và Lambda.** Khi CloudFront ngừng dùng origin, Hoài Nam kiểm tra domain mapping và các stage khác của `OmniInbox-REST-API`. Phần dành riêng cho demo được xem xét trước các hàm `omni-api-handler`, `omni-message-normalizer` và `omni-webhook-ingest`. Duy phụ trách WebSocket và Outbound. Mỗi hàm cần được đối chiếu trigger, caller, alias, version và quyền invoke trước khi chuyển sang IAM.
+2. **SQS.** Sau khi các tác vụ chuyển tin và retry kết thúc, thứ tự dự kiến là `omni-inbound-queue` rồi đến `omni-inbound-dlq`. DLQ cần được giữ đến khi từng lỗi đã được xử lý hoặc lưu lại và mọi queue nguồn đã ngừng tham chiếu. Hoài Nam đối chiếu cả hai tên trong SQS.
+3. **DynamoDB.** Khi mọi nguồn ghi đã dừng, kể cả WebSocket và Outbound, Hoài Nam và Vĩ rà PITR, AWS Backup, bản export, bản sao khác Region và khả năng khôi phục. Thứ tự đề xuất cho các bảng được duyệt là `OmniWSConnections` → `OmniIdempotency` → `OmniMessages` → `OmniConversations`. Chỉ mục `gsi-all-by-time` được đối chiếu cùng bảng mẹ. Mỗi bản sao cần ghi thời hạn giữ và chi phí dự kiến.
 
-## 2. Hai Alarm, Metric Filter và SNS Topic
+## 2. Hai Alarm, Metric Filter và SNS Topic {#monitoring}
 
-| Tài nguyên và mục đích | Phụ thuộc | Dữ liệu cần lưu | Cách dọn sau khi chốt | Cách xác minh |
+Khi các nguồn ghi đã dừng và dữ liệu cần thiết đã được lưu, Trung Nam dự kiến xử lý **hai Alarm → Metric Filter → bảy Log Group ở phần 3 → SNS Topic**.
+
+| Tài nguyên và mục đích | Phụ thuộc | Dữ liệu cần lưu | Điều kiện dự kiến để dọn | Cách xác minh |
 | --- | --- | --- | --- | --- |
-| `OmniInbox-DLQ-Messages-Alarm` cảnh báo tin vào DLQ | `omni-inbound-dlq` → `AWS/SQS/ApproximateNumberOfMessagesVisible` → Alarm → `omni-alert-topic` | Details, History, action và kết quả xử lý DLQ. Maximum ≥ 1, 1/1 kỳ 1 phút. | Khi Hoài Nam đã ghi nhận tình trạng queue, mở **CloudWatch → Alarms**, chọn đúng tên rồi **Actions → Delete**. | Tìm theo tên đầy đủ trong **All alarms**. Ghi thời điểm và kết quả. |
-| `OmniInbox-Normalizer-Failures-Alarm` cảnh báo lỗi chuẩn hóa | Metric Filter → `OmniInbox/NormalizerFailures` → Alarm → cùng SNS Topic | Details, History, action và hai email ngày 14/12 đã che định danh. Sum ≥ 1, 1/1 kỳ 5 phút. | Sau lần đối chiếu cuối, xóa đúng Alarm này trong **All alarms**, trước khi gỡ filter. | Tìm lại đúng tên Alarm và lưu kết quả. |
-| Metric Filter `NormalizerFailures` đếm log lỗi | Log Group `/aws/lambda/omni-message-normalizer` → filter → metric dùng bởi Alarm trên | Pattern `"[NORMALIZER_FAILURE]"`, namespace, metric name, value 1 và default 0. | Mở Log Group → **Metric filters**. Sau khi gỡ Alarm, chọn đúng filter rồi **Delete**. | Kiểm tra danh sách filter ngay trên Log Group trước khi xóa Log Group. |
-| SNS Topic `omni-alert-topic` gửi cảnh báo qua email | Hai Alarm, email subscription và mọi publisher khác dùng cùng ARN | ARN, protocol, trạng thái subscription, thời gian và bằng chứng email thực nhận nếu có. Che địa chỉ nhận. | Sau khi gỡ hai Alarm, kiểm tra publisher khác, chủ subscription và thông báo còn chờ. Nếu Topic dành riêng cho demo, vào **SNS → Topics**, chọn đúng ARN rồi **Delete**. | Tìm lại Topic và kiểm tra **Subscriptions** theo ARN cũ. Ghi các subscription hay tài nguyên dùng chung cần theo dõi. |
+| `OmniInbox-DLQ-Messages-Alarm` cảnh báo tin vào DLQ | `omni-inbound-dlq` → `AWS/SQS/ApproximateNumberOfMessagesVisible` → Alarm → `omni-alert-topic` | Details, History, action và kết quả xử lý DLQ. Maximum ≥ 1, 1/1 kỳ 1 phút. | Chỉ gỡ Alarm sau khi Hoài Nam chốt trạng thái DLQ và nhóm lưu đủ lịch sử cần thiết. | Tìm theo tên đầy đủ trong **All alarms**. Ghi thời điểm và kết quả. |
+| `OmniInbox-Normalizer-Failures-Alarm` cảnh báo lỗi chuẩn hóa | Metric Filter → `OmniInbox/NormalizerFailures` → Alarm → cùng SNS Topic | Details, History, action và hai email ngày 14/12 đã che định danh. Sum ≥ 1, 1/1 kỳ 5 phút. | Gỡ Alarm sau lần đối chiếu cuối và trước khi gỡ Metric Filter. | Tìm lại đúng tên Alarm và lưu kết quả. |
+| Metric Filter `NormalizerFailures` đếm log lỗi | Log Group `/aws/lambda/omni-message-normalizer` → filter → metric dùng bởi Alarm trên | Pattern `"[NORMALIZER_FAILURE]"`, namespace, metric name, value 1 và default 0. | Gỡ filter trên đúng Log Group sau khi Alarm ngừng sử dụng metric và trước khi dọn log. | Kiểm tra danh sách filter ngay trên Log Group trước khi xóa Log Group. |
+| SNS Topic `omni-alert-topic` gửi cảnh báo qua email | Hai Alarm, email subscription và mọi publisher khác dùng cùng ARN | ARN, protocol, trạng thái subscription, thời gian và bằng chứng email thực nhận nếu có. Che địa chỉ nhận. | Topic được xem xét cuối cùng sau khi xác nhận không còn publisher, bên nhận cần giữ hoặc thông báo đang chờ. | Tìm lại Topic và kiểm tra **Subscriptions** theo ARN cũ. Ghi các subscription hay tài nguyên dùng chung cần theo dõi. |
 
 Ở lần kiểm tra 5.3.7, cả hai Alarm hiển thị **OK**, action bật và SNS có subscription **Confirmed**. Ngày 14/12, hộp thư nhận đủ hai email của **Normalizer Alarm**. Đối chiếu hai mốc chuyển trạng thái 21:21:47 và 22:29:47 (UTC+7) với [minh chứng ở mục 5.4.3](../4-testing-demo/3-deduplication-retry-dlq/). **DLQ Alarm** được tạo ngày 17/12 nên vẫn cần minh chứng kích hoạt và email riêng. Với cả hai Alarm, dữ liệu thiếu được xử lý là **not breaching**.
 
 ## 3. Bảy Log Group
 
-Mỗi dòng dưới đây áp dụng cùng hai thao tác tại Sydney.
+Bảy Log Group tại Sydney có chung hai điều kiện kiểm tra.
 
-- **Dọn Log Group:** Khi owner xác nhận nguồn đã dừng và bản trích log đã lưu đọc được, mở **CloudWatch → Logs → Log Management**, chọn đúng tên trong bảng rồi **Delete log group**. Với Normalizer, đối chiếu kết quả gỡ Metric Filter ở phần 2 trước.
-- **Xác minh Log Group:** Tìm lại tên đầy đủ trong **Log Management**. Sau khi owner hoàn tất dọn nguồn, kiểm tra lần nữa xem Log Group có được tạo lại. Nếu xuất hiện lại, ghi nhận và cùng owner tìm nguồn còn ghi.
+- **Trước khi dọn**, người phụ trách xác nhận nguồn ghi đã dừng và bản trích log đọc được. Riêng Normalizer cần đối chiếu cả Metric Filter ở phần 2. Nếu có execution log của API Gateway ngoài danh sách, nhóm sẽ kiểm kê riêng và kiểm tra thời hạn lưu của từng Log Group.
+- **Khi xác minh**, Trung Nam sẽ tìm theo tên đầy đủ trong **CloudWatch → Logs → Log Management**. Nếu Log Group xuất hiện trở lại, nhóm cần xác định nguồn còn ghi trước khi tiếp tục.
 
 | Log Group | Mục đích | Phụ thuộc cần xử lý trước | Dữ liệu cần lưu |
 | --- | --- | --- | --- |
@@ -96,9 +103,9 @@ Mỗi dòng dưới đây áp dụng cùng hai thao tác tại Sydney.
 | `/aws/apigateway/omniinbox-rest-api-prod` | Access log REST | Hoài Nam · Stage `prod` của OmniInbox-REST-API đã gỡ hoặc đổi access log destination | Mẫu GET, resourcePath, status, responseLatency và integrationLatency |
 | `/aws/apigateway/omniinbox-ws-api-prod` | Access log WebSocket | Duy · Stage `prod` của OmniInbox-WebSocket-API đã gỡ hoặc đổi access log destination | Mẫu routeKey, eventType, status và thời điểm |
 
-## 4. Bàn giao và kiểm tra tồn dư
+## 4. Tài nguyên dùng chung và thời hạn lưu {#review}
 
-Trung Nam ghi quyết định cho từng tài nguyên trong `docs/CleanUp.md` và các bảng kiểm đi kèm. Duy xác nhận nguồn ghi đã dừng. Hoài Nam xác nhận trạng thái hàng đợi, bảng và backup. Nhật Anh xác nhận có thể đọc lại các bản phát hành cần giữ.
+Trung Nam tổng hợp quyết định của từng thành viên trong `docs/BangTaiNguyen.md`. Quy trình đối chiếu và các nội dung chờ xác nhận được ghi trong `docs/CleanUp.md`.
 
 ### Tài nguyên và quyết định giữ theo bàn giao của Vĩ
 
@@ -132,8 +139,21 @@ Ngày 19/12/2026, Vĩ bàn giao cấu hình sau cho môi trường Sydney. Tài 
 | `omni-outbound-role` | `omni-outbound-permissions` |
 | `omni-apigw-cloudwatch-role` | `AmazonAPIGatewayPushToCloudWatchLogs` |
 
-### Kiểm tra sau khi dọn
+### Phân biệt tài nguyên manual và CDK
 
-Sau ngày dọn, Trung Nam đối chiếu từng tên/ARN trong Console với bảng bàn giao và nguồn lực có tag trong Resource Groups/Tag Editor. Ghi kết quả **đã xóa**, **giữ đến ngày…** hoặc **còn sót**, kèm giờ kiểm tra, người kiểm tra và liên kết minh chứng. Khi Billing cập nhật, Vĩ đối chiếu chi phí mới theo dịch vụ và kỳ sử dụng. Ghi riêng kết quả dọn môi trường CDK ở mục 5.7.3.
+Mục 5.6 chỉ áp dụng cho `manual-demo`. Stack, tài nguyên được giữ lại theo chính sách của stack và phần bootstrap của CDK thuộc **mục 5.7.3** do Vĩ phụ trách. Nếu có `CDKToolkit`, bucket chứa asset, ECR repository hoặc IAM Role dùng chung, nhóm giữ nguyên để xác định stack nào còn phụ thuộc. Các bản sao và tài nguyên được giữ lại vẫn cần theo dõi chi phí.
+
+## 5. Checklist xác minh cuối cùng {#checklist}
+
+Các ô dưới đây là tiêu chí cho đợt đối chiếu sau này. Nhóm chưa ghi nhận kết quả Cleanup.
+
+- [ ] **Phạm vi.** Mỗi tài nguyên có tên hoặc ARN đã che định danh, tài khoản, Region, người phụ trách, quyết định giữ hoặc dọn và lý do. Hoài Nam xác nhận cách ghép mã C2, C5–C8 với công việc backend trước khi nhóm duyệt.
+- [ ] **Dữ liệu.** Nhật Anh kiểm tra bản build, nhật ký R3 và minh chứng MF-06. Hoài Nam đối chiếu cả hai queue, các bản backup và từng trường hợp còn chờ xử lý.
+- [ ] **Lưu lượng.** Duy kiểm tra webhook, WebSocket, Outbound, CloudFront và các liên kết OAC. Vĩ đối chiếu liên kết WAF, gồm cả Amplify, cùng các dịch vụ còn sử dụng Cognito, Parameter Store và IAM.
+- [ ] **Giám sát.** Trung Nam đối chiếu đủ 11 tài nguyên, tìm các Log Group xuất hiện lại và rà những subscription hoặc nguồn gửi SNS còn hoạt động. Log dùng cho audit có kỳ lưu riêng.
+- [ ] **Tồn dư.** Từng người đối chiếu tên hoặc ARN trong Console của dịch vụ với bảng tài nguyên. Resource Groups và Tag Editor hỗ trợ kiểm tra thêm những tài nguyên có tag. Mỗi mục còn giữ cần có người phụ trách và ngày xem lại.
+- [ ] **Chi phí.** Vĩ đối chiếu mức sử dụng mới sau T0 với các khoản cập nhật muộn và phí lưu trữ còn lại. Tổng hóa đơn tháng có thể vẫn bao gồm chi phí phát sinh trước T0.
+
+Biên bản kiểm tra cần ghi kết quả từng mục, thời điểm kèm múi giờ, người xác nhận và liên kết minh chứng đã lọc.
 
 Xóa Log Group sẽ xóa vĩnh viễn các log event đã lưu. Xóa SNS Topic cũng xóa các subscription của Topic. [AWS CloudWatch Logs](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DeleteLogGroup.html) · [Amazon SNS](https://docs.aws.amazon.com/sns/latest/api/API_DeleteTopic.html)

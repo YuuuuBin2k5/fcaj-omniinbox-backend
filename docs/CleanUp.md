@@ -2,9 +2,11 @@
 
 **Phạm vi bàn giao.** Trung Nam tổng hợp danh sách tài nguyên, quan hệ phụ thuộc và cách kiểm tra cho mục 5.6. Nhóm chỉ viết và rà soát hướng dẫn Cleanup. Các bước thao tác và tiêu chí kiểm tra dưới đây là nội dung tham khảo. Nhóm không thực hiện dọn tài nguyên AWS hay thu hồi dữ liệu QA trong phạm vi này.
 
+[Bảng tài nguyên chung](BangTaiNguyen.md) · [Danh mục minh chứng](report/evidence/README.md)
+
 ## Monitoring của Trung Nam
 
-Bảng trong báo cáo ghi tên, mục đích, phụ thuộc, dữ liệu cần lưu, cách dọn và cách kiểm tra cho **5 Lambda Log Group, 2 API Gateway Access Log Group, 1 Metric Filter, 2 CloudWatch Alarm và 1 SNS Topic** tại Sydney. Phần 2 và 3 là hướng dẫn thao tác dùng chung cho nhóm. [Mục 5.6 tiếng Việt](report/content/5-Workshop/6-manual-cleanup/_index.vi.md) · [Section 5.6 in English](report/content/5-Workshop/6-manual-cleanup/_index.md)
+Bảng trong báo cáo ghi tên, mục đích, phụ thuộc, dữ liệu cần lưu, cách dọn và cách kiểm tra cho **5 Lambda Log Group, 2 API Gateway Access Log Group, 1 Metric Filter, 2 CloudWatch Alarm và 1 SNS Topic** tại Sydney. Phần 2 và 3 là kế hoạch xử lý và xác minh dùng chung cho nhóm. [Mục 5.6 tiếng Việt](report/content/5-Workshop/6-manual-cleanup/_index.vi.md) · [Section 5.6 in English](report/content/5-Workshop/6-manual-cleanup/_index.md)
 
 [Bảng theo dõi 11 tài nguyên monitoring](report/evidence/5-6-manual-2026-12-18-monitoring.csv). Tất cả đang giữ để phục vụ demo và chờ duyệt. Thứ tự trong bảng là thứ tự xử lý riêng của monitoring. Khi dọn, ghi ngày xem lại, người kiểm tra, thời điểm kèm múi giờ, kết quả và minh chứng đã lọc cho từng dòng.
 
@@ -35,7 +37,7 @@ C2 và C5–C8 là phạm vi bàn giao chung. Số thứ tự bên dưới thể
 
 1. **Ngừng nguồn vào.** Nhật Anh chốt client, Duy chốt webhook Telegram, WS, outbound và edge, Hoài Nam chốt REST, simulator, lịch và producer khác. Xác minh không còn nguồn gọi mới, đối chiếu từng request đang chạy, timeout và retry. Giữ consumer cần thiết cho xử lý đã được phê duyệt. Cách ly SENDING/UNKNOWN, không phát lại tự động.
 2. **Chốt hàng đợi trước khi gỡ mapping.** Kiểm tra visible, delayed, in-flight, tuổi tin và DLQ ở nhiều thời điểm, đối chiếu kết quả xử lý từng lô và lỗi từng record. Không kết luận từ queue rỗng xấp xỉ, thiếu log hoặc thiếu metric. Nếu còn pending, dừng để chốt quyết định bảo lưu và xử lý trước hạn 4/14 ngày. Không purge hoặc tự redrive. Khi đã chốt, ngừng polling mapping ref-153b4a7d, chờ trạng thái Disabled và xác minh mọi invocation cũ đã kết thúc trước khi gỡ mapping. Xác nhận không còn mapping trỏ tới queue hoặc Normalizer.
-3. **REST và Lambda.** Sau khi Duy xác nhận không còn origin phụ thuộc, kiểm tra domain mapping và stage khác của [api]. Chỉ gỡ đúng association, stage, integration và API đã duyệt. Không xóa pool Cognito hoặc resource shared. Kiểm tra quyền invoke mồ côi. Gỡ ba hàm của Hoài Nam sau khi không còn trigger, caller hay writer hoạt động. Duy quyết định WS và Outbound. Không xóa role khi còn Lambda dùng.
+3. **REST và Lambda.** Sau khi Duy xác nhận không còn origin phụ thuộc, kiểm tra domain mapping và stage khác của `OmniInbox-REST-API` (tham chiếu `[api]` trong CSV). Chỉ gỡ đúng association, stage, integration và API đã duyệt. Không xóa pool Cognito hoặc resource shared. Kiểm tra quyền invoke mồ côi. Gỡ ba hàm của Hoài Nam sau khi không còn trigger, caller hay writer hoạt động. Duy quyết định WS và Outbound. Không xóa role khi còn Lambda dùng.
 4. **SQS.** Sau khi Ingest, mapping, retry và tác vụ chuyển tin đã chốt, kiểm tra các source khác của DLQ và policy. Gỡ queue chính omni-inbound-queue trước. Chỉ xét omni-inbound-dlq sau khi chốt từng lỗi, bản lưu và không còn source tham chiếu. Kiểm tra lại inventory cả hai.
 5. **DynamoDB.** Xác nhận toàn bộ client và writer kể cả WS và Outbound đã dừng. Chốt lưu lịch sử, khóa dedup và vé. Với từng bảng kiểm tra PITR, recovery point, AWS Backup, export và bản sao ngoài vùng. Không coi TTL hoặc PITR là bản lưu độc lập. Giữ bảng khi chưa xác minh bản cần giữ. Khi được duyệt, xử lý OmniWSConnections, OmniIdempotency rồi OmniMessages và OmniConversations. GSI gsi-all-by-time đi theo bảng mẹ. Đối chiếu lại bản sao còn tính phí và lịch hết hạn riêng.
 6. **Logs, IAM và kiểm tra sau cùng.** Trung Nam chốt log /aws/lambda và API lưu 7 ngày, dashboard, filter, alarms và subscription. Bảo lưu trước khi hết hạn. Vĩ đối chiếu role, policy, grant, SSM, KMS, pool và WAF, Duy đối chiếu CF/S3. Chỉ owner xử lý tài nguyên dùng chung sau phụ thuộc cuối. Kiểm tra lại inventory theo vùng và Global, backup, log, lưu trữ và Billing sau độ trễ cập nhật. Ghi rõ tồn dư, chủ sở hữu, ngày xem lại và chênh lệch chi phí. Nếu thao tác không rõ kết quả, đọc trạng thái trước khi quyết định, không lặp mù.
@@ -93,12 +95,20 @@ Ngày 19/12/2026, Vĩ bàn giao cấu hình sau cho môi trường Sydney. Tài 
 | Nhật Anh | Đã xác nhận vai trò bốn bản #15, #14, #11 và #7 cùng kết quả kiểm tra CloudFront. | Chờ nhóm chốt thời điểm ngừng endpoint manual, hạn lưu bản ngoại tuyến và ngày được phép dọn hosting. |
 | Vĩ | Đã bàn giao WAF, Cognito, SSM, CloudTrail, S3, IAM và hai Budget. | Giữ Role ghi log của API Gateway. Liên kết Amplify chưa được xác minh. Các mốc giữ backup và audit là đề xuất. |
 
-### Mẫu điền
+### Checklist trước khi nhóm duyệt
 
-Thêm một dòng cho từng tài nguyên hoặc phụ thuộc mình quản lý. Với tài nguyên dùng chung, ghi rõ người còn sử dụng và lý do giữ. Với ARN hoặc minh chứng nội bộ, có thể dẫn đến ledger có quyền truy cập phù hợp. Chỉ ghi tên parameter và mục đích. Che endpoint cá nhân và các giá trị bí mật.
+[Bảng tài nguyên chung](BangTaiNguyen.md) ghi phạm vi từng người, quyết định dự kiến và cách xác minh. Các bảng CSV ở trên giữ chi tiết 11 tài nguyên monitoring và 15 mục backend. Nhóm chưa thực hiện Cleanup.
 
-| Owner · mã bước nếu đã chốt | Tên/ID hoặc tham chiếu ARN · Region | Mục đích · dùng riêng/chung | Phụ thuộc và điều kiện được dọn | Dữ liệu cần lưu · nơi lưu | Giữ đến khi nào hoặc các thao tác dọn | Cách xác minh sau dọn | Trạng thái · thời điểm · người kiểm tra · evidence |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| *Owner điền* | | | | | | | Chờ review |
+- [ ] Nhật Anh rà bốn bản phát hành, thời hạn giữ bản offline và nhật ký 9 bản ghi R3. Việc thu hồi QA cần được duyệt riêng.
+- [ ] Duy xác nhận phạm vi dùng bot và OAC, các liên kết với REST, thời điểm ngừng nguồn gửi và thứ tự bàn giao log.
+- [ ] Hoài Nam đối chiếu mã C2, C5–C8, các tác vụ đang xử lý và chính sách giữ backup cùng Vĩ.
+- [ ] Vĩ rà liên kết Amplify của Web ACL, các Role dùng chung, thời hạn audit và phần chi phí cần theo dõi tiếp.
+- [ ] Trung Nam đối chiếu hai bản VI/EN với từng quyết định, kiểm tra minh chứng đã lọc và ghi lại các mục cần xem lại trước khi chuyển sang phần CDK.
 
-Khi mỗi owner đã điền, Trung Nam ghép thứ tự phụ thuộc, đối chiếu các tài nguyên giao nhau và cập nhật hai bản 5.6. Khi rà soát cuối cùng, ghi rõ tài nguyên giữ lại có chủ đích, bản sao lưu, object version và chi phí có thể tiếp tục phát sinh.
+**Phạm vi CDK.** Stack, tài nguyên giữ lại theo chính sách của stack và phần bootstrap thuộc [mục 5.7.3](report/content/5-Workshop/7-cdk-recreation/3-cleanup/_index.vi.md). Nếu có `CDKToolkit`, bucket chứa asset, ECR repository hay IAM Role dùng chung, nhóm giữ nguyên để kiểm tra phụ thuộc và chi phí riêng.
+
+### Tiêu chí xác minh nếu có đợt dọn được duyệt sau này
+
+Đối chiếu tên hoặc ARN trong Console của từng dịch vụ với bảng tài nguyên. Kiểm tra bổ sung theo tag, các nguồn ghi còn hoạt động, Log Group được tạo lại, bản sao lưu, object version, delete marker và chi phí sau khi Billing cập nhật. Tổng phí tháng có thể gồm cả mức sử dụng trước T0.
+
+Mỗi kết quả cần có tham chiếu tài nguyên, người kiểm tra, thời điểm kèm múi giờ, trạng thái thực tế và liên kết minh chứng đã lọc. Với tài nguyên còn giữ, ghi thêm lý do, người quản lý, hạn xem lại và chi phí dự kiến. Các tiêu chí trên chưa được đánh dấu hoàn thành.
