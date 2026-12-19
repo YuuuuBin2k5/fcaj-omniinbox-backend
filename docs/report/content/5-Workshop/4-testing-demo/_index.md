@@ -15,14 +15,14 @@ Follow a message from the sender to the WebSocket event in Portal, reload its hi
 
 ## 1. AWS test results
 
-On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (`7c272ab`) through CloudFront. The 17 Playwright tests recorded **17 PASS, 0 FAIL and 0 BLOCKED**. Performance measurements and security checks are reported separately.
+On 18 December 2026, the R1812 suite passed [**17/17 Playwright tests**](../../evidence/5-4-1-manual-2026-12-18-R1812-final.csv) on frontend #14 (`7c272ab`) through CloudFront. The suite covers 11 message flow scenarios, MF-01 through MF-11. Performance and security checks are evaluated separately.
 
 | Section | Expected outcome | Observed result |
 | --- | --- | --- |
 | [5.4.1. Message flow](1-message-flow/) | Receive and reply in the right conversation, recover history on reconnect and preserve drafts when ownership changes. | Portal recovered a missed message over REST and received the next one over WebSocket. When ownership changed, the API returned `409` and Portal kept the draft. All three simulated channels displayed the question before the reply on #14. |
 | [5.4.2. Security and access control](2-auth-access-security/) | Restrict access through CloudFront, authenticate REST calls and validate WebSocket tickets. | E01–E05 passed. REST returned `401` without a token. A valid WebSocket ticket allowed `PONG`. Reused and expired tickets were rejected. The Telegram webhook returned `403` for missing or incorrect secrets. |
 | [5.4.3. Deduplication, retries and DLQ](3-deduplication-retry-dlq/) | Store a duplicate only once and recover failed messages from the DLQ after retries. | In HN-19, Reply and Replay shared a `messageId` and history stayed at three messages. In both runs on 14 December, each failed message was received five times before entering the DLQ. Both redrive tasks reached `COMPLETED`. |
-| [5.4.4. Performance and demo video](4-performance-demo-video/) | Match each WebChat request to a Portal event and check Lambda duration. | R1810 on frontend #11 (`976d013`) matched all 20 sequential sends. REST p95 was 641.8 ms. Send-to-Portal p95 was 1,505 ms, compared with 700 ms in R1809. |
+| [5.4.4. WebChat performance](4-performance-demo-video/) | Match each WebChat request to a Portal event and check Lambda duration. | R1810 on frontend #11 (`976d013`) matched all 20 sequential sends. REST p95 was 641.8 ms. Send-to-Portal p95 was 1,505 ms, compared with 700 ms in R1809. |
 
 **MF-08 passed all 3/3 tests.** At 21:55 on 18 December (UTC+7), the team tested a simulated WebChat conversation created on 15 December. The DynamoDB item initially lacked the `version` attribute. REST returned `0`. Portal A sent a single claim PATCH with `expectedVersion=0`. The API returned HTTP 200 and `version=1`. Portal B received `CONVERSATION_UPDATED` over WebSocket. After reload, both sessions showed the same assignee, `OPEN` status, one unread message and one bubble. The history stayed unchanged.
 
@@ -37,7 +37,7 @@ On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (
 ## 2. Check the evidence
 
 1. **Verify persistence.** Open two independent Cognito sessions. Compare the Portal event with the history retrieved over REST. A `QUEUED` response confirms queue acceptance. Use the `messageId` to verify that the message appears exactly once.
-2. **Check notifications.** Compare CloudWatch **History** with the **Timestamp** in the SNS email. On 14 December, the Normalizer Alarm entered `ALARM` at 21:21:47 and 22:29:47 (UTC+7). Both notifications reached the inbox. The DLQ Alarm was created on 17 December and requires separate verification.
+2. **Check notifications.** Compare CloudWatch **History** with the **Timestamp** in the SNS email. On 14 December, the Normalizer Alarm entered `ALARM` at 21:21:47 and 22:29:47 (UTC+7). Both notifications reached the inbox.
 3. **Read the measurements.** Use the sender CSV for REST and the receiving Portal CSV for WebSocket. Calculate p50 and p95 separately for each run. The 40 Lambda `REPORT` records in R1810 comprise 37 warm and three cold invocations. The two browser timing intervals can overlap.
 
 ## 3. Troubleshooting & Reflection
@@ -58,7 +58,11 @@ On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (
 
 **Lesson learned.** Reload the conversation and check message count, order and delivery status separately. A test that only checks for two messages and a `SENT` reply would miss this regression.
 
-## 4. Remaining checks
+## 4. What the results establish {#gap-c}
 
-- **MF-10 · GAP C (PARTIAL).** The UI test passed. The 18 December DynamoDB read showed two inbound messages, one outbound message, `version=4` and `unreadCount=1`. The two reported processing timestamps were 627 ms apart, but no direct correlation key links both executions to the same conversation. The history screenshot and final state cannot establish whether the inbound write occurred between the Outbound read and write. Hoài Nam and Duy are investigating separately from MF-06.
-- **Handoff.** Complete the Cognito, assignment and sensitive data review evidence in section 5.4.2. Add the DLQ Alarm email in section 5.4.3 and the final demo video link in section 5.4.4.
+- **MF-10 in the Portal, 18 December.** After synchronization, the history showed two inbound messages and one outbound message. The conversation had `version=4` and `unreadCount=1`. This run verified the displayed history. The two processing timestamps, 627 ms apart, were insufficient to establish the backend write order.
+- **GAP C on DynamoDB, 19 December — Passed.** In a separate WebChat conversation in Sydney, the test harness disabled WebSocket broadcasts and injected a second inbound message after Outbound read version 2 and reserved the reply as `SENDING`. Normalizer stored the new message, bringing the conversation to version 3 with two unread messages. DynamoDB rejected the first Outbound transaction because the version condition no longer held. Outbound read the conversation again and committed on the second attempt.
+
+  The conversation moved to `IN_PROGRESS` at `version=4`, retaining `unreadCount=2` and the preview of the second inbound message. History contained two inbound messages and exactly one outbound message marked `SENT`. Both idempotency records were `DONE`. [View the transaction timeline in UTC](../../evidence/5-4-gap-c-sydney-2026-12-19.csv). This isolated check is separate from the 17 Playwright tests in R1812.
+- **Alert coverage.** The two emails dated 14 December confirm delivery of Normalizer failure alerts. The DLQ alarm was created on 17 December, after both runs. See the [comparison of SNS emails and alarm history](3-deduplication-retry-dlq/#sns-history).
+- **Authentication and authorization.** [Section 5.4.2](2-auth-access-security/) reports each security check separately. The 17 message flow tests alone cannot establish complete coverage of Cognito configuration, assignment permissions or sensitive data in logs.
