@@ -88,9 +88,26 @@ Apply both steps below to each row in Sydney.
 
 Trung Nam records each resource decision in `docs/CleanUp.md` and the linked inventories. Duy confirms that writers have stopped. Hoài Nam verifies queues, tables and backups. Nhật Anh checks that the team can reopen the required release archives.
 
-1. **Identity and access.** Vi reviews test users, the Cognito App Client, IAM roles and three SSM parameters under `/omniinbox/prod/` named `telegram_bot_token`, `webhook_secret` and `origin_verify_secret`. Record only names and consumers. Once dependent services stop, retire dedicated demo permissions and check remaining associations. Delete only approved parameters, test accounts and app clients with no remaining consumers. Look up each name again and verify access for retained services. Keep access for final verification.
-2. **Audit logs.** Vi checks the scope of `omniinbox-prod-trail` and its destination bucket. Keep the trail active during cleanup. Verify the final event, archive readability and audit retention deadline. Keep the bucket on its own retention schedule, separate from the seven-day CloudWatch policy.
-3. **Costs.** Assign an owner and review date to each retained backup, S3 version or log. Vi tracks the budget through reconciliation of the final usage period.
+### Resources assigned to Vi
+
+Vi compiled this inventory from the deployment records. Verify the account and ARNs before cleanup. Regional resources are in Sydney (`ap-southeast-2`). Select **Global** (`us-east-1`) for the CloudFront Web ACL. This sequence covers Vi’s resources only. Retain resources with active dependencies or retention requirements and record a review date.
+
+1. **AWS WAF.** Work with Duy to save the configuration of `omniinbox-prod-web-acl` and its rules `omniinbox-rate-limit-ip` and `AWS-AWSManagedRulesCommonRuleSet`. Once the demo distribution has stopped serving traffic, disassociate the Web ACL from CloudFront. Check for other associations before deleting it. Check the Global Web ACL list again.
+2. **Amazon Cognito.** Close Portal sessions and retire dependent API Gateway and Lambda resources first. Check User Pool `omniinbox-agent-pool`, App Client `omniinbox-web-client` and the two test users. Save sanitized sign-in and authorization settings. Remove only approved test users and the App Client. Delete the pool only if dedicated to the demo. Check the pool list and retained clients.
+3. **SSM Parameter Store.** Wait until Lambda, CloudFront and the Telegram webhook no longer use the parameters. Review `/omniinbox/prod/webhook_secret`, `/omniinbox/prod/origin_verify_secret` and `/omniinbox/prod/telegram_bot_token` with Duy. Record names and consumers only. Look up each path after removing approved parameters.
+4. **AWS CloudTrail.** Keep `omniinbox-prod-trail` active during the preceding steps. Near the end, verify the trail scope, delivery of the final event to S3, archive readability and audit retention deadline. Remove the dedicated trail only after approval and check the trail list.
+5. **Amazon S3.** Deleting a trail leaves its logs in S3. Match `aws-cloudtrail-logs-<ACCOUNT_ID>-c61a9bdc` against the saved destination. Retire a dedicated bucket only after retention expires and all writers stop. Inventory objects, versions and delete markers before removal. Verify the bucket is gone or document the retention deadline for remaining data. [CloudTrail guidance](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-delete-trails-console.html)
+6. **IAM.** Save the role and policy mappings below. After the last dependency retires, remove inline policies from approved dedicated roles, detach managed policies and delete those roles. Check whether other API Gateway deployments use `omni-apigw-cloudwatch-role`. Only detach the AWS managed policy `AmazonAPIGatewayPushToCloudWatchLogs`. Recheck the roles and permissions of retained services.
+7. **AWS Budgets.** The proposed budget is **USD 10 per month**. Creation remains unconfirmed. After reconciling final charges in Billing, check the Budgets list. If a dedicated budget exists and removal is approved, save the alert settings, delete the budget and verify removal. Otherwise record the finding.
+
+| IAM Role | Policy |
+| --- | --- |
+| `omni-ingest-role` | `omni-ingest-permissions` |
+| `omni-normalizer-role` | `omni-normalizer-permissions` |
+| `omni-api-role` | `omni-api-permissions` |
+| `omni-ws-role` | `omni-ws-permissions` |
+| `omni-outbound-role` | `omni-outbound-permissions` |
+| `omni-apigw-cloudwatch-role` | `AmazonAPIGatewayPushToCloudWatchLogs` |
 
 ### Post-cleanup checks
 

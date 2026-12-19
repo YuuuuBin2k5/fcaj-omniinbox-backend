@@ -88,9 +88,26 @@ Mỗi dòng dưới đây áp dụng cùng hai thao tác tại Sydney.
 
 Trung Nam ghi quyết định cho từng tài nguyên trong `docs/CleanUp.md` và các bảng kiểm đi kèm. Duy xác nhận nguồn ghi đã dừng. Hoài Nam xác nhận trạng thái hàng đợi, bảng và backup. Nhật Anh xác nhận có thể đọc lại các bản phát hành cần giữ.
 
-1. **Danh tính và quyền.** Vi đối chiếu người dùng thử, Cognito App Client, IAM Role và ba tham số SSM dưới `/omniinbox/prod/` gồm `telegram_bot_token`, `webhook_secret` và `origin_verify_secret`. Chỉ lưu tên và nơi sử dụng. Sau khi các dịch vụ phụ thuộc đã dừng, gỡ quyền riêng cho demo và kiểm tra lại các liên kết còn dùng. Chỉ xóa tham số, tài khoản thử và App Client đã duyệt khi không còn nơi sử dụng. Tìm lại từng tên và kiểm tra quyền của dịch vụ còn giữ. Giữ quyền cần cho kiểm tra cuối.
-2. **Nhật ký kiểm toán.** Vi kiểm tra phạm vi của `omniinbox-prod-trail` và bucket đích. Giữ trail trong lúc dọn. Đối chiếu sự kiện cuối, khả năng đọc bản lưu và hạn giữ audit. Không áp dụng thời hạn 7 ngày của CloudWatch cho bucket này.
-3. **Chi phí.** Ghi ngày kiểm tra tiếp theo và người phụ trách cho từng backup, phiên bản S3 hoặc log còn giữ. Vi theo dõi Budget đến khi đối chiếu xong kỳ sử dụng cuối.
+### Tài nguyên do Vi phụ trách
+
+Vi bàn giao danh sách theo tài liệu triển khai. Đối chiếu lại tài khoản và ARN trước khi dọn. Tài nguyên theo vùng ở Sydney (`ap-southeast-2`). Với WAF bảo vệ CloudFront, chọn **Global** (`us-east-1`). Thứ tự dưới đây chỉ áp dụng cho phần Vi. Nếu còn dịch vụ phụ thuộc hoặc chưa hết hạn lưu, giữ tài nguyên và ghi ngày kiểm tra lại.
+
+1. **AWS WAF.** Cùng Duy lưu cấu hình Web ACL `omniinbox-prod-web-acl` và hai rule `omniinbox-rate-limit-ip`, `AWS-AWSManagedRulesCommonRuleSet`. Sau khi ngừng phân phối demo, gỡ liên kết với CloudFront. Kiểm tra không còn liên kết khác trước khi xóa Web ACL. Kiểm tra lại danh sách Web ACL ở Global.
+2. **Amazon Cognito.** Sau khi đóng phiên Portal và dọn API Gateway cùng Lambda phụ thuộc, kiểm tra User Pool `omniinbox-agent-pool`, App Client `omniinbox-web-client` và hai tài khoản thử. Lưu cấu hình đăng nhập và phân quyền đã lọc. Chỉ dọn tài khoản thử và App Client đã duyệt. Chỉ xóa pool nếu dành riêng cho demo. Kiểm tra lại danh sách pool và các client còn giữ.
+3. **SSM Parameter Store.** Chờ Lambda, CloudFront và Telegram webhook ngừng sử dụng các tham số. Đối chiếu `/omniinbox/prod/webhook_secret`, `/omniinbox/prod/origin_verify_secret` và `/omniinbox/prod/telegram_bot_token` với Duy. Chỉ lưu tên và nơi sử dụng. Sau khi xóa các tham số được duyệt, tìm lại từng đường dẫn.
+4. **AWS CloudTrail.** Giữ `omniinbox-prod-trail` trong các bước trên. Gần cuối đợt dọn, xác minh phạm vi trail, sự kiện cuối đã tới S3, khả năng đọc bản lưu và hạn giữ audit. Chỉ xóa trail riêng khi được duyệt và kiểm tra lại danh sách trail.
+5. **Amazon S3.** Xóa trail không xóa log trong bucket. Đối chiếu bucket đích `aws-cloudtrail-logs-<ACCOUNT_ID>-c61a9bdc` với cấu hình đã lưu. Chỉ dọn bucket riêng khi hết hạn giữ và không còn nguồn ghi. Kiểm kê object, version và delete marker trước khi dọn. Kiểm tra lại bucket hoặc ghi hạn giữ phần còn lại. [Hướng dẫn CloudTrail](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-delete-trails-console.html)
+6. **IAM.** Lưu quan hệ Role và Policy trong bảng dưới đây. Sau khi dịch vụ cuối cùng ngừng sử dụng, xóa inline policy của Role riêng đã duyệt, gỡ liên kết với managed policy rồi xóa Role. Kiểm tra riêng `omni-apigw-cloudwatch-role` vì API Gateway có thể dùng chung Role này. Chỉ gỡ liên kết với AWS managed policy `AmazonAPIGatewayPushToCloudWatchLogs`. Kiểm tra lại Role và quyền của dịch vụ còn giữ.
+7. **AWS Budgets.** Mức **10 USD/tháng** là dự kiến, chưa xác nhận đã tạo Budget. Sau khi đối chiếu chi phí phát sinh cuối cùng trong Billing, kiểm tra danh sách Budgets. Nếu có Budget riêng đã được duyệt dọn, lưu cấu hình cảnh báo, xóa và kiểm tra lại. Nếu không có, ghi kết quả kiểm tra.
+
+| IAM Role | Policy |
+| --- | --- |
+| `omni-ingest-role` | `omni-ingest-permissions` |
+| `omni-normalizer-role` | `omni-normalizer-permissions` |
+| `omni-api-role` | `omni-api-permissions` |
+| `omni-ws-role` | `omni-ws-permissions` |
+| `omni-outbound-role` | `omni-outbound-permissions` |
+| `omni-apigw-cloudwatch-role` | `AmazonAPIGatewayPushToCloudWatchLogs` |
 
 ### Kiểm tra sau khi dọn
 

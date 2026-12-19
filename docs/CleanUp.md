@@ -15,7 +15,7 @@ Bảng trong báo cáo ghi tên, mục đích, phụ thuộc, dữ liệu cần 
 
 ## Frontend của Nhật Anh
 
-Nhật Anh quản lý phiên thử và bản lưu, không sở hữu tài nguyên AWS riêng trong phạm vi frontend. Nhóm vẫn cần endpoint manual cho các ca QA còn thiếu, video và thời gian chấm. Chưa bàn giao quyền dọn hosting. Sau khi kết thúc, ghi giờ ngừng, người xác nhận và quyết định cuối vào cột trạng thái.
+Nhật Anh quản lý phiên thử và bản lưu, không sở hữu tài nguyên AWS riêng trong phạm vi frontend. Nhóm vẫn cần endpoint manual cho việc kiểm tra lại khi cần, video và thời gian chấm. Chưa bàn giao quyền dọn hosting. Sau khi kết thúc, ghi giờ ngừng, người xác nhận và quyết định cuối vào cột trạng thái.
 
 | Owner | Phụ thuộc · môi trường | Mục đích | Điều kiện dọn | Dữ liệu cần lưu · nơi lưu | Cách xử lý | Cách xác minh | Trạng thái · thời điểm · minh chứng |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -40,6 +40,27 @@ C2 và C5–C8 là phạm vi bàn giao chung. Số thứ tự bên dưới thể
 5. **DynamoDB.** Xác nhận toàn bộ client và writer kể cả WS và Outbound đã dừng. Chốt lưu lịch sử, khóa dedup và vé. Với từng bảng kiểm tra PITR, recovery point, AWS Backup, export và bản sao ngoài vùng. Không coi TTL hoặc PITR là bản lưu độc lập. Giữ bảng khi chưa xác minh bản cần giữ. Khi được duyệt, xử lý OmniWSConnections, OmniIdempotency rồi OmniMessages và OmniConversations. GSI gsi-all-by-time đi theo bảng mẹ. Đối chiếu lại bản sao còn tính phí và lịch hết hạn riêng.
 6. **Logs, IAM và kiểm tra sau cùng.** Trung Nam chốt log /aws/lambda và API lưu 7 ngày, dashboard, filter, alarms và subscription. Bảo lưu trước khi hết hạn. Vi đối chiếu role, policy, grant, SSM, KMS, pool và WAF, Duy đối chiếu CF/S3. Chỉ owner xử lý tài nguyên dùng chung sau phụ thuộc cuối. Kiểm tra lại inventory theo vùng và Global, backup, log, lưu trữ và Billing sau độ trễ cập nhật. Ghi rõ tồn dư, chủ sở hữu, ngày xem lại và chênh lệch chi phí. Nếu thao tác không rõ kết quả, đọc trạng thái trước khi quyết định, không lặp mù.
 
+## Tài nguyên do Vi phụ trách
+
+Vi bàn giao danh sách theo tài liệu triển khai. Đối chiếu lại tài khoản và ARN trước khi dọn. Tài nguyên theo vùng ở Sydney (`ap-southeast-2`). Với WAF bảo vệ CloudFront, chọn **Global** (`us-east-1`). Thứ tự dưới đây chỉ áp dụng cho phần Vi. Nếu còn dịch vụ phụ thuộc hoặc chưa hết hạn lưu, giữ tài nguyên và ghi ngày kiểm tra lại.
+
+1. **AWS WAF.** Cùng Duy lưu cấu hình Web ACL `omniinbox-prod-web-acl` và hai rule `omniinbox-rate-limit-ip`, `AWS-AWSManagedRulesCommonRuleSet`. Sau khi ngừng phân phối demo, gỡ liên kết với CloudFront. Kiểm tra không còn liên kết khác trước khi xóa Web ACL. Kiểm tra lại danh sách Web ACL ở Global.
+2. **Amazon Cognito.** Sau khi đóng phiên Portal và dọn API Gateway cùng Lambda phụ thuộc, kiểm tra User Pool `omniinbox-agent-pool`, App Client `omniinbox-web-client` và hai tài khoản thử `agent.minh@omniinbox.local` và `agent.lan@omniinbox.local`. Lưu cấu hình đăng nhập và phân quyền đã lọc. Chỉ dọn tài khoản thử và App Client đã duyệt. Chỉ xóa pool nếu dành riêng cho demo. Kiểm tra lại danh sách pool và các client còn giữ.
+3. **SSM Parameter Store.** Chờ Lambda, CloudFront và Telegram webhook ngừng sử dụng các tham số. Đối chiếu `/omniinbox/prod/webhook_secret`, `/omniinbox/prod/origin_verify_secret` và `/omniinbox/prod/telegram_bot_token` với Duy. Chỉ lưu tên và nơi sử dụng. Sau khi xóa các tham số được duyệt, tìm lại từng đường dẫn.
+4. **AWS CloudTrail.** Giữ `omniinbox-prod-trail` trong các bước trên. Gần cuối đợt dọn, xác minh phạm vi trail, sự kiện cuối đã tới S3, khả năng đọc bản lưu và hạn giữ audit. Chỉ xóa trail riêng khi được duyệt và kiểm tra lại danh sách trail.
+5. **Amazon S3.** Xóa trail không xóa log trong bucket. Đối chiếu bucket đích `aws-cloudtrail-logs-<ACCOUNT_ID>-c61a9bdc` với cấu hình đã lưu. Chỉ dọn bucket riêng khi hết hạn giữ và không còn nguồn ghi. Kiểm kê object, version và delete marker trước khi dọn. Kiểm tra lại bucket hoặc ghi hạn giữ phần còn lại. [Hướng dẫn CloudTrail](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-delete-trails-console.html)
+6. **IAM.** Lưu quan hệ Role và Policy trong bảng dưới đây. Sau khi dịch vụ cuối cùng ngừng sử dụng, xóa inline policy của Role riêng đã duyệt, gỡ liên kết với managed policy rồi xóa Role. Kiểm tra riêng `omni-apigw-cloudwatch-role` vì API Gateway có thể dùng chung Role này. Chỉ gỡ liên kết với AWS managed policy `AmazonAPIGatewayPushToCloudWatchLogs`. Kiểm tra lại Role và quyền của dịch vụ còn giữ.
+7. **AWS Budgets.** Mức **10 USD/tháng** là dự kiến, chưa xác nhận đã tạo Budget. Sau khi đối chiếu chi phí phát sinh cuối cùng trong Billing, kiểm tra danh sách Budgets. Nếu có Budget riêng đã được duyệt dọn, lưu cấu hình cảnh báo, xóa và kiểm tra lại. Nếu không có, ghi kết quả kiểm tra.
+
+| IAM Role | Policy |
+| --- | --- |
+| `omni-ingest-role` | `omni-ingest-permissions` |
+| `omni-normalizer-role` | `omni-normalizer-permissions` |
+| `omni-api-role` | `omni-api-permissions` |
+| `omni-ws-role` | `omni-ws-permissions` |
+| `omni-outbound-role` | `omni-outbound-permissions` |
+| `omni-apigw-cloudwatch-role` | `AmazonAPIGatewayPushToCloudWatchLogs` |
+
 ## Phần cần các owner bổ sung
 
 | Owner | Nội dung cần bàn giao | Đang chờ |
@@ -47,7 +68,7 @@ C2 và C5–C8 là phạm vi bàn giao chung. Số thứ tự bên dưới thể
 | Hoài Nam | Đã bàn giao trình tự và 15 dòng quyết định backend ở trên. | Đối chiếu C2, C5–C8 với từng bước thực tế và xác nhận bước nào dùng chung với Duy hoặc Vi. |
 | Duy | Telegram webhook/bot, WebSocket, outbound, S3 hosting và các phiên bản object, CloudFront/OAC. Phối hợp Vi về WAF. | Xác nhận thời điểm ngừng ghi log, tài nguyên nào dùng chung và bản build nào cần giữ cho Nhật Anh. |
 | Nhật Anh | Đã xác nhận vai trò ba bản #14, #11 và #7 cùng kết quả kiểm tra CloudFront. | Chờ nhóm chốt thời điểm ngừng endpoint manual, hạn lưu bản ngoại tuyến và ngày được phép dọn hosting. |
-| Vi | Cognito, ba SSM parameter, IAM/role dùng chung, WAF, CloudTrail/log bucket, Budget và Billing. | Xác nhận owner thực tế, hạn giữ audit/backup/demo và kỳ đối chiếu chi phí mới. |
+| Vi | Đã bàn giao WAF, Cognito, SSM, CloudTrail, S3, sáu IAM Role và Budget dự kiến. | Xác nhận Budget có tồn tại, phạm vi dùng chung của Role API Gateway, hạn giữ audit và backup, kỳ đối chiếu Billing với nhóm. |
 
 ### Mẫu điền
 
