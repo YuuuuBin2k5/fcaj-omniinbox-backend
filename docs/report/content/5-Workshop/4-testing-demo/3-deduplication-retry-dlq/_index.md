@@ -98,7 +98,7 @@ Check concurrent writes locally.
 node --test diagnostics/hn19-reproduction.test.mjs
 ```
 
-In GAP C, an inbound message commits between the outbound read and write. Check that the new unread count survives. The local scenario controls this order. Browser responses alone cannot establish the AWS write order.
+In GAP C, an inbound message commits between the outbound read and write. Check that the new unread count survives. See the [isolated DynamoDB test in Sydney](../). Browser responses alone cannot establish the AWS write order.
 
 In the Normalizer’s newer-before-older test, verify both messages exist and the preview stays current as observed in HN-17. HN-20 measured five direct invocations of five records each, peaking at 1,260.30 ms against a 5,000 ms timeout. These pre-39d measurements exclude SQS wait and UI latency.
 
@@ -123,9 +123,36 @@ In the screenshot below, read **State Change** and **Timestamp** in the two AWS 
 | A | 14:21:47 | 21:21 | 21:28:47 |
 | B | 15:29:47 | 22:29 | 22:36:47 |
 
-Both emails match the Normalizer alarm’s transitions from `OK` to `ALARM`. The DLQ alarm was created on 17 December 2026. As of 16:26 on 19 December (UTC+7), its history showed only a transition from `INSUFFICIENT_DATA` to `OK`. Email delivery when the DLQ alarm enters `ALARM` remains unverified.
+Both emails match the Normalizer alarm’s transitions from `OK` to `ALARM`.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-3/543-07-normalizer-sns-email-received.png" alt="Two SNS emails showing the Normalizer Alarm changing from OK to ALARM in Sydney" >}}
+
+#### Verify the DLQ alarm and recover the message {#dlq-recovery}
+
+The two runs on 14 December tested automatic retries. The DLQ alarm was created on 17 December 2026. A separate run in Sydney on 19 December checked whether SNS delivered an email when a message appeared in the DLQ and whether redrive persisted that message exactly once.
+
+**1. Check the baseline.** With the Telegram webhook paused, both queues were empty in three consecutive checks. One synthetic WebChat message went directly to `omni-inbound-dlq`. This run did not inject a Normalizer failure.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-3/annotated/en/543-dlq-01.png" alt="Paused webhook and three empty queue samples" >}}
+
+**2. Compare the email with Alarm History.** Locate **State Change** and **Timestamp** in the email. The transition at 12:41:06 UTC corresponds to 19:41:06 in Vietnam.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-3/annotated/en/543-dlq-02.png" alt="SNS email and DLQ alarm transition" >}}
+
+**3. Verify redrive.** Two checks before redrive showed one visible DLQ message and an empty inbound queue. Redrive moved the message to `omni-inbound-queue`. The Normalizer log contained one `COMMITTED` entry in the same time window. To identify the message, compare the business keys in DynamoDB. The query returned exactly one `INBOUND` message in state `RECEIVED` and one `DONE` idempotency record.
+
+| Vietnam time (UTC+7) | Result |
+| --- | --- |
+| 19:37:43 | Amazon SQS acknowledged one message. |
+| 19:41:06 | `OmniInbox-DLQ-Messages-Alarm` changed from `OK` to `ALARM`. The SNS email showed the same transition at 12:41:06 UTC. |
+| 19:44:25 | Redrive to `omni-inbound-queue` started. The task reached `COMPLETED` with exactly one message moved. |
+| 19:47:06 | The alarm returned to `OK` automatically. The one-minute Maximum for `ApproximateNumberOfMessagesVisible` was zero at both 19:45 and 19:46. |
+
+The Telegram webhook was restored at 19:48:37 with `pending_update_count = 0`. Both queues were empty at 19:50:37 and 19:51:13. No new Telegram message was available to verify end-to-end delivery during this observation window.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-3/annotated/en/543-dlq-03.png" alt="Restored webhook and empty queues" >}}
+
+[View the UTC event timeline](../../../evidence/5-4-3-dlq-20261219.csv).
 
 **Read each series separately.** In Graphed metrics, choose a one-minute period. Use Sum for sent and deleted counts and Maximum for visible, in-flight and delayed counts. Two series showing 1 at 09:57 UTC do not mean two messages were in the DLQ. The stacked height cannot tell you the retry count.
 
@@ -133,6 +160,6 @@ Both emails match the Normalizer alarm’s transitions from `OK` to `ALARM`. The
 
 *CloudWatch on 17 December 2026, 09:55–10:05 UTC. This window is separate from HN-14 fault testing and the 11:52 UTC REST sample.*
 
-*The test screenshots above the CloudWatch chart predate 39d and include HN-20 on 14 December 2026. Logic checked against merged code on 17 December 2026. HN-07 verified distinct keys locally for two chats sharing a message ID. This does not establish live persistence or an alarm transition from queue screenshots.*
+*The HN-20 measurements on 14 December 2026 predate 39d. Logic checked against merged code on 17 December 2026. HN-07 verified distinct keys locally for two chats sharing a message ID. This does not establish live persistence or an alarm transition from queue screenshots.*
 
 Continue to [performance measurement](../4-performance-demo-video/) and separate client latency from Lambda execution time.

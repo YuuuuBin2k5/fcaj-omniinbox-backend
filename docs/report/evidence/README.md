@@ -17,7 +17,7 @@ Lưu tại đây các số đo, export Calculator/Billing và log đã làm sạ
 | 5.4.3 | [Hai email SNS của Normalizer](../static/images/5-Workshop/5-4-3/543-07-normalizer-sns-email-received.png) | `manual-demo` (Sydney) | 14/12/2026, 21:21 và 22:29 UTC+7 | Đối chiếu Gmail với 03-Alarm.json và 03-Metrics.csv của Hoài Nam. Hai lần chuyển ALARM, nhận thư và trở về OK. | Trung Nam, Hoài Nam |
 | 5.6 | [VI](../content/5-Workshop/6-manual-cleanup/_index.vi.md) · [EN](../content/5-Workshop/6-manual-cleanup/_index.md) · [Runbook](../../CleanUp.md) · [Bảng tài nguyên](../../BangTaiNguyen.md) · [11 tài nguyên monitoring](5-6-manual-2026-12-18-monitoring.csv) · [15 mục backend](5-6-manual-2026-12-18-backend-resources.csv) | `manual-demo` · Sydney và Global | Bàn giao 18–19/12/2026 | Kế hoạch Cleanup, chờ nhóm rà soát. Frontend #15, rollback #14. Giữ nguyên 9 bản ghi QA R3. Chưa thực hiện Cleanup trên AWS. | Trung Nam, Nhật Anh, Duy, Hoài Nam, Vĩ |
 
-DLQ Alarm được tạo ngày 17/12/2026. Chờ minh chứng kích hoạt và nhận email riêng.
+**5.4.3 · Sydney · 19/12/2026** — Lượt `TEAM-20261219-123214` kiểm tra riêng DLQ Alarm. SNS email đã nhận, redrive chuyển một tin, DynamoDB lưu một tin, Alarm tự về OK. Webhook đã khôi phục. [Đối chiếu theo giờ UTC](../static/evidence/5-4-3-dlq-20261219.csv). Ảnh gốc và nhật ký chi tiết lưu nội bộ.
 
 ## Kiểm thử trên Portal và Simulator
 
