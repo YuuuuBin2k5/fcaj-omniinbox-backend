@@ -28,7 +28,11 @@ Ngày 18/12/2026, nhóm chạy bộ kiểm thử luồng tin nhắn R1812 trên 
 
 **MF-06 đạt 1/1.** Trên WebChat mô phỏng, Portal gửi đúng một POST reply với `retryOfMessageId` trỏ đến tin `FAILED`. Sự kiện WebSocket `OUTBOUND_MESSAGE` và lịch sử sau khi tải lại cùng ghi nhận `SENT` với mã tin gốc. Portal chỉ hiển thị một bong bóng cho tin đi. Hội thoại chuyển từ `OPEN` sang `IN_PROGRESS`, phiên bản tăng từ 1 lên 3 và số tin chưa đọc giảm từ 1 xuống 0.
 
-**MF-11 đạt 3/3.** Ngoài ca đổi người phụ trách, nhóm kiểm tra hai hội thoại WebChat có tin ở trạng thái `SENDING` và `UNKNOWN`. Trong mỗi bài, Portal tải lại lịch sử bằng GET, giữ nguyên mã tin và trạng thái, chỉ hiển thị một bong bóng cho tin đi và không gửi POST reply.
+**MF-11 trên #14 · 3/3 đạt.** Ngoài ca đổi người phụ trách, nhóm kiểm tra hai hội thoại WebChat có tin ở trạng thái `SENDING` và `UNKNOWN`. Trong mỗi bài, Portal tải lại lịch sử bằng GET, giữ nguyên mã tin và trạng thái, chỉ hiển thị một bong bóng cho tin đi và không gửi POST reply.
+
+**[Kiểm tra lại MF-11](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/49b9341f83b828a36ffd2dec39b110954646d7e8/docs/report/evidence/5-4-1-manual-2026-12-19-MF11-ccd188e.json) · 19/12/2026.** Sau khi sửa tên kênh trên frontend #15 (`ccd188e`), nhóm dùng bộ kiểm thử #16 (`005e715`) chạy lại hai ca WebChat `SENDING` và `UNKNOWN`. Cả hai đều đạt. Sau khi làm mới, GET lịch sử trả `200`, mỗi tin giữ nguyên `messageId` và trạng thái, chỉ có một bong bóng và không có nút thử lại. Ca `UNKNOWN` hiển thị đúng WebChat. Portal không gửi POST reply trong cả hai ca. Lượt này không chạy lại ca đổi người phụ trách và không cộng vào 17 bài R1812.
+
+**[E03 qua CloudFront](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/49b9341f83b828a36ffd2dec39b110954646d7e8/docs/report/evidence/5-3-5-manual-2026-12-19-E03-Telegram.md) · 19/12/2026.** Hai GET tới `/index.html` dùng cùng `User-Agent`. Query 12 byte nhận `200`, query 2.049 byte nhận `403`. CloudWatch ghi nhận một lượt chặn của `SizeRestrictions_QUERYSTRING` trong mỗi lần thử. Ảnh lúc 09:26 (UTC+7) ghi lại cấu hình ba rule. Lúc 09:30, nhóm xác minh lại với hai rule sau khi bỏ rule tùy chỉnh, giữ `NoUserAgent_HEADER` ở `Count`. Lượt sau không có ảnh riêng.
 
 ## 2. Cách đối chiếu minh chứng
 

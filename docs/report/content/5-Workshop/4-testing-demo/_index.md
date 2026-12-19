@@ -28,7 +28,11 @@ On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (
 
 **MF-06 passed 1/1.** On simulated WebChat, Portal issued one reply POST with `retryOfMessageId` referencing the `FAILED` message. The WebSocket `OUTBOUND_MESSAGE` event and reloaded history both showed `SENT` with the original message ID. Portal displayed one outbound bubble. The conversation moved from `OPEN` to `IN_PROGRESS`, the version advanced from 1 to 3 and the unread count fell from 1 to 0.
 
-**MF-11 passed all 3/3 tests.** In addition to reassignment, the team checked separate WebChat conversations with a `SENDING` or `UNKNOWN` message. In each test, Portal refreshed the history with GET, kept the message ID and status, showed one outbound bubble and issued no reply POST.
+**MF-11 on #14 · 3/3 passed.** In addition to reassignment, the team checked separate WebChat conversations with a `SENDING` or `UNKNOWN` message. In each test, Portal refreshed the history with GET, kept the message ID and status, showed one outbound bubble and issued no reply POST.
+
+**[MF-11 recheck](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/49b9341f83b828a36ffd2dec39b110954646d7e8/docs/report/evidence/5-4-1-manual-2026-12-19-MF11-ccd188e.json) · 19 December 2026.** After the channel name fix in frontend #15 (`ccd188e`), the team used test suite #16 (`005e715`) to rerun the WebChat `SENDING` and `UNKNOWN` cases. Both passed. After refresh, the history GET returned `200`. Each message kept its `messageId` and status, appeared once and had no retry button. The `UNKNOWN` notice correctly named WebChat. Portal issued zero reply POSTs in both cases. This run excluded reassignment and is separate from the 17 R1812 tests.
+
+**[E03 through CloudFront](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/49b9341f83b828a36ffd2dec39b110954646d7e8/docs/report/evidence/5-3-5-manual-2026-12-19-E03-Telegram.md) · 19 December 2026.** Two GET requests to `/index.html` used the same `User-Agent`. A 12-byte query returned `200` and a 2,049-byte query returned `403`. CloudWatch recorded one block by `SizeRestrictions_QUERYSTRING` per run. The 09:26 screenshots (UTC+7) show the three-rule configuration. At 09:30 the team verified the two-rule configuration after removing the custom rule and keeping `NoUserAgent_HEADER` on `Count`. The second run has no separate screenshots.
 
 ## 2. Check the evidence
 
