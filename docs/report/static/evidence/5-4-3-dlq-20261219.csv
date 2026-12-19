@@ -1,0 +1,12 @@
+utc,event,result,source
+2026-12-19T12:29:52Z,telegram_isolation,pending=0,getWebhookInfo
+2026-12-19T12:37:43Z,send,acknowledged,SQS
+2026-12-19T12:41:06Z,alarm_transition,OK to ALARM,CloudWatch and SNS email transition timestamp
+2026-12-19T12:44:25Z,redrive_started,custom destination,SQS
+2026-12-19T12:44:26Z,normalizer,COMMITTED,CloudWatch Logs time correlation only
+2026-12-19T12:44:34Z,redrive_check,COMPLETED moved=1,SQS
+2026-12-19T12:44:44Z,persistence,count=1 DONE,DynamoDB
+2026-12-19T12:47:06Z,alarm_transition,ALARM to OK,CloudWatch
+2026-12-19T12:48:37Z,telegram_restored,pending=0,getWebhookInfo
+2026-12-19T12:50:37Z,queues,both 0/0/0,SQS
+2026-12-19T12:51:13Z,queues,both 0/0/0,SQS

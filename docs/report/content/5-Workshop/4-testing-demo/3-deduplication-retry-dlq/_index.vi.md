@@ -98,7 +98,7 @@ Kiểm tra tranh chấp giữa các hàm ghi trên máy cục bộ.
 node --test diagnostics/hn19-reproduction.test.mjs
 ```
 
-Trong GAP C, một tin đến được lưu giữa lần đọc và lần ghi của Outbound. Kiểm tra số chưa đọc của tin đến vẫn còn. Ca cục bộ kiểm soát thứ tự này. Thứ tự phản hồi ở trình duyệt không xác định thứ tự ghi trên AWS.
+Trong GAP C, một tin đến được lưu giữa lần đọc và lần ghi của Outbound. Kiểm tra số chưa đọc của tin đến vẫn còn. Xem [kết quả kiểm thử cô lập trên DynamoDB tại Sydney](../). Thứ tự phản hồi ở trình duyệt không xác định thứ tự ghi trên AWS.
 
 Trong ca kiểm thử Normalizer nhận tin mới trước tin cũ, kiểm tra cả hai tin tồn tại và preview không lùi như HN-17. HN-20 đo năm lần gọi trực tiếp, mỗi lần năm record, tối đa 1.260,30 ms trên timeout 5.000 ms. Đây là số đo trước 39d, không bao gồm chờ SQS hoặc giao diện.
 
@@ -123,9 +123,36 @@ Trong ảnh dưới đây, đọc **State Change** và **Timestamp** của hai e
 | A | 14:21:47 | 21:21 | 21:28:47 |
 | B | 15:29:47 | 22:29 | 22:36:47 |
 
-Cả hai email đều khớp với thời điểm Normalizer Alarm chuyển từ `OK` sang `ALARM`. DLQ Alarm được tạo ngày 17/12/2026. Đến 16:26 ngày 19/12 (UTC+7), lịch sử của DLQ Alarm chỉ ghi nhận lần chuyển từ `INSUFFICIENT_DATA` sang `OK`. Chưa xác minh được việc gửi email khi DLQ Alarm chuyển sang `ALARM`.
+Cả hai email đều khớp với thời điểm Normalizer Alarm chuyển từ `OK` sang `ALARM`.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-3/543-07-normalizer-sns-email-received.png" alt="Hai email SNS khi Normalizer Alarm chuyển từ OK sang ALARM tại Sydney" >}}
+
+#### Kiểm tra DLQ Alarm và khôi phục tin nhắn {#dlq-recovery}
+
+DLQ Alarm được tạo ngày 17/12/2026. Hai lượt ngày 14/12 kiểm tra retry tự động. Ngày 19/12, một lượt riêng tại Sydney kiểm tra xem SNS có gửi email khi DLQ có tin và tin đó có được lưu đúng một lần sau khi redrive hay không.
+
+**1. Đối chiếu trạng thái ban đầu.** Khi webhook Telegram tạm ngắt, cả hai queue đều trống trong ba lần kiểm tra. Một tin WebChat thử nghiệm được gửi trực tiếp vào `omni-inbound-dlq`. Lượt này không kích hoạt lỗi Normalizer.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-3/annotated/vi/543-dlq-01.png" alt="Telegram tạm ngắt và ba mẫu queue trống" >}}
+
+**2. Đối chiếu email với Alarm History.** Trong email, tìm **State Change** và **Timestamp**. Mốc 12:41:06 UTC tương ứng với 19:41:06 giờ Việt Nam. Đây là thời điểm Alarm đổi trạng thái.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-3/annotated/vi/543-dlq-02.png" alt="Email SNS và lịch sử chuyển trạng thái DLQ Alarm" >}}
+
+**3. Kiểm tra kết quả redrive.** Hai mẫu trước redrive đều cho thấy DLQ có một tin và inbound trống. Tác vụ chuyển tin về `omni-inbound-queue`. Log Normalizer có một lần `COMMITTED` trong cùng khoảng thời gian. Để xác định đúng tin, đối chiếu khóa nghiệp vụ trong DynamoDB. Kết quả có đúng một tin `INBOUND` ở trạng thái `RECEIVED` và một bản ghi chống trùng `DONE`.
+
+| Giờ Việt Nam (UTC+7) | Kết quả |
+| --- | --- |
+| 19:37:43 | Amazon SQS xác nhận đã nhận một tin. |
+| 19:41:06 | `OmniInbox-DLQ-Messages-Alarm` chuyển từ `OK` sang `ALARM`. Email SNS ghi đúng thời điểm 12:41:06 UTC. |
+| 19:44:25 | Bắt đầu redrive về `omni-inbound-queue`. Tác vụ kết thúc với `COMPLETED`, chuyển đúng một tin. |
+| 19:47:06 | Alarm tự trở về `OK`. Giá trị Maximum của `ApproximateNumberOfMessagesVisible` bằng 0 ở cả phút 19:45 và 19:46. |
+
+Webhook Telegram được khôi phục lúc 19:48:37 với `pending_update_count = 0`. Cả hai queue đều trống lúc 19:50:37 và 19:51:13. Không có tin Telegram mới để kiểm tra lại luồng đầu cuối trong khoảng theo dõi này.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-3/annotated/vi/543-dlq-03.png" alt="Webhook đã khôi phục và hai queue trống" >}}
+
+[Xem bảng đối chiếu theo giờ UTC](../../../../evidence/5-4-3-dlq-20261219.csv).
 
 **Đọc biểu đồ theo từng chuỗi.** Trong Graphed metrics, chọn chu kỳ một phút. Dùng Sum cho số tin gửi và xóa, Maximum cho số tin hiển thị, đang xử lý và bị trì hoãn. Hai chuỗi có giá trị 1 ở 09:57 UTC không đồng nghĩa có hai tin trong DLQ. Không suy ra số lần retry từ chiều cao của biểu đồ xếp chồng.
 
@@ -133,6 +160,6 @@ Cả hai email đều khớp với thời điểm Normalizer Alarm chuyển từ
 
 *CloudWatch ngày 17/12/2026, 09:55–10:05 UTC. Đây là cửa sổ giám sát riêng, không phải lần thử lỗi HN-14 hoặc phép đo REST 11:52 UTC.*
 
-*Các ảnh thử nghiệm phía trên biểu đồ CloudWatch có trước 39d, gồm HN-20 ngày 14/12/2026. Đối chiếu logic với mã đã hợp nhất ngày 17/12/2026. HN-07 xác nhận cục bộ hai chat cùng ID tin tạo hai khóa riêng. Chưa xác minh lưu thật cho ca này hoặc chuyển trạng thái alarm từ ảnh queue.*
+*Kết quả HN-20 ngày 14/12/2026 được ghi nhận trước 39d. Đối chiếu logic với mã đã hợp nhất ngày 17/12/2026. HN-07 xác nhận cục bộ hai chat cùng ID tin tạo hai khóa riêng. Chưa xác minh lưu thật cho ca này hoặc chuyển trạng thái alarm từ ảnh queue.*
 
 Tiếp theo, [đo hiệu năng](../4-performance-demo-video/) và tách độ trễ phía client khỏi thời gian chạy Lambda.
