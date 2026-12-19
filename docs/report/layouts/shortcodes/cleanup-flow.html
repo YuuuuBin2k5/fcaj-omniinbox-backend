@@ -1,0 +1,33 @@
+{{- $vi := eq .Page.Language.Lang "vi" -}}
+{{- $steps := slice
+  (slice "evidence" "Chuẩn bị" "Prepare")
+  (slice "traffic" "Ngừng nhận tin" "Stop new traffic")
+  (slice "queues" "Kiểm tra hàng đợi" "Check the queues")
+  (slice "services" "Gỡ dịch vụ" "Remove services")
+  (slice "monitoring" "Dọn CloudWatch và SNS" "Clean up CloudWatch and SNS")
+  (slice "review" "Kiểm tra tài nguyên còn lại" "Review remaining resources")
+-}}
+<style>
+  .cleanup-steps { display:flex; flex-wrap:wrap; gap:.25rem .6rem; margin:1rem 0; }
+  .cleanup-steps span { display:inline-flex; gap:.6rem; align-items:baseline; }
+  .cleanup-steps span:not(:last-child)::after { content:"→"; color:#60768b; }
+  #body-inner:has(.cleanup-steps) :is(code,th,td,h2,h3) { overflow-wrap:anywhere; white-space:normal; }
+  #body-inner:has(.cleanup-steps) :is(h2,h3) { scroll-margin-top:4rem; }
+  #body-inner .cleanup-steps ~ table { width:100%; table-layout:fixed; }
+  #body-inner .cleanup-steps ~ table :is(th,td) { vertical-align:top; }
+  #body-inner .cleanup-steps ~ table th:first-child { width:31%; }
+  @media (max-width: 768px) {
+    .cleanup-steps { display:block; }
+    .cleanup-steps span { display:block; }
+    .cleanup-steps span:not(:last-child)::after { content:none; }
+    #body-inner:has(.cleanup-steps) :is(h2,h3) { padding-right:2.5rem; }
+    #body-inner:has(.cleanup-steps) h2 { font-size:1.8rem; }
+    #body-inner:has(.cleanup-steps) h3 { font-size:1.45rem; }
+    #body-inner .cleanup-steps ~ table th:first-child { width:38%; }
+  }
+</style>
+<nav class="cleanup-steps" aria-label="{{ if $vi }}Thứ tự dọn dẹp{{ else }}Cleanup sequence{{ end }}">
+  {{- range $i, $step := $steps }}
+  <span><a href="#{{ index $step 0 }}">{{ add $i 1 }}. {{ if $vi }}{{ index $step 1 }}{{ else }}{{ index $step 2 }}{{ end }}</a></span>
+  {{- end }}
+</nav>
