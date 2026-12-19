@@ -15,14 +15,14 @@ Trong phần này, bạn sẽ theo dõi một tin nhắn từ lúc gửi đến 
 
 ## 1. Kết quả kiểm thử trên AWS
 
-Ngày 18/12/2026, bộ kiểm thử R1812 trên frontend #14 (`7c272ab`) qua CloudFront đạt **17/17 bài Playwright**. Kết quả này bao gồm 11 kịch bản luồng tin nhắn từ MF-01 đến MF-11. Các phép đo hiệu năng và kiểm tra bảo mật được đánh giá riêng.
+Ngày 18/12/2026, bộ kiểm thử R1812 trên frontend #14 (`7c272ab`) qua CloudFront đạt [**17/17 bài Playwright**](../../../evidence/5-4-1-manual-2026-12-18-R1812-final.csv). Kết quả này bao gồm 11 kịch bản luồng tin nhắn từ MF-01 đến MF-11. Các phép đo hiệu năng và kiểm tra bảo mật được đánh giá riêng.
 
 | Mục | Kết quả mong đợi | Kết quả ghi nhận |
 | --- | --- | --- |
 | [5.4.1. Luồng tin nhắn](1-message-flow/) | Nhận và trả lời đúng hội thoại, đồng bộ lịch sử khi kết nối lại, giữ nháp khi đổi chủ. | Portal tải bù tin bị lỡ qua REST và nhận tin mới qua WebSocket. Khi ca đổi chủ, API trả `409` và Portal giữ nháp. Trên #14, cả ba kênh mô phỏng hiển thị câu hỏi trước phản hồi. |
 | [5.4.2. Bảo mật và phân quyền](2-auth-access-security/) | Giới hạn truy cập qua CloudFront, xác thực REST và kiểm tra vé WebSocket. | E01–E05 đạt. REST thiếu token trả `401`. Vé WebSocket hợp lệ nhận `PONG`, vé dùng lại hoặc hết hạn bị từ chối. Webhook Telegram thiếu hoặc sai secret trả `403`. |
 | [5.4.3. Chống trùng, retry và DLQ](3-deduplication-retry-dlq/) | Gửi trùng chỉ lưu một tin. Tin lỗi vào DLQ sau các lần thử lại và có thể phục hồi. | HN-19 ghi nhận Reply và Replay cùng `messageId`, lịch sử vẫn có ba tin. Trong hai lượt ngày 14/12, mỗi tin lỗi được nhận năm lần trước khi vào DLQ. Cả hai tác vụ redrive đều `COMPLETED`. |
-| [5.4.4. Hiệu năng và video demo](4-performance-demo-video/) | Ghép từng yêu cầu WebChat với sự kiện nhận tại Portal và đối chiếu thời lượng Lambda. | R1810 trên frontend #11 (`976d013`) ghép đủ 20/20 tin gửi tuần tự. p95 REST là 641,8 ms. p95 từ lúc gửi đến Portal là 1.505 ms, so với 700 ms ở lượt R1809. |
+| [5.4.4. Đo hiệu năng WebChat](4-performance-demo-video/) | Ghép từng yêu cầu WebChat với sự kiện nhận tại Portal và đối chiếu thời lượng Lambda. | R1810 trên frontend #11 (`976d013`) ghép đủ 20/20 tin gửi tuần tự. p95 REST là 641,8 ms. p95 từ lúc gửi đến Portal là 1.505 ms, so với 700 ms ở lượt R1809. |
 
 **MF-08 đạt 3/3.** Lúc 21:55 ngày 18/12 (UTC+7), nhóm kiểm tra hội thoại WebChat mô phỏng tạo ngày 15/12. Bản ghi DynamoDB ban đầu thiếu thuộc tính `version`, còn REST trả về `0`. Portal A gửi đúng một PATCH nhận ca với `expectedVersion=0`. API trả HTTP 200 và `version=1`. Portal B nhận `CONVERSATION_UPDATED` qua WebSocket. Sau khi tải lại, hai phiên cùng hiển thị đúng người phụ trách, trạng thái `OPEN`, một tin chưa đọc và một bong bóng. Lịch sử không thay đổi.
 
@@ -37,7 +37,7 @@ Ngày 18/12/2026, bộ kiểm thử R1812 trên frontend #14 (`7c272ab`) qua Clo
 ## 2. Cách đối chiếu minh chứng
 
 1. **Kiểm tra tin đã lưu.** Mở hai phiên Cognito độc lập. Đối chiếu sự kiện trên Portal với lịch sử đọc lại qua REST. Phản hồi `QUEUED` xác nhận yêu cầu đã vào hàng đợi. Dùng `messageId` để kiểm tra tin xuất hiện đúng một lần.
-2. **Kiểm tra cảnh báo.** So sánh **History** trong CloudWatch với **Timestamp** trong email SNS. Ngày 14/12, Normalizer Alarm chuyển sang `ALARM` lúc 21:21:47 và 22:29:47 (UTC+7). Hộp thư nhận đủ hai thông báo. Nhóm tạo DLQ Alarm ngày 17/12 nên cần xác minh riêng cảnh báo này.
+2. **Kiểm tra cảnh báo.** So sánh **History** trong CloudWatch với **Timestamp** trong email SNS. Ngày 14/12, Normalizer Alarm chuyển sang `ALARM` lúc 21:21:47 và 22:29:47 (UTC+7). Hộp thư nhận đủ hai thông báo.
 3. **Đọc số đo.** Dùng CSV của tab gửi cho REST và CSV của Portal nhận cho WebSocket. Tính p50 và p95 riêng cho từng lượt. Trong 40 dòng Lambda `REPORT` của R1810, có 37 mẫu warm và 3 mẫu cold. Hai phép đo phía trình duyệt có thể chồng lấp.
 
 ## 3. Khắc phục sự cố và bài học kinh nghiệm
@@ -58,11 +58,11 @@ Ngày 18/12/2026, bộ kiểm thử R1812 trên frontend #14 (`7c272ab`) qua Clo
 
 **Bài học.** Khi kiểm thử luồng hai chiều, hãy tải lại hội thoại rồi kiểm tra riêng số tin, thứ tự và trạng thái gửi. Nếu chỉ đếm đủ hai tin và kiểm tra `SENT`, bạn sẽ bỏ sót lỗi này.
 
-## 4. Phạm vi của kết quả kiểm thử
+## 4. Phạm vi của kết quả kiểm thử {#gap-c}
 
 - **MF-10 trên Portal, ngày 18/12.** Sau khi đồng bộ, lịch sử có hai tin đến và một tin đi. Hội thoại có `version=4` và `unreadCount=1`. Lượt này xác nhận giao diện hiển thị đúng lịch sử. Hai mốc xử lý cách nhau 627 ms chưa đủ để xác định thứ tự ghi trên backend.
 - **GAP C trên DynamoDB, ngày 19/12 — Đạt.** Trong một hội thoại WebChat riêng tại Sydney, chương trình kiểm thử tắt phát WebSocket và chèn tin đến thứ hai sau khi Outbound đọc phiên bản 2 và lưu phản hồi ở trạng thái `SENDING`. Normalizer ghi tin mới, đưa hội thoại lên phiên bản 3 với hai tin chưa đọc. DynamoDB từ chối giao dịch đầu tiên của Outbound vì điều kiện phiên bản không còn đúng. Outbound đọc lại hội thoại và ghi thành công ở lần thứ hai.
 
   Hội thoại chuyển sang `IN_PROGRESS` với `version=4`, giữ `unreadCount=2` và nội dung xem trước của tin đến thứ hai. Lịch sử có hai tin đến và đúng một tin đi ở trạng thái `SENT`. Cả hai bản ghi chống trùng đều ở trạng thái `DONE`. [Xem thứ tự giao dịch theo giờ UTC](../../../evidence/5-4-gap-c-sydney-2026-12-19.csv). Phép thử cô lập này được tính riêng, ngoài 17 bài Playwright của R1812.
-- **Thông báo qua email.** Hai thư ngày 14/12 khớp với lịch sử của Normalizer Alarm. DLQ Alarm được tạo ngày 17/12, sau hai lượt thử. Các thư này chỉ xác nhận việc gửi cảnh báo lỗi Normalizer.
+- **Phạm vi cảnh báo.** Hai email ngày 14/12 xác nhận việc gửi cảnh báo lỗi Normalizer. DLQ Alarm được tạo ngày 17/12, sau cả hai lượt thử. Xem [kết quả đối chiếu email và lịch sử Alarm](3-deduplication-retry-dlq/#sns-history).
 - **Bảo mật và phân quyền.** [Mục 5.4.2](2-auth-access-security/) trình bày kết quả của từng phép thử. Kết quả 17/17 của luồng tin nhắn chưa đủ để kết luận về toàn bộ cấu hình Cognito, quyền nhận ca hay dữ liệu nhạy cảm trong log.
