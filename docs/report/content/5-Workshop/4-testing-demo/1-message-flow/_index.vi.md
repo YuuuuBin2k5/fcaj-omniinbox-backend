@@ -4,7 +4,7 @@ date: 2026-12-19
 weight: 1
 chapter: false
 pre: " <b> 5.4.1 </b> "
-draft: true
+draft: false
 params:
   screenshot_revision: "e4e9a52a60c4"
   owner: "Nhật Anh"
@@ -18,15 +18,15 @@ Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận 
 
 > **Frontend #15 tại Sydney, ngày 19/12/2026.** Hai bài MF-11 cho WebChat `SENDING` và `UNKNOWN` đạt **2/2** trên CloudFront `ccd188e`. Cảnh báo `UNKNOWN` đã hiển thị đúng kênh WebChat. Lượt này chỉ kiểm tra lại hai trạng thái đó.
 
-> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt **17/17 bài Playwright** trên CloudFront `7c272ab`. Kết quả bao phủ 11 kịch bản MF-01 đến MF-11. Thứ tự ghi của hai Lambda trong MF-10 (GAP C) vẫn cần xác minh riêng.
+> **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt **17/17 bài Playwright** trên CloudFront `7c272ab`. Kết quả bao phủ 11 kịch bản MF-01 đến MF-11. Kiểm tra thứ tự ghi GAP C trên DynamoDB được thực hiện riêng ngày 19/12 và không tính vào 17 bài này.
 
 > **Bản dùng cho 13 bài đã đạt tại Sydney, ngày 18/12/2026.** CloudFront phục vụ frontend PR #11 (`976d013`), khớp 14 URL trong manifest. Nhóm đối chiếu mã API Handler, Normalizer và Outbound với [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8) ngày 17/12. Hai bài chạy lại dùng bộ kiểm thử [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) trên cùng bản ứng dụng. Phần phân trang của PR #12 chưa được triển khai trong lượt này.
 
-Trước khi chạy lại, nhờ người phụ trách đối chiếu SHA-256 của toàn bộ ZIP đang triển khai với gói phát hành tương ứng. Từ [thay đổi đóng gói `7080dcf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/7080dcf398ca0571d50b906138bef4da1a5eedbf/docs/hn19-outbound-integration.md), API Handler, Ingest và Outbound dùng chung mã Origin Guard. Chỉ so sánh `index.mjs` có thể bỏ sót thay đổi ở `origin-guard.mjs`. Ghi riêng phiên bản thực tế của từng hàm.
+Trước khi kiểm thử, so sánh SHA-256 của từng ZIP Lambda đã triển khai với ZIP bạn định dùng. Kiểm tra `index.mjs` và `origin-guard.mjs` trong cùng gói; chỉ so handler có thể bỏ sót Origin Guard khác phiên bản. Ghi riêng revision của từng hàm. Tham chiếu `7080dcf` và HN-19 bên dưới xác định gói lịch sử của nhóm, không phải phiên bản bắt buộc cho môi trường của bạn.
 
 ### Diễn tập trước khi dùng AWS
 
-Cài Chromium theo [mục 5.3.5](../../3-manual-deployment/5-frontend/). Tại thư mục frontend, chạy lần lượt hai lệnh sau. Lệnh đầu mở hai bài MF-10 trên mock. Lệnh sau diễn tập bộ kiểm thử AWS trong môi trường local, gồm các bước kiểm tra an toàn và 17 bài Playwright. Cả hai đều dùng dữ liệu giả lập.
+Các lệnh diễn tập này áp dụng cho checkout frontend kiểm thử được tài liệu hóa. Trước tiên chạy `npm run` tại thư mục frontend và xác nhận cả hai script có trong danh sách; checkout local hiện tại có thể không có chúng. Cài phiên bản Playwright và Chromium của checkout đó theo [mục 5.3.5](../../3-manual-deployment/5-frontend/). Lệnh đầu mở hai bài MF-10 trên mock. Lệnh sau diễn tập bộ kiểm thử AWS trong local, gồm kiểm tra an toàn và 17 bài Playwright. Cả hai đều dùng dữ liệu mô phỏng.
 
 ```bash
 npm run test:e2e -- --grep MF-10 --headed
@@ -37,8 +37,8 @@ Nếu webhook Telegram trả 403, ghi MF-01 và MF-02 là bị chặn. Có thể
 
 ## 1. Chuẩn bị hai phiên độc lập
 
-1. Đối chiếu [bản frontend trên CloudFront](../../3-manual-deployment/5-frontend/), phiên bản Lambda thực tế và kết quả E01–E05 cùng nhóm triển khai. Xem [cấu hình CloudFront và WAF](../../3-manual-deployment/6-s3-cloudfront-waf/). Dùng hai hồ sơ trình duyệt độc lập trên cùng máy. Đăng nhập Cognito bằng hai tài khoản thử, gọi là A và B. Mở `#inbox` ở A, `#simulator` ở B. Chỉ dùng bot và cuộc trò chuyện Telegram thử đã xác nhận.
-2. Khi bàn giao, Ingest có `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`. Chỉ với bài cần tạo tin qua Simulator, xác nhận route Cognito `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` và `REQUIRE_SIMULATOR_AUTH=true`. Với các bài đó, ghi lại cờ ban đầu và phối hợp với người phụ trách Ingest để chỉ bật `ALLOW_SIMULATOR=true` trong thời gian thử đã duyệt. Telegram có webhook riêng tại `POST /prod/webhook/telegram`.
+1. Đối chiếu [bản frontend trên CloudFront](../../3-manual-deployment/5-frontend/), phiên bản Lambda và kết quả E01–E05 của bạn trong AWS Console. Xem [cấu hình CloudFront và WAF](../../3-manual-deployment/6-s3-cloudfront-waf/). Dùng hai hồ sơ trình duyệt độc lập trên cùng máy. Đăng nhập Cognito bằng hai tài khoản thử, gọi là A và B. Mở `#inbox` ở A, `#simulator` ở B. Chỉ dùng bot và cuộc trò chuyện Telegram thử của bạn đã xác nhận.
+2. Với bài cần tạo tin qua Simulator, trước tiên xác nhận route Cognito `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` và `REQUIRE_SIMULATOR_AUTH=true`. Ghi lại giá trị ban đầu của `ALLOW_SIMULATOR`. Trong **Lambda → omni-webhook-ingest → Configuration → Environment variables**, bật `ALLOW_SIMULATOR=true` chỉ trong thời gian thử đã duyệt; sau đó khôi phục giá trị đã ghi và xác minh sau khi tải lại Console. Telegram có webhook riêng tại `POST /prod/webhook/telegram`.
 3. Mở **Developer Tools → Network** trước khi kết nối. Ghi mã cục bộ cho từng kết nối theo `clientType` của `POST /prod/ws-ticket` và lần mở WebSocket tương ứng. Portal có thể vẫn chạy nền khi người dùng xem Simulator. Kiểm tra đúng kết nối ở thẻ **Messages** của WebSocket. Không lưu vé hoặc URL chứa vé.
 4. Mỗi lần thử dùng một mã riêng, ví dụ `MF03-WEB-01`. Ghi giờ, kênh, phiên, mã hội thoại và mã tin đã thay thế bằng bí danh nhất quán. Nếu chỉ thấy tin sau khi GET lịch sử, ghi nhận đồng bộ bù và để phần thời gian thực chờ kiểm chứng.
 
@@ -64,9 +64,9 @@ Giữ một worker, không bật trace, video, ảnh chụp tự động, debug,
 
 ### Dữ liệu cần chuẩn bị
 
-Với các ca WebChat cần dữ liệu có sẵn, chọn hội thoại QA riêng trong 50 hội thoại đầu. Dùng `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$` và tên hiển thị `QA <customerId>`. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md). Không sửa hội thoại hiện có để ép trạng thái.
+Với các ca WebChat cần dữ liệu có sẵn, chọn hội thoại QA riêng trong 50 hội thoại đầu. Dùng `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$` và tên hiển thị `QA <customerId>`. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md). Không sửa hội thoại hiện có. Bộ tạo fixture và `Run-One.ps1` dùng trong lượt R1812 không nằm trong file Workshop; nếu không có toolkit đã rà soát và dữ liệu chuẩn bị sẵn, hãy xem các ca `FAILED`, `SENDING`, `UNKNOWN` và thiếu `version` bên dưới là minh chứng lịch sử, không phải hướng dẫn tự tái tạo bằng cách sửa bản ghi thật. Chỉ chạy ca có điều kiện dữ liệu bạn có thể tạo và xác minh an toàn.
 
-**Chuẩn bị ba ca cuối của R1812.** Một người được phân quyền đã dùng bộ QA R3 để tạo ba hội thoại WebChat mới bằng một giao dịch có điều kiện, mỗi ca gồm một tin đến và một tin đi. Nhóm đối chiếu cả 9 bản ghi với kế hoạch, kiểm tra 50 hội thoại mới nhất trên chỉ mục `gsi-all-by-time` và tìm đủ ba ca ở trang đầu Portal. Chạy riêng `SENDING`, `UNKNOWN`, rồi mới đến `FAILED` sau khi lưu minh chứng ban đầu. Ba bài này dùng dữ liệu có sẵn, không cần bật Ingest cho Simulator.
+**Minh chứng fixture R1812.** Một người được phân quyền đã dùng bộ QA R3 để tạo ba hội thoại WebChat mới bằng một giao dịch có điều kiện, mỗi ca gồm một tin đến và một tin đi. Nhóm đối chiếu cả 9 bản ghi với kế hoạch, kiểm tra 50 hội thoại mới nhất trên chỉ mục `gsi-all-by-time` và tìm đủ ba ca ở trang đầu Portal. Đây là ghi nhận cách nhóm chuẩn bị lượt thử có kiểm soát; toolkit và quy trình tạo fixture không được cung cấp ở đây, nên đây không phải bước lab tự thực hiện.
 
 | Ca tự động | Điều kiện bổ sung |
 | --- | --- |
@@ -80,7 +80,7 @@ Với các ca WebChat cần dữ liệu có sẵn, chọn hội thoại QA riên
 
 ### MF-01. Telegram gửi vào Portal
 
-Từ tài khoản Telegram thử, gửi một mã mới tới bot. Dùng hội thoại mới và chưa mở để tránh tự đánh dấu đã đọc. Đối chiếu webhook, SQS, Normalizer và bản ghi DynamoDB với người phụ trách. Tại A, tìm `NEW_MESSAGE` có `direction=INBOUND`. Hội thoại mới có trạng thái `OPEN`, tăng `unreadCount` và không có nhãn **Mô phỏng**. Mở hội thoại, tải lại và kiểm tra chỉ có một tin cùng `messageId`.
+Từ tài khoản Telegram thử của bạn, gửi một mã mới tới bot. Dùng hội thoại mới và chưa mở để tránh tự đánh dấu đã đọc. Trong CloudWatch, đối chiếu request ID của webhook với log Ingest, message trong SQS, lần gọi Normalizer và bản ghi DynamoDB. Tại A, tìm `NEW_MESSAGE` có `direction=INBOUND`. Hội thoại mới có trạng thái `OPEN`, tăng `unreadCount` và không có nhãn **Mô phỏng**. Mở hội thoại, tải lại và kiểm tra chỉ có một tin cùng `messageId`.
 
 **Telegram thật trên Portal.** Trong lượt MF-TG-01 của Duy lúc 06:02 ngày 18/12/2026 (UTC+7), tin `TEST` xuất hiện một lần dưới nhãn **Telegram · Thật**. Ảnh đã che thông tin nhận diện. Nhóm kiểm tra sự kiện và lịch sử sau khi tải lại trong lượt MF-01 riêng lúc 09:27.
 
@@ -257,17 +257,17 @@ Nếu hai `NEW_MESSAGE` cùng version nhưng khác `messageId`, giữ cả hai t
 1. **WebSocket đến trước phản hồi REST.** Gửi một tin. Đếm đúng một bong bóng khi đang gửi, khi nhận `OUTBOUND_MESSAGE` và khi POST hoàn tất. Portal đối chiếu `messageId` tạo từ `requestId` trong cùng hội thoại để thay bong bóng tạm. Trong lúc chờ, nút **Đang gửi…** bị khóa nhưng vẫn có thể gõ nháp tiếp. Khi POST hoàn tất, nháp mới phải còn nguyên và chỉ có một yêu cầu gửi.
 2. **Tin mới đến trước phản hồi REST cũ.** Khi tin đi đã được lưu, cho tin đến qua `NEW_MESSAGE` trong lúc phản hồi POST còn chờ. Loại trừ PATCH tự đánh dấu đọc. Phản hồi cũ không được hạ version, làm lùi nội dung xem trước hoặc xóa unread mới. Tải lại và kiểm tra chỉ có một bản ghi tin đi.
 
-**Thứ tự ghi trên AWS (GAP C).** Phối hợp với người phụ trách backend để xác nhận tin đến được lưu **sau khi Outbound đọc phiên bản hội thoại và trước khi Outbound ghi xong kết quả gửi**. Kiểm tra unread của tin đến vẫn còn và không có PATCH tự đánh dấu đọc. Nếu chỉ thấy thứ tự phản hồi ở trình duyệt, giữ phần này ở trạng thái chờ kiểm chứng. Mock ghi tin đi trong một thao tác nên không tái hiện được khoảng thời gian giữa hai lần truy cập DynamoDB.
+**GAP C · kiểm tra DynamoDB riêng, ngày 19/12.** Một phép thử riêng tại Sydney, tắt phát WebSocket, ghi nhận tin đến được lưu sau khi Outbound đọc version 2 và khi phản hồi đang ở trạng thái `SENDING`. Normalizer đưa hội thoại lên version 3 với hai tin chưa đọc. DynamoDB từ chối giao dịch có điều kiện đầu tiên của Outbound; Outbound đọc lại hội thoại và thành công ở lần thử thứ hai. Bản ghi cuối giữ hai tin chưa đọc và một phản hồi `SENT`. Xem [minh chứng giao dịch theo dấu thời gian](../../../../evidence/5-4-gap-c-sydney-2026-12-19.csv). Phép thử backend cô lập này tách biệt với kiểm tra thứ tự hiển thị trên trình duyệt và không nằm trong 17 bài Playwright R1812. Mock vẫn không tái hiện được khoảng truy cập DynamoDB này.
 
-**Đọc lại MF-10.** Lúc 20:06 (UTC+7), REST trả hai tin đến, một phản hồi, `version=4` và một tin chưa đọc. Công cụ chặn PATCH tự động ngay tại trình duyệt để giữ nguyên dữ liệu. Ảnh có cùng lỗi thứ tự trên PR #11 như MF-03. Cần xác nhận GAP C bằng thứ tự ghi phía dịch vụ.
+**Đọc lại MF-10 · 18/12.** Lúc 20:06 (UTC+7), REST trả hai tin đến, một phản hồi, `version=4` và một tin chưa đọc. Công cụ chặn PATCH tự động ngay tại trình duyệt để giữ nguyên dữ liệu. Ảnh ghi cùng lỗi thứ tự trên PR #11 như MF-03. Lượt trình duyệt này không xác định thứ tự ghi phía dịch vụ; kết quả DynamoDB GAP C riêng được ghi nhận ngày 19/12 ở trên.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-history.png" alt="MF-10 trên PR #11 có một phản hồi và còn một tin chưa đọc" >}}
 
-**R1812 · #14.** Playwright giữ phản hồi HTTP tại trình duyệt để WebSocket đến trước. Portal chỉ hiện một bản tin đi, giữ nháp mới và một tin chưa đọc. Vẫn cần bằng chứng thứ tự ghi phía dịch vụ cho GAP C.
+**R1812 · #14, thứ tự hiển thị trên trình duyệt.** Playwright giữ phản hồi HTTP tại trình duyệt để WebSocket đến trước. Portal chỉ hiện một bản tin đi, giữ nháp mới và một tin chưa đọc. Kết quả thứ tự ghi DynamoDB riêng được trình bày ở trên.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-ui-concurrent.png" alt="Một phản hồi đã gửi, một tin chưa đọc và bản nháp mới" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Thứ tự ghi đã ẩn dữ liệu nhạy cảm và số unread được giữ khi Outbound hoàn tất" >}}
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Ảnh GAP C đang chờ bổ sung; xem minh chứng CSV theo dấu thời gian của kiểm tra DynamoDB riêng ở trên" >}}
 
 ### MF-11. Kết quả gửi chưa xác định
 
@@ -334,7 +334,7 @@ Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00
 | MF-11 · UNKNOWN | 23:46:05 | 11 777 ms | 0 | Tải lại trạng thái, không gửi trùng. MF-11 đạt 3/3. |
 | MF-06 · FAILED | 23:57:21 | 14 766 ms | 1 | Cùng mã tin chuyển sang SENT. MF-06 đạt 1/1. |
 
-Ảnh của ba ca QA R3 trên #14 được chụp trong các phiên chỉ đọc riêng. Số POST lấy từ kiểm tra của Playwright. Thời lượng cả bài bao gồm đăng nhập và thao tác giao diện. Dùng lượt R1810 cho [độ trễ tại mục 5.4.4](../4-performance-demo-video/). GAP C vẫn cần minh chứng thứ tự ghi trên AWS.
+Ảnh của ba ca QA R3 trên #14 được chụp trong các phiên chỉ đọc riêng. Số POST lấy từ kiểm tra của Playwright. Thời lượng cả bài bao gồm đăng nhập và thao tác giao diện. Dùng lượt R1810 cho [độ trễ tại mục 5.4.4](../4-performance-demo-video/). Tại thời điểm các phiên #14 này, phép thử DynamoDB GAP C riêng chưa được thực hiện; phép thử được hoàn tất ngày 19/12 như mô tả ở trên.
 
 ### Kết quả trước đó trên frontend #11
 
@@ -351,7 +351,7 @@ Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00
 | MF-07 | Đạt | 11:53 | Sau khi kết nối lại, Portal tải bù tin bị lỡ và nhận tin tiếp theo đúng một lần. |
 | MF-08 | Đạt 2/3 | 11:54, 13:02 | Sáu PATCH đưa phiên bản từ 1 lên 7. PATCH cũ trả 409 một lần, còn 2 tin chưa đọc. Chờ ca legacy thiếu `version`. |
 | MF-09 | Đạt | 14:57 | R1809, 50 + 1 tin duy nhất. B không gửi PATCH. A giữ 51 chưa đọc khi tab ẩn, về 0 khi hiện lại. Hai phiên đọc lại cùng chủ ca và version 53. |
-| MF-10 | Đạt UI | 13:02–13:03 | Một phản hồi, một bong bóng, giữ nháp mới và unread 1 sau tải lại. GAP C đạt kiểm thử backend cục bộ, chưa xác minh thứ tự ghi trên AWS. |
+| MF-10 | Đạt UI | 13:02–13:03 | Một phản hồi, một bong bóng, giữ nháp mới và unread 1 sau tải lại. Tại thời điểm đó, GAP C đạt kiểm thử backend cục bộ; phép thử thứ tự ghi trên AWS riêng được thực hiện ngày 19/12. |
 | MF-11 | Đạt 1/3 | 11:55 | Đổi chủ trả 409 và giữ nháp. Lịch sử không có tin đi. Hai ca `SENDING` và `UNKNOWN` được kiểm tra sau trên #14. |
 
 **[Dữ liệu MF-09 trong R1809](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L220-L249).** Sau khi nhận đủ 51 sự kiện, nhóm đặt lại hai bảng đo và chuyển sang hội thoại khác để đo hiệu năng. Với ca MF-09, nhận ca đưa `version` từ 51 lên 52. Khi tab A hiện lại, PATCH đánh dấu đã đọc gửi `expectedVersion=52` cùng mốc tin cuối. Sau khi tải lại, cả hai phiên đều thấy `version=53`, `unreadCount=0` và 51 mã tin khác nhau. Playwright mô phỏng trạng thái ẩn của tab. Thao tác chuyển tab thủ công vẫn cần kiểm tra riêng.
@@ -388,4 +388,4 @@ Trong từng tệp, với mỗi nhóm `kind` và `operation`, sắp `latencyMs` 
 ### Kết thúc lượt thử
 
 - **Minh chứng.** Lưu số liệu đã làm sạch trong `docs/report/evidence/` với tiền tố `5-4-1-`. Che JWT, vé, URL query, secret, thông tin tài khoản và nội dung khách hàng trước khi lưu. Tách kết quả local, AWS manual và CDK.
-- **Kết thúc.** Gỡ các biến thử khỏi tiến trình. Nhờ người phụ trách khôi phục cờ Simulator về trạng thái ban đầu và xác nhận lại. Nếu webhook Telegram báo 403, ghi thời điểm và đối chiếu CloudFront, WAF, API Gateway và Ingest với [mục 5.4.2](../2-auth-access-security/). Chưa kết luận nguyên nhân từ mã HTTP.
+- **Kết thúc.** Gỡ các biến thử khỏi tiến trình. Khôi phục `ALLOW_SIMULATOR` trong cấu hình Ingest về giá trị ban đầu và xác minh sau khi tải lại Console. Nếu webhook Telegram báo 403, ghi thời điểm và đối chiếu CloudFront, WAF, API Gateway và Ingest với [mục 5.4.2](../2-auth-access-security/). Chưa kết luận nguyên nhân từ mã HTTP.

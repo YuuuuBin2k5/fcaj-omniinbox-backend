@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 6
 chapter: false
 pre: " <b> 5.6. </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: ["Vi","Hoài Nam","Duy","Nhật Anh"]
@@ -137,6 +137,6 @@ This section explains how to remove the resources created in [section 5.3](../3-
 | S3, DynamoDB and AWS Backup | Each retained copy has a purpose, a retention period and a storage cost to track. |
 | Billing and Cost Management | Once billing data updates, review **Bills** and **Cost Explorer** if enabled. Separate new usage from late charges and remaining storage costs. |
 
-Consider checking again after **24 hours** and **48 hours**, then compare the final bill. The monthly total may include usage from before cleanup. Keep `OmniInbox-Monthly-Budget` (USD 10 per month) through reconciliation and leave the shared account budget unchanged.
+Consider checking again after **24 hours** and **48 hours**, then compare the final bill. The monthly total may include usage from before cleanup. Keep the budget you created in section 5.2 through reconciliation; `OmniInbox-Monthly-Budget` (USD 10 per month) is the team's example. Leave any shared account budget unchanged.
 
-This procedure covers manually created resources only. Stacks, resources retained by stack policies and bootstrap resources such as `CDKToolkit` fall under **section 5.7.3**.
+This procedure covers manually created resources only.

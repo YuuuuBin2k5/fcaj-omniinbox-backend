@@ -4,7 +4,7 @@ date: 2026-12-18
 weight: 4
 chapter: false
 pre: " <b> 5.4.4 </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: ["Nhật Anh"]
@@ -39,7 +39,7 @@ npm run test:e2e -- performance.spec.js --workers=1
 ## 2. Prepare a Sydney run
 
 1. Match the CloudFront release to `build-manifest.json` as described in Section 5.3.5. Record the deployed frontend and Lambda revisions. For R1809 and R1810 on #11, the team kept #7 for rollback. That build lacks the metrics panel. On 19 December 2026 the team deployed #15 (`ccd188e`) and retained #14 (`7c272ab`) for rollback. The measurements below remain those of #11. The `http` label only identifies the transport.
-2. Confirm E01–E05 and verify two-way WebChat using [MF-03 in Section 5.4.1](../1-message-flow/). Send test data only during the agreed window. Check `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. Ask the owner to confirm `ALLOW_SIMULATOR=true` for the run. Record the original setting.
+2. Confirm E01–E05 and verify two-way WebChat using [MF-03 in Section 5.4.1](../1-message-flow/). Send test data only during your approved window. Check `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. Record the original `ALLOW_SIMULATOR` value, enable it in **Lambda → omni-webhook-ingest → Configuration → Environment variables** only for this run, then restore and verify the original value immediately afterward.
 3. Use two independent browser profiles on the same computer so both sessions share a clock. Follow the MF-03 convention. **A receives in Portal and B sends from Simulator**. The [frontend guide](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) labels the tabs in the opposite order. Name each export by role.
 4. Assign a run ID. Record start and end times with the time zone, environment, browser, network, tab count, concurrent senders, channel, message size, sending interval, planned attempts and observation window after the final send. Choose a quiet period so you can identify the test traffic.
 
@@ -59,11 +59,11 @@ The [PR #12 reporting tool](https://github.com/YuuuuBin2k5/fcaj-omniinbox-fronte
 
 ## 3. Collect two CSV files
 
-1. To repeat R1810, skip the warm-up. For a warm-up run, send a test message before resetting both meters. In both inboxes, open **Công cụ QA và đo độ trễ** (QA and latency tools), select **Phiên mới** (new session) and confirm clearing the previous samples. Check for **Hiệu năng · http** and **Đang đo** (recording).
+1. For R1810, use a new QA conversation without a warm-up message, matching the recorded run. For a separate warm-up run, send the warm-up message first, then reset both meters. In both inboxes, open **Công cụ QA và đo độ trễ** (QA and latency tools), select **Phiên mới** (new session) and confirm clearing the previous samples. Check for **Hiệu năng · http** and **Đang đo** (recording).
 2. Keep A in the inbox and verify **Trực tuyến** (online). Switch B to Simulator in the same tab. For example, send 20 WebChat messages sequentially to one test conversation. Use distinct `externalMessageId` values, a fixed size and a steady interval. Record actual attempts. Run Shopee, Zalo, duplicate sends, fault tests and retries separately.
 3. Wait until the chosen observation window ends. Record **Đang chờ** (pending) and select **Dừng đo** (stop) in A. Use in-app navigation to return to B's inbox and stop recording there. Stopping freezes pending rows. The underlying requests can still finish later.
 4. Select **Tải CSV** (download) in each tab and save separate sender and receiver files. **Xuất CSV** copies to the clipboard. If the browser denies access, use **Tải CSV**. Verify both files before reloading, signing out or starting another session, as each action clears that tab's data.
-5. Capture both full panels after stopping. Mask identifying information before sharing. As soon as testing ends or fails, have the owner restore the Simulator setting and verify it after refreshing the console.
+5. Capture both full panels after stopping. Mask identifying information before sharing. As soon as testing ends or fails, restore the original Simulator setting and verify it after refreshing the Lambda configuration page.
 
 Closing the [metrics panel](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/src/features/inbox/PerformancePanel.jsx) leaves recording active. Each tab holds up to 1,000 rows across REST and WS. When **Đã đủ mẫu** (full) appears, save the CSV and start a new run. Flag the truncated run so readers know where sample collection stopped.
 

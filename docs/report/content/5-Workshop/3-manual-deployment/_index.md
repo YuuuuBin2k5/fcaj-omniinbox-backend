@@ -11,10 +11,10 @@ params:
   report_section: "5.3"
 ---
 
-This section walks through manually deploying **OmniInbox** on the AWS Console in **ap-southeast-2 (Sydney)** (with CloudFront WAF managed globally in **us-east-1**). The steps cover security, data, compute, edge delivery, and monitoring, establishing a verified baseline for the AWS CDK recreation in Section 5.7.
+This section walks through manually deploying **OmniInbox** on the AWS Console in **ap-southeast-2 (Sydney)** (with CloudFront WAF managed globally in **us-east-1**). The steps cover security, data, compute, edge delivery, and monitoring.
 
 {{% notice note %}}
-**Dependency note:** create CloudFront and WAF (5.3.6) right after the REST API (5.3.3) so the public URL is ready for the Telegram webhook (5.3.4) and Frontend (5.3.5).
+**Build order:** complete 5.3.1–5.3.3 steps 1–4 to create the data layer, Lambdas and REST API. Then do 5.3.6 to create CloudFront, WAF and the REST origin; return to 5.3.3 to set the exact frontend origin and CORS and finish the API checks. Continue with 5.3.4 to create the WebSocket resources and register Telegram, then 5.3.5 to build and upload the frontend. Use your own account, Region, IDs and domain throughout. The screenshots and values in later sections document the team's deployment.
 {{% /notice %}}
 
 ## Contents

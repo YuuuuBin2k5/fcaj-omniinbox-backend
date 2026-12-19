@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 3
 chapter: false
 pre: " <b> 5.3.3 </b> "
-draft: true
+draft: false
 params:
   owner: "Hoài Nam"
   contributors: ["Vi"]
@@ -40,15 +40,15 @@ node -e "const fs=require('node:fs'),c=require('node:crypto');console.log(c.crea
 
 ## 2. Create functions and assign permissions
 
-In **Lambda → Create function → Author from scratch**, choose Node.js 22.x, arm64 and a separate role for each function. Select **Upload from → .zip file**, set handler `index.handler`, memory to 256 MB and the timeouts below. In CloudWatch Logs set each `/aws/lambda/<function>` group to seven days of retention.
+Create `omni-webhook-ingest`, `omni-message-normalizer` and `omni-api-handler` here. The integration functions `omni-outbound-sender` and `omni-ws-handler` are created in 5.3.4; do not create them a second time. The table keeps their settings together for reference. In **Lambda → Create function → Author from scratch**, choose Node.js 22.x, arm64 and a separate role for each function. Select **Upload from → .zip file**, set handler `index.handler`, memory to 256 MB and the timeouts below. In CloudWatch Logs set each `/aws/lambda/<function>` group to seven days of retention.
 
-| Lambda | Owner | Seconds |
+| Lambda | Create in | Seconds |
 |---|---|---|
-| omni-webhook-ingest | Hoài Nam | 5 |
-| omni-message-normalizer | Hoài Nam | 5 |
-| omni-api-handler | Hoài Nam | 10 |
-| omni-outbound-sender | Duy | 15 |
-| omni-ws-handler | Duy | 10 |
+| omni-webhook-ingest | 5.3.3 | 5 |
+| omni-message-normalizer | 5.3.3 | 5 |
+| omni-api-handler | 5.3.3 | 10 |
+| omni-outbound-sender | 5.3.4 | 15 |
+| omni-ws-handler | 5.3.4 | 10 |
 
 - **omni-webhook-ingest** — `omni-ingest-role` · Validate and enqueue
 - **omni-message-normalizer** — `omni-normalizer-role` · Normalize and persist atomically
@@ -144,10 +144,10 @@ The external webhook still requires Origin Guard and Telegram also requires `x-t
 
 **3.** Choose **Deploy API → New stage** and name it `prod`. Set 20 requests per second and a burst of 40. Turn off caching and detailed metrics. Save the invoke hostname. Omit the scheme and `/prod` when filling in Origin domain. Keep the portal off the direct endpoint.
 
-**4.** If no logging role is configured for the Region, open **API Gateway → Settings** and supply the ARN of `omni-apigw-cloudwatch-role` from 5.3.1. Preserve any shared logging role. Create a dedicated access log group in CloudWatch Logs and copy its ARN. Under **Stages → prod → Logs and tracing**, select Errors only, turn Data tracing off, enable Access logging and supply the ARN and the single-line JSON format below. Retain logs for seven days. This lab example omits bodies, tokens and concrete resource IDs.
+**4.** If no logging role is configured for the Region, open **API Gateway → Settings** and supply the ARN of `omni-apigw-cloudwatch-role` from 5.3.1. Preserve any shared logging role. Create the REST access log group (or reuse it if already created) and copy its ARN. Under **Stages → prod → Logs and tracing**, select **Errors and info logs**, turn Data tracing off, and enable Access logging. Use the destination and JSON format below, which are also checked in 5.3.7; do not create a second log group. Retain logs for seven days. This lab example omits bodies, tokens and concrete resource IDs.
 
 ```json
-{"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","method":"$context.httpMethod","resource":"$context.resourcePath","status":"$context.status","integrationStatus":"$context.integration.status","integrationLatency":"$context.integration.latency"}
+{"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","resourcePath":"$context.resourcePath","status":"$context.status","responseLatency":"$context.responseLatency","integrationLatency":"$context.integrationLatency","responseLength":"$context.responseLength"}
 ```
 
 See the [API Gateway access log variables](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-variables-for-access-logging.html) and compare with [monitoring](../7-monitoring-cloudtrail/).

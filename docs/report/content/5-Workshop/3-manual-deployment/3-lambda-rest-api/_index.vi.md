@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 3
 chapter: false
 pre: " <b> 5.3.3 </b> "
-draft: true
+draft: false
 params:
   owner: "Hoài Nam"
   contributors: ["Vi"]
@@ -40,15 +40,15 @@ node -e "const fs=require('node:fs'),c=require('node:crypto');console.log(c.crea
 
 ## 2. Tạo hàm và gán quyền
 
-Trong **Lambda → Create function → Author from scratch**, dùng Node.js 22.x, arm64 và role riêng từng hàm. Chọn **Upload from → .zip file**, đặt handler `index.handler`, bộ nhớ 256 MB, timeout theo bảng. Trong CloudWatch Logs đặt retention 7 ngày cho từng nhóm `/aws/lambda/<function>`.
+Tạo `omni-webhook-ingest`, `omni-message-normalizer` và `omni-api-handler` tại đây. Tạo hai hàm tích hợp `omni-outbound-sender` và `omni-ws-handler` ở mục 5.3.4; không tạo lại chúng. Bảng giữ cấu hình của cả năm hàm để tiện đối chiếu. Trong **Lambda → Create function → Author from scratch**, dùng Node.js 22.x, arm64 và role riêng từng hàm. Chọn **Upload from → .zip file**, đặt handler `index.handler`, bộ nhớ 256 MB, timeout theo bảng. Trong CloudWatch Logs đặt retention 7 ngày cho từng nhóm `/aws/lambda/<function>`.
 
-| Lambda | Phụ trách | Giây |
+| Lambda | Tạo tại mục | Giây |
 |---|---|---|
-| omni-webhook-ingest | Hoài Nam | 5 |
-| omni-message-normalizer | Hoài Nam | 5 |
-| omni-api-handler | Hoài Nam | 10 |
-| omni-outbound-sender | Duy | 15 |
-| omni-ws-handler | Duy | 10 |
+| omni-webhook-ingest | 5.3.3 | 5 |
+| omni-message-normalizer | 5.3.3 | 5 |
+| omni-api-handler | 5.3.3 | 10 |
+| omni-outbound-sender | 5.3.4 | 15 |
+| omni-ws-handler | 5.3.4 | 10 |
 
 - **omni-webhook-ingest** — `omni-ingest-role` · Xác thực và gửi SQS
 - **omni-message-normalizer** — `omni-normalizer-role` · Chuẩn hóa và ghi giao dịch
@@ -144,10 +144,10 @@ Webhook bên ngoài vẫn phải qua Origin Guard và Telegram cần thêm `x-te
 
 **3.** Chọn **Deploy API → New stage** và đặt tên `prod`. Đặt rate 20 yêu cầu/giây, burst 40, tắt cache và detailed metrics. Lưu hostname của Invoke URL, bỏ giao thức và phần `/prod` khi nhập Origin domain. Không trỏ Portal trực tiếp tới hostname này.
 
-**4.** Nếu vùng chưa có role ghi log, vào **API Gateway → Settings** để cấu hình ARN của `omni-apigw-cloudwatch-role` từ 5.3.1. Không ghi đè role dùng chung. Trong CloudWatch Logs tạo nhóm access log riêng, sao chép ARN. Tại **Stages → prod → Logs and tracing**, chọn Errors only, tắt Data tracing, bật Access logging, nhập ARN và dán mẫu JSON một dòng bên dưới. Giữ log 7 ngày. Đây là mẫu dành cho lab, không ghi body, token hoặc đường dẫn có ID thật.
+**4.** Nếu Region chưa có role ghi log, vào **API Gateway → Settings** để cấu hình ARN của `omni-apigw-cloudwatch-role` từ 5.3.1. Không ghi đè role dùng chung. Tạo REST access log group (hoặc dùng lại nếu đã tạo) và sao chép ARN. Tại **Stages → prod → Logs and tracing**, chọn **Errors and info logs**, tắt Data tracing và bật Access logging. Dùng đích và JSON bên dưới; mục 5.3.7 cũng kiểm tra cấu hình này nên không tạo log group thứ hai. Giữ log 7 ngày. Mẫu lab không ghi body, token hoặc đường dẫn có ID thật.
 
 ```json
-{"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","method":"$context.httpMethod","resource":"$context.resourcePath","status":"$context.status","integrationStatus":"$context.integration.status","integrationLatency":"$context.integration.latency"}
+{"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","resourcePath":"$context.resourcePath","status":"$context.status","responseLatency":"$context.responseLatency","integrationLatency":"$context.integrationLatency","responseLength":"$context.responseLength"}
 ```
 
 Xem [biến access log của API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-variables-for-access-logging.html) và đối chiếu với [phần giám sát](../7-monitoring-cloudtrail/).

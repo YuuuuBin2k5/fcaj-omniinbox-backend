@@ -4,7 +4,7 @@ date: 2026-12-19
 weight: 5
 chapter: false
 pre: " <b> 5.3.5 </b> "
-draft: true
+draft: false
 params:
   screenshot_revision: "c2779d104ab3"
   owner: "Nhật Anh"
@@ -23,7 +23,7 @@ Run **Agent Portal** and **Customer Simulator** locally, configure Amazon Cognit
 ## 1. Choose how to run the app
 
 - **Develop without AWS.** Run `npm run dev` with `VITE_USE_MOCK=true`. The browser stores data in `localStorage`. Tabs on the same origin exchange events through `BroadcastChannel`.
-- **Test real APIs from your machine.** Run `npm run dev:aws`. Vite listens on `127.0.0.1:5174`, disables mock mode for that process and proxies `/prod/*` to CloudFront.
+- **Test real APIs from your machine.** This command is available only in the documented frontend test checkout. Run `npm run` in the repository root and confirm `dev:aws` is listed before using `npm run dev:aws`; the current local checkout may not include this script. In the documented checkout, Vite listens on `127.0.0.1:5174`, disables mock mode for that process and proxies `/prod/*` to CloudFront.
 - **Prepare a release.** Run `npm run build`. Once deployed, CloudFront reads static files from private S3 through OAC. AWS WAF protects the distribution. The `/prod/*` behavior routes REST requests to Regional API Gateway.
 
 In both AWS modes the browser connects directly to Cognito and API Gateway WebSocket. Only `dev:aws` proxies REST requests. Neither `npm run preview` nor the `dist/` bundle includes that proxy.
@@ -46,14 +46,14 @@ These two tabs share mock data. Use separate browser profiles for the two Cognit
 
 ### Run the Chromium tests
 
-After installing the npm packages, run these commands from the frontend repository root. Install Chromium once for the Playwright version in use.
+The Playwright commands below apply to the documented test checkout. First run `npm run` and check that `test:e2e` is listed, then install the Playwright version declared by that checkout and Chromium once.
 
 ```bash
 npx playwright install chromium
 npm run test:e2e -- --workers=1 --reporter=list
 ```
 
-All 34 [local Playwright tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/ccd188e65f01f2bfce17842be4352dd06643ae3c/e2e/README.md) passed on #15. These include two [performance tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/ccd188e65f01f2bfce17842be4352dd06643ae3c/e2e/performance.spec.js) that check exports from two tabs, p50/p95 calculations, HTTP 409 handling and clipboard failures using mock data.
+The team's #15 test checkout recorded 34 local Playwright tests passing. These include two performance tests that check exports from two tabs, p50/p95 calculations, HTTP 409 handling and clipboard failures using mock data. This is historical evidence for that checkout, not a result for every source revision or the current local frontend repository.
 
 To rehearse the AWS acceptance procedure locally, run this separate command after the first suite finishes.
 
@@ -61,7 +61,7 @@ To rehearse the AWS acceptance procedure locally, run this separate command afte
 npm run test:e2e:aws:local
 ```
 
-This command runs 9 safety checks followed by 17 tests with simulated data. Both suites start Vite on `127.0.0.1:5189` and block external requests. They require no AWS credentials. Keep the `:local` suffix for rehearsal because `npm run test:e2e:aws` can write live data.
+In the documented #16 test checkout, this command ran 9 safety checks followed by 17 tests with simulated data. Both suites started Vite on `127.0.0.1:5189` and blocked external requests. This historical result does not establish that the scripts exist in another checkout. Check `npm run` before running them. Keep the `:local` suffix for rehearsal because `npm run test:e2e:aws` can write live data.
 
 ## 3. Configure Sydney and sign in
 
@@ -81,6 +81,7 @@ VITE_ENABLE_FAULT_UI=false
 - Get the **User pool ID** and the **Client ID** of the public web app client without a client secret from [Section 5.3.1](../1-cognito-ssm-iam/). The optional `VITE_AGENT_LIST` configures the assignment list. Use agent identifiers that match the API.
 - Use the WebSocket URL from [Section 5.3.4](../4-telegram-websocket/) and the CloudFront URL from [Section 5.3.6](../6-s3-cloudfront-waf/). You can develop with mock data while these services are being set up. The REST URL must contain exactly one `/prod` stage.
 - In the [Section 5.3.3](../3-lambda-rest-api/) configuration confirmed on 14 December, the `COGNITO_USER_POOLS` authorizer reads `Authorization` with no scopes configured. Leave `VITE_AUTH_HEADER_PREFIX` empty to send `Authorization: <ID_TOKEN>` directly, without `Bearer`.
+- Before using assignment or status actions, confirm the frontend checkout sends the `expectedVersion` value required by the backend's conditional `PATCH /conversations/{id}` contract. Match the frontend and backend release versions; a frontend that omits this field does not satisfy the backend request contract.
 - Vite exposes `VITE_*` values to browser code. Keep passwords, JWTs, WebSocket tickets, bot tokens, webhook secrets and origin secrets out of these variables. CloudFront adds the origin verification header. Keep local environment files out of Git.
 
 When the team authorizes access to the live AWS environment, run `npm run dev:aws` and open `http://127.0.0.1:5174/#login`. Select **Đăng nhập** (sign in). If the first sign-in returns `NEW_PASSWORD_REQUIRED`, enter a new password that meets the pool policy and select **Đổi mật khẩu** (change password). Check the inbox. Portal prefers a non-UUID `cognito:username`, then uses the email if available. Compare this identity with `assignedAgent` when claiming a conversation.

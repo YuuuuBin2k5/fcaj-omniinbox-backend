@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 6
 chapter: false
 pre: " <b> 5.6. </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: ["Vi","Hoài Nam","Duy","Nhật Anh"]
@@ -137,6 +137,6 @@ Trong phần này, bạn sẽ tìm hiểu cách dọn các tài nguyên đã t�
 | S3, DynamoDB và AWS Backup | Mỗi bản sao còn lưu đều có mục đích, thời hạn lưu và chi phí cần theo dõi. |
 | Billing and Cost Management | Khi dữ liệu Billing cập nhật, đối chiếu **Bills** và **Cost Explorer** nếu đã bật. Tách mức sử dụng mới khỏi các khoản phí ghi nhận muộn và phí lưu trữ còn lại. |
 
-Bạn có thể kiểm tra lại sau **24 giờ** và **48 giờ**, sau đó đối chiếu hóa đơn cuối kỳ. Tổng chi phí tháng vẫn có thể bao gồm thời gian đã sử dụng dịch vụ trước khi dọn. Giữ `OmniInbox-Monthly-Budget` (10 USD/tháng) trong thời gian đối chiếu và giữ nguyên Budget dùng chung của tài khoản.
+Bạn có thể kiểm tra lại sau **24 giờ** và **48 giờ**, sau đó đối chiếu hóa đơn cuối kỳ. Tổng chi phí tháng vẫn có thể bao gồm thời gian đã sử dụng dịch vụ trước khi dọn. Giữ ngân sách đã tạo ở mục 5.2 trong thời gian đối chiếu; `OmniInbox-Monthly-Budget` (10 USD/tháng) là ví dụ của nhóm. Giữ nguyên mọi Budget dùng chung của tài khoản.
 
-Phạm vi trên chỉ gồm các tài nguyên tạo thủ công. Phần dọn dẹp các stack, tài nguyên có chính sách giữ lại và tài nguyên bootstrap như `CDKToolkit` thuộc **mục 5.7.3**.
+Phạm vi trên chỉ gồm các tài nguyên tạo thủ công.

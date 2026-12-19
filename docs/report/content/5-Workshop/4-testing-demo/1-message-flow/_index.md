@@ -4,7 +4,7 @@ date: 2026-12-19
 weight: 1
 chapter: false
 pre: " <b> 5.4.1 </b> "
-draft: true
+draft: false
 params:
   screenshot_revision: "e4e9a52a60c4"
   owner: "Nhật Anh"
@@ -18,15 +18,15 @@ Follow one test message from submission to the recipient's screen, then reload t
 
 > **Frontend #15 in Sydney, 19 December 2026.** The two MF-11 WebChat tests for `SENDING` and `UNKNOWN` passed **2/2** on CloudFront `ccd188e`. The `UNKNOWN` warning now names WebChat correctly. This run covered only those two states.
 
-> **Frontend #14 in Sydney.** On 18 December 2026, R1812 passed **17/17 Playwright tests** on CloudFront `7c272ab`, covering MF-01 through MF-11. The order of the two Lambda writes in MF-10 (GAP C) still requires separate verification.
+> **Frontend #14 in Sydney.** On 18 December 2026, R1812 passed **17/17 Playwright tests** on CloudFront `7c272ab`, covering MF-01 through MF-11. A separate DynamoDB check of GAP C was completed on 19 December and is not counted among those 17 tests.
 
 > **Release used for the 13 passing Sydney tests on 18 December 2026.** CloudFront served frontend PR #11 (`976d013`), matching the manifest across 14 URLs. On 17 December the team compared API Handler, Normalizer and Outbound code with [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). The two reruns used the [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) test suite against the same application. The PR #12 pagination change was not deployed for this session.
 
-Before repeating the test, ask the deployment owner to match the SHA-256 of each deployed ZIP to its release package. Since the [packaging change in `7080dcf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/7080dcf398ca0571d50b906138bef4da1a5eedbf/docs/hn19-outbound-integration.md), API Handler, Ingest and Outbound share the Origin Guard source. Checking `index.mjs` alone can miss changes to `origin-guard.mjs`. Record the deployed revision of each function separately.
+Before testing your deployment, compare the SHA-256 of each deployed Lambda ZIP with the ZIP you intend to use. Check `index.mjs` and `origin-guard.mjs` in the same package; comparing only the handler can miss a different Origin Guard. Record each function's revision separately. References to `7080dcf` and HN-19 below identify the team's historical package, not a required version for your deployment.
 
 ### Rehearse before using AWS
 
-Install Chromium as described in [Section 5.3.5](../../3-manual-deployment/5-frontend/). Run the following commands one at a time from the frontend directory. The first opens the two mock MF-10 tests. The second rehearses the AWS suite locally, including safety checks and 17 Playwright tests. Both use simulated data.
+These rehearsal commands apply to the documented frontend test checkout. First run `npm run` in the frontend directory and confirm both scripts are listed; the current local checkout may not include them. Install that checkout's Playwright version and Chromium as described in [Section 5.3.5](../../3-manual-deployment/5-frontend/). The first command opens two mock MF-10 tests. The second rehearses the AWS suite locally, including safety checks and 17 Playwright tests. Both use simulated data.
 
 ```bash
 npm run test:e2e -- --grep MF-10 --headed
@@ -37,8 +37,8 @@ If the Telegram webhook returns 403, record MF-01 and MF-02 as blocked. You can 
 
 ## 1. Prepare two independent sessions
 
-1. Verify the [frontend build on CloudFront](../../3-manual-deployment/5-frontend/), deployed Lambda versions and E01–E05 results with the deployment team. See the [CloudFront and WAF configuration](../../3-manual-deployment/6-s3-cloudfront-waf/). Use two separate browser profiles on the same machine. Sign in to Cognito with two test accounts, A and B. Open `#inbox` in A and `#simulator` in B. Use only the confirmed Telegram test bot and test chat.
-2. At handoff, Ingest had `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. Only for tests that generate messages through Simulator, confirm the Cognito route `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. For those tests, record the original settings and coordinate with the Ingest owner to enable `ALLOW_SIMULATOR=true` only during the approved window. Telegram uses a separate `POST /prod/webhook/telegram` endpoint.
+1. Verify your [frontend build on CloudFront](../../3-manual-deployment/5-frontend/), Lambda versions and E01–E05 checks in the AWS Console. See the [CloudFront and WAF configuration](../../3-manual-deployment/6-s3-cloudfront-waf/). Use two separate browser profiles on the same machine. Sign in to Cognito with two test accounts, A and B. Open `#inbox` in A and `#simulator` in B. Use only your confirmed Telegram test bot and test chat.
+2. For tests that create messages through Simulator, first confirm the Cognito route `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. Record the original Lambda `ALLOW_SIMULATOR` setting. In **Lambda → omni-webhook-ingest → Configuration → Environment variables**, enable `ALLOW_SIMULATOR=true` only for the approved test window, then restore the recorded value immediately afterward and verify it in the console. Telegram uses the separate `POST /prod/webhook/telegram` endpoint.
 3. Open **Developer Tools → Network** before connecting. Label each socket locally using the `clientType` from `POST /prod/ws-ticket` and its corresponding WebSocket connection. Portal can stay active in the background while Simulator is visible. Inspect **Messages** on the correct WebSocket. Never save the ticket or its URL.
 4. Use a distinct test marker for each run, such as `MF03-WEB-01`. Record the time, channel, session and consistent aliases for conversation and message IDs. If a message appears only after a history GET, record it as recovered through synchronization and leave real-time delivery unverified.
 
@@ -64,9 +64,9 @@ Keep one worker and the supplied reporter. Leave tracing, video, automatic scree
 
 ### Prepare the test data
 
-For tests that require existing WebChat data, select separate QA conversations on the first page of 50. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md). Leave existing conversations unchanged when preparing test states.
+For tests that require existing WebChat data, select separate QA conversations on the first page of 50. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md). Leave existing conversations unchanged. The fixture preparation and `Run-One.ps1` used for the team's R1812 run are not included in the workshop files; without that reviewed toolkit and its prepared data, treat `FAILED`, `SENDING`, `UNKNOWN` and legacy-missing-version cases below as historical evidence, not as steps you can reproduce by changing live records. Run only cases whose data prerequisites you can create and verify safely.
 
-**Preparing the last three R1812 tests.** One authorized operator used the R3 QA toolkit to create three WebChat conversations in a single conditional transaction. Each had one inbound and one outbound message. The team matched all nine records to the plan and found all three conversations in the latest 50 entries of `gsi-all-by-time` and on the first Portal page. Run `SENDING` and `UNKNOWN` separately, then run `FAILED` after saving the initial evidence. These tests use existing records and require no change to the Ingest Simulator flag.
+**R1812 fixture evidence.** One authorized operator used the R3 QA toolkit to create three WebChat conversations in a single conditional transaction. Each had one inbound and one outbound message. The team matched all nine records to the plan and found all three conversations in the latest 50 entries of `gsi-all-by-time` and on the first Portal page. This records the team's controlled test setup; the toolkit and fixture creation procedure are not supplied here, so these preloaded-state cases are not a self-service lab step.
 
 | Automated case | Additional requirements |
 | --- | --- |
@@ -80,7 +80,7 @@ For tests that require existing WebChat data, select separate QA conversations o
 
 ### MF-01. Receive a Telegram message in Portal
 
-Send a fresh marker from the Telegram test account to the bot. Use a new conversation and leave it unopened to avoid automatic mark-read. Work with the service owner to correlate the webhook, SQS, Normalizer and DynamoDB record. In A, look for `NEW_MESSAGE` with `direction=INBOUND`. The new conversation has status `OPEN`, an increased `unreadCount` and no **Mô phỏng** badge. Open it, reload and confirm exactly one message with the same `messageId`.
+Send a fresh marker from your Telegram test account to the bot. Use a new conversation and leave it unopened to avoid automatic mark-read. In CloudWatch, correlate the webhook request ID with the Ingest log, SQS message, Normalizer invocation and DynamoDB record. In A, look for `NEW_MESSAGE` with `direction=INBOUND`. The new conversation has status `OPEN`, an increased `unreadCount` and no **Mô phỏng** badge. Open it, reload and confirm exactly one message with the same `messageId`.
 
 **Real Telegram message in Portal.** In Duy’s MF-TG-01 run at 06:02 on 18 December 2026 (UTC+7), `TEST` appears once under **Telegram · Thật** (real Telegram). Identifying details are masked. The team checked the event and reloaded history in a separate MF-01 run at 09:27.
 
@@ -257,17 +257,17 @@ Two `NEW_MESSAGE` events with the same version but different `messageId` values 
 1. **WebSocket arrives before the REST response.** Send one reply. Count exactly one bubble while sending, when `OUTBOUND_MESSAGE` arrives and when the POST completes. Portal matches the `messageId` derived from `requestId` within the same conversation to replace the temporary bubble. While the **Đang gửi…** (sending) button is disabled, type a new draft. After the POST completes, the new draft must remain intact and the network log must show only one send request.
 2. **A new message arrives before an older REST response.** After the reply is stored, have an inbound `NEW_MESSAGE` arrive while the POST response is pending. Rule out an automatic mark-read PATCH. The older response must preserve the newer version, preview and unread count. Reload and check for exactly one stored outbound message.
 
-**Write order on AWS (GAP C).** Work with the backend owner to confirm that the inbound message commits **after Outbound reads the conversation version and before it finishes writing the delivery result**. Verify that unread is preserved and no automatic mark-read PATCH occurred. Leave this check pending if you only observed response order in the browser. The mock writes the reply in one operation and cannot reproduce the interval between DynamoDB accesses.
+**GAP C · separate DynamoDB check, 19 December.** A separate Sydney test with WebSocket emission disabled recorded the inbound write after Outbound read version 2 and while its reply was `SENDING`. Normalizer advanced the conversation to version 3 with two unread messages. DynamoDB rejected Outbound's first conditional transaction; Outbound reread the conversation and succeeded on its second attempt. The final record retained two unread messages and one `SENT` reply. See the [timestamped transaction evidence](../../../evidence/5-4-gap-c-sydney-2026-12-19.csv). This isolated backend check is separate from the browser ordering tests and is not included in R1812's 17 Playwright results. The mock still cannot reproduce the DynamoDB access interval.
 
-**MF-10 readback.** At 20:06 (UTC+7), REST returned two inbound messages, one reply, `version=4` and one unread message. The browser blocked an automatic PATCH to preserve the test data. The screenshot shows the same PR #11 ordering issue as MF-03. GAP C requires a separate check of the server-side writes.
+**MF-10 readback · 18 December.** At 20:06 (UTC+7), REST returned two inbound messages, one reply, `version=4` and one unread message. The browser blocked an automatic PATCH to preserve the test data. The screenshot shows the same PR #11 ordering issue as MF-03. This browser run did not establish server write order; the separate GAP C DynamoDB result above was recorded on 19 December.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-history.png" alt="MF-10 on PR #11 with one reply and one unread message" >}}
 
-**R1812 · #14.** Playwright delayed the HTTP response in the browser so WebSocket arrived first. Portal displayed one reply, preserved the new draft and kept one unread message. GAP C still requires evidence of server write order.
+**R1812 · #14, browser ordering.** Playwright delayed the HTTP response in the browser so WebSocket arrived first. Portal displayed one reply, preserved the new draft and kept one unread message. The separate DynamoDB write-order result is described above.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/10-ui-concurrent.png" alt="One sent reply, one unread message and the new draft" >}}
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Redacted write sequence and unread count preserved when Outbound completes" >}}
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/10-outbound-concurrency.png" alt="Pending screenshot for the isolated GAP C DynamoDB write-order test; see the timestamped CSV evidence above" >}}
 
 ### MF-11. Pending sends
 
@@ -334,7 +334,7 @@ Simulator opened at 20:55:56 with authentication required throughout. It closed 
 | MF-11 · UNKNOWN | 23:46:05 | 11 777 ms | 0 | Status refreshed without resending. MF-11 passed 3/3. |
 | MF-06 · FAILED | 23:57:21 | 14 766 ms | 1 | The same message changed to SENT. MF-06 passed 1/1. |
 
-The team captured the three R3 cases on #14 in separate read-only sessions. POST counts come from Playwright assertions. Test durations include login and UI actions. Use R1810 for [latency in Section 5.4.4](../4-performance-demo-video/). GAP C still requires evidence of server write order on AWS.
+The team captured the three R3 cases on #14 in separate read-only sessions. POST counts come from Playwright assertions. Test durations include login and UI actions. Use R1810 for [latency in Section 5.4.4](../4-performance-demo-video/). At the time of these #14 sessions, the separate GAP C DynamoDB check had not yet been run; it was completed on 19 December as described above.
 
 ### Earlier results on frontend #11
 
@@ -351,7 +351,7 @@ The team captured the three R3 cases on #14 in separate read-only sessions. POST
 | MF-07 | Passed | 11:53 | After reconnect, the Portal retrieved the missed message and displayed the next live message once. |
 | MF-08 | Passed 2/3 | 11:54, 13:02 | Six PATCH requests advanced version 1 to 7. One stale PATCH returned 409 and preserved both unread messages. The legacy case still requires a missing `version` attribute. |
 | MF-09 | Passed | 14:57 | R1809, 50 + 1 unique messages. B sent no PATCH. A retained 51 unread while hidden, then cleared them on becoming visible. Both sessions read the same owner and version 53. |
-| MF-10 | UI passed | 13:02–13:03 | One reply and one bubble. The new draft survived the delayed response and unread stayed at 1 after reload. GAP C passed locally. AWS write order remains unverified. |
+| MF-10 | UI passed | 13:02–13:03 | One reply and one bubble. The new draft survived the delayed response and unread stayed at 1 after reload. At the time, GAP C had passed locally; the separate AWS write-order check followed on 19 December. |
 | MF-11 | Passed 1/3 | 11:55 | Reassignment returned 409. Portal kept the draft and history contained no outbound record. The team later tested `SENDING` and `UNKNOWN` on #14. |
 
 **[MF-09 data in R1809](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/d81e307613f318d23b7cbc33163fe68c4a949bc9/e2e-aws/flows.spec.js#L220-L249).** After all 51 events arrived, the team reset both meters and used a separate conversation for the performance run. Claiming the MF-09 conversation advanced `version` from 51 to 52. When A became visible, the mark-read PATCH sent `expectedVersion=52` and the original last-message timestamp. Both sessions showed `version=53`, `unreadCount=0` and 51 distinct message IDs after reload. Playwright simulated tab visibility. Manual tab switching still requires a separate check.
@@ -388,4 +388,4 @@ Within each file, for each `kind` and `operation` group, sort `latencyMs` for `o
 ### Close the test session
 
 - **Evidence.** Store sanitized measurements under `docs/report/evidence/` with the prefix `5-4-1-`. Redact JWTs, tickets, URL query strings, secrets, account information and customer content before saving. Keep local, manual AWS and CDK results separate.
-- **Close the session.** Clear the test variables from the process. Ask the owner to restore and verify the initial Simulator setting. If the Telegram webhook reports 403, record the time and correlate CloudFront, WAF, API Gateway and Ingest with [Section 5.4.2](../2-auth-access-security/). The HTTP status alone cannot identify the cause.
+- **Close the session.** Clear the test variables from the process. Restore the original `ALLOW_SIMULATOR` value in the Ingest Lambda configuration and verify it after refreshing the console. If the Telegram webhook reports 403, record the time and correlate CloudFront, WAF, API Gateway and Ingest with [Section 5.4.2](../2-auth-access-security/). The HTTP status alone cannot identify the cause.

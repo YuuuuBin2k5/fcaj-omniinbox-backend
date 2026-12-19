@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 7
 chapter: false
 pre: " <b> 5.3.7 </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: ["Vi"]
@@ -377,11 +377,11 @@ Mở stage `prod` của REST API ở [mục 5.3.3](../3-lambda-rest-api/). Acces
 
 #### Tạo Log Group đích
 
-1. Trong CloudWatch, mở **Logs** → **Log Management**. Tại tab **Log groups**, chọn **Create log group**.
+1. Trong CloudWatch, mở **Logs** → **Log Management**. Tại tab **Log groups**, tìm `/aws/apigateway/omniinbox-rest-api-prod`. Dùng lại nếu đã có; nếu chưa có thì chọn **Create log group**.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00-api-create-log-group.png" alt="Nút Create log group trong CloudWatch Log Management" >}}
 
-2. Nhập <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code> tại **Log group name**. Đặt **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**.
+2. Nếu tạo mới, nhập <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code> tại **Log group name**, đặt **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**. Nếu đã có, kiểm tra và cập nhật retention khi cần.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00a-rest-log-group-settings.png" alt="Tên, retention và Log class của Log Group REST" >}}
 
@@ -407,7 +407,7 @@ Mở stage `prod` của REST API ở [mục 5.3.3](../3-lambda-rest-api/). Acces
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-04-rest-stage-edit.png" alt="Stage prod và nút Edit của Logs and tracing trên REST API" >}}
 
-5. Đặt **Logging level** là **Errors and info logs**, để **Data tracing** tắt và bật **Access logging**. Tại **Access log destination ARN**, nhập ARN của Log Group <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code>. Nếu ARN sao chép từ CloudWatch kết thúc bằng `:*`, bỏ phần `:*` trước khi dán. Trong **Log format**, dán JSON một dòng bên dưới.
+5. Kiểm tra **Logging level** là **Errors and info logs**, **Data tracing** tắt và **Access logging** đang bật. Đây là cấu hình đã hướng dẫn ở 5.3.3. Nếu access logging chưa có, hãy bật và dùng đích `/aws/apigateway/omniinbox-rest-api-prod` hiện có thay vì tạo nhóm thứ hai. Nếu ARN kết thúc bằng `:*`, bỏ hậu tố đó. Dùng JSON một dòng dưới đây làm định dạng thống nhất cho cả hai mục.
 
    ```json
    {"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","resourcePath":"$context.resourcePath","status":"$context.status","responseLatency":"$context.responseLatency","integrationLatency":"$context.integrationLatency","responseLength":"$context.responseLength"}
@@ -436,6 +436,8 @@ Mở stage `prod` của REST API ở [mục 5.3.3](../3-lambda-rest-api/). Acces
 ### 7. Bật Custom access logging cho WebSocket API {#websocket-access-logging}
 
 Dùng stage `prod` của WebSocket API ở [mục 5.3.4](../4-telegram-websocket/) để ghi thông tin kết nối vào CloudWatch Logs. Cuối bước này, bạn sẽ kiểm tra một sự kiện `CONNECT` thành công.
+
+Execution Log Group do API Gateway tạo riêng, khác với Custom access Log Group tạo bên dưới. Trong CloudWatch, tìm execution group được tạo cho WebSocket API và stage `prod` của bạn rồi đặt retention **1 week (7 days)**. Tên nhóm do AWS tạo có API ID và stage; không dùng thay Log Group access tùy chỉnh.
 
 #### Tạo Log Group đích
 

@@ -4,7 +4,7 @@ date: 2026-12-19
 weight: 5
 chapter: false
 pre: " <b> 5.3.5 </b> "
-draft: true
+draft: false
 params:
   screenshot_revision: "c2779d104ab3"
   owner: "Nhật Anh"
@@ -23,7 +23,7 @@ Trong phần này, bạn chạy **Agent Portal** và **Customer Simulator** trê
 ## 1. Chọn cách chạy
 
 - **Phát triển không cần AWS.** Chạy `npm run dev` với `VITE_USE_MOCK=true`. Trình duyệt lưu dữ liệu trong `localStorage`. Các tab cùng origin trao đổi sự kiện qua `BroadcastChannel`.
-- **Thử API thật từ máy cá nhân.** Chạy `npm run dev:aws`. Vite lắng nghe tại `127.0.0.1:5174`, tắt mock cho tiến trình này và chuyển tiếp `/prod/*` tới CloudFront.
+- **Thử API thật từ máy cá nhân.** Lệnh này chỉ có trong checkout frontend kiểm thử được tài liệu hóa. Chạy `npm run` tại thư mục gốc và xác nhận danh sách có `dev:aws` trước khi chạy `npm run dev:aws`; checkout local hiện tại có thể không có script này. Trong checkout được tài liệu hóa, Vite lắng nghe tại `127.0.0.1:5174`, tắt mock cho tiến trình và chuyển tiếp `/prod/*` tới CloudFront.
 - **Chuẩn bị bản phát hành.** Chạy `npm run build`. Khi triển khai, CloudFront đọc tệp tĩnh từ S3 riêng tư qua OAC. AWS WAF bảo vệ distribution. Behavior `/prod/*` chuyển REST đến API Gateway Regional.
 
 Trong hai chế độ dùng AWS, trình duyệt kết nối trực tiếp tới Cognito và API Gateway WebSocket. Proxy Vite chỉ áp dụng cho REST trong `dev:aws`. Lệnh `npm run preview` và gói `dist/` không có proxy này.
@@ -46,14 +46,14 @@ Hai tab này chia sẻ dữ liệu mô phỏng. Khi thử hai người dùng Cog
 
 ### Chạy lại bộ kiểm thử trên Chromium
 
-Sau khi cài các gói npm, chạy các lệnh sau từ thư mục gốc frontend. Chỉ cần cài Chromium một lần cho phiên bản Playwright đang dùng.
+Các lệnh Playwright dưới đây áp dụng cho checkout kiểm thử được tài liệu hóa. Trước tiên chạy `npm run` và xác nhận có `test:e2e`, sau đó cài phiên bản Playwright mà checkout khai báo và Chromium một lần.
 
 ```bash
 npx playwright install chromium
 npm run test:e2e -- --workers=1 --reporter=list
 ```
 
-Trên #15, cả 34 bài [Playwright local](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/ccd188e65f01f2bfce17842be4352dd06643ae3c/e2e/README.md) đều đạt. Trong đó, hai bài [đo hiệu năng](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/ccd188e65f01f2bfce17842be4352dd06643ae3c/e2e/performance.spec.js) kiểm tra dữ liệu xuất từ hai tab, cách tính p50/p95 và cách xử lý HTTP 409 cùng lỗi sao chép CSV trên mock.
+Checkout kiểm thử #15 của nhóm ghi nhận 34 bài Playwright local đạt. Trong đó, hai bài đo hiệu năng kiểm tra dữ liệu xuất từ hai tab, cách tính p50/p95 và xử lý HTTP 409 cùng lỗi sao chép CSV trên mock. Đây là minh chứng lịch sử cho checkout đó, không phải kết quả cho mọi phiên bản mã nguồn hay repository frontend local hiện tại.
 
 Để diễn tập quy trình nghiệm thu AWS ngay trên máy, chạy riêng lệnh dưới đây sau khi bộ trên kết thúc.
 
@@ -61,7 +61,7 @@ Trên #15, cả 34 bài [Playwright local](https://github.com/YuuuuBin2k5/fcaj-o
 npm run test:e2e:aws:local
 ```
 
-Lệnh này chạy 9 bài kiểm tra điều kiện an toàn rồi chạy 17 bài bằng dữ liệu giả lập. Hai bộ dùng chung cổng `127.0.0.1:5189`, tự khởi động Vite và chặn truy cập bên ngoài. Không cần tài khoản AWS. Hậu tố `:local` rất quan trọng vì `npm run test:e2e:aws` có thể ghi dữ liệu thật.
+Trong checkout kiểm thử #16 được tài liệu hóa, lệnh này đã chạy 9 bài kiểm tra an toàn rồi 17 bài bằng dữ liệu mô phỏng. Hai bộ chạy Vite tại `127.0.0.1:5189` và chặn truy cập bên ngoài. Kết quả lịch sử này không khẳng định các script có trong checkout khác. Kiểm tra bằng `npm run` trước khi chạy. Giữ hậu tố `:local` vì `npm run test:e2e:aws` có thể ghi dữ liệu thật.
 
 ## 3. Cấu hình Sydney và đăng nhập
 
@@ -81,6 +81,7 @@ VITE_ENABLE_FAULT_UI=false
 - Lấy **User pool ID** và **Client ID** của ứng dụng web công khai, không có client secret, ở [mục 5.3.1](../1-cognito-ssm-iam/). `VITE_AGENT_LIST` là danh sách tùy chọn cho giao diện phân công. Dùng định danh nhân viên khớp với API.
 - Dùng URL WebSocket ở [mục 5.3.4](../4-telegram-websocket/) và URL CloudFront ở [mục 5.3.6](../6-s3-cloudfront-waf/). Bạn có thể chạy mock trước khi các dịch vụ này sẵn sàng. URL REST có đúng một đoạn `/prod`.
 - Theo cấu hình [mục 5.3.3](../3-lambda-rest-api/) đã xác nhận ngày 14/12, authorizer `COGNITO_USER_POOLS` đọc `Authorization` và không đặt scope. Để trống `VITE_AUTH_HEADER_PREFIX` để gửi `Authorization: <ID_TOKEN>` trực tiếp, không thêm `Bearer`.
+- Trước khi dùng chức năng nhận ca hoặc đổi trạng thái, xác nhận checkout frontend gửi giá trị `expectedVersion` theo hợp đồng `PATCH /conversations/{id}` có điều kiện của backend. Dùng phiên bản frontend và backend tương thích; frontend thiếu trường này không đáp ứng hợp đồng request của backend.
 - Vite đưa các biến `VITE_*` vào mã trình duyệt. Không điền mật khẩu, JWT, vé WebSocket, token bot hay secret của webhook và origin. CloudFront gắn header xác minh origin. Không đưa tệp cấu hình local vào Git.
 
 Khi được phép dùng AWS thật, chạy `npm run dev:aws` rồi mở `http://127.0.0.1:5174/#login`. Chọn **Đăng nhập**. Nếu gặp `NEW_PASSWORD_REQUIRED` ở lần đầu, nhập mật khẩu mới theo chính sách của pool, bấm **Đổi mật khẩu** và kiểm tra Hộp thư. Portal ưu tiên `cognito:username` nếu đó không phải UUID, sau đó dùng email nếu có. Đối chiếu định danh này với `assignedAgent` khi nhận ca.
