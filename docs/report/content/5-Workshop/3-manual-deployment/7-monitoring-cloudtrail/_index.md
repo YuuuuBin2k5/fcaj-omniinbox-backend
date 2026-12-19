@@ -11,15 +11,17 @@ params:
   report_section: "5.3.7"
 ---
 
-CloudWatch and SNS help the team detect failures during message processing. AWS CloudTrail records administrative activity so the team can compare configuration changes with application alerts.
+CloudWatch tracks message processing, and Amazon SNS sends email alerts. When investigating an error, use AWS CloudTrail to check which configuration changes occurred around the same time.
 
-<!-- Trung Nam owns 5.3.7. Insert verified steps and screenshots for log groups, retention, REST/WS access logging, the [NORMALIZER_FAILURE] filter, both alarms and SNS subscription confirmation here. Vi owns the CloudTrail section below. -->
+[Lambda Log Groups](#lambda-log-groups) · [SNS](#sns-alerts) · [DLQ alarm](#dlq-alarm) · [Metric Filter](#normalizer-metric-filter) · [Normalizer alarm](#normalizer-alarm) · [REST API](#rest-access-logging) · [WebSocket](#websocket-access-logging) · [CloudTrail](#cloudtrail)
 
 ## Monitor message processing with Amazon CloudWatch and Amazon SNS {#monitoring}
 
+If a message does not appear in the Portal, you can trace it through the Ingest logs, the SQS queue and the Normalizer logs. In this section, you will configure CloudWatch to monitor these stages and use Amazon SNS to receive email when Normalizer reports an error or a message appears in the DLQ.
+
 ### 1. Create five Lambda log groups {#lambda-log-groups}
 
-In this section, you will create CloudWatch log groups for the five core OmniInbox Lambda functions and set a seven-day retention period.
+In **Asia Pacific (Sydney)** (`ap-southeast-2`), create a Log Group for each Lambda function and set **Retention** to **1 week**. Separate Log Groups let you inspect each stage of message processing independently.
 
 #### Open Amazon CloudWatch
 
@@ -40,6 +42,8 @@ In this section, you will create CloudWatch log groups for the five core OmniInb
 | <code data-copy>omni-outbound-sender</code> | <code data-copy>/aws/lambda/omni-outbound-sender</code> | **1 week** |
 | <code data-copy>omni-webhook-ingest</code> | <code data-copy>/aws/lambda/omni-webhook-ingest</code> | **1 week** |
 | <code data-copy>omni-ws-handler</code> | <code data-copy>/aws/lambda/omni-ws-handler</code> | **1 week** |
+
+In **Log Management**, search for each name in the table. If the log group exists, open it and check **Retention**. If needed, choose **Edit retention setting**, select **1 week** and save. Choose **Create log group** only for names that are missing.
 
 #### Create the omni-webhook-ingest Log Group {#log-group-webhook-ingest}
 
@@ -183,7 +187,7 @@ In this section, you will create CloudWatch log groups for the five core OmniInb
 
 ### 2. Create a topic and subscription in Amazon SNS {#sns-alerts}
 
-Create a topic to send CloudWatch alarm notifications to the team’s alert email address. Both alarms in the following sections use this topic.
+Create one SNS topic for both CloudWatch alarms. Use an email address you can access to confirm the subscription.
 
 #### Open Amazon SNS
 
@@ -229,7 +233,7 @@ Create a topic to send CloudWatch alarm notifications to the team’s alert emai
 
 ### 3. Create a CloudWatch alarm for the DLQ {#dlq-alarm}
 
-The alarm monitors the <code data-copy>omni-inbound-dlq</code> queue created in section **5.3.2**. CloudWatch sends an SNS notification when the maximum metric value for a one-minute period reaches at least one message.
+This alarm monitors `omni-inbound-dlq` from [section 5.3.2](../2-dynamodb-sqs-dlq/). When the **Maximum** of `ApproximateNumberOfMessagesVisible` reaches at least 1 in a one-minute period, the alarm enters the `ALARM` state and sends a notification through SNS.
 
 #### Select the DLQ metric
 
@@ -369,7 +373,7 @@ The alarm uses the total number of matching log events in each five-minute perio
 
 ### 6. Enable access logging for the REST API {#rest-access-logging}
 
-Use the REST API’s `prod` stage from section **5.3.3** to record the method, resource path, HTTP status, and latency of each request.
+Open the `prod` stage of the REST API from [section 5.3.3](../3-lambda-rest-api/). The access log records the HTTP method, resource path, status code and latency for each request.
 
 #### Create the destination Log Group
 
@@ -431,7 +435,7 @@ Use the REST API’s `prod` stage from section **5.3.3** to record the method, r
 
 ### 7. Enable custom access logging for the WebSocket API {#websocket-access-logging}
 
-Use the WebSocket API’s `prod` stage from section **5.3.4** to record WebSocket event metadata in CloudWatch Logs.
+Use the `prod` stage of the WebSocket API from [section 5.3.4](../4-telegram-websocket/) to record connection details in CloudWatch Logs. At the end of this step, you will verify a successful `CONNECT` event.
 
 #### Create the destination Log Group
 

@@ -11,15 +11,17 @@ params:
   report_section: "5.3.7"
 ---
 
-CloudWatch và SNS giúp nhóm phát hiện lỗi khi xử lý tin nhắn. AWS CloudTrail lưu lại các thao tác quản trị để nhóm đối chiếu thời điểm thay đổi cấu hình với cảnh báo của ứng dụng.
+CloudWatch theo dõi quá trình xử lý tin nhắn. Amazon SNS gửi email khi có cảnh báo. Khi cần tìm nguyên nhân, bạn có thể dùng AWS CloudTrail để đối chiếu thời điểm phát sinh lỗi với những thay đổi cấu hình gần đó.
 
-<!-- Trung Nam chủ trì 5.3.7. Chèn hướng dẫn và ảnh thực tế cho log groups, retention, REST/WS access logging, bộ lọc [NORMALIZER_FAILURE], hai alarm và xác nhận đăng ký SNS tại đây. Vĩ phụ trách phần CloudTrail bên dưới. -->
+[Lambda Log Groups](#lambda-log-groups) · [SNS](#sns-alerts) · [Cảnh báo DLQ](#dlq-alarm) · [Metric Filter](#normalizer-metric-filter) · [Cảnh báo Normalizer](#normalizer-alarm) · [REST API](#rest-access-logging) · [WebSocket](#websocket-access-logging) · [CloudTrail](#cloudtrail)
 
 ## Giám sát quá trình xử lý tin nhắn bằng Amazon CloudWatch và Amazon SNS {#monitoring}
 
+Khi một tin nhắn không xuất hiện trên Portal, bạn có thể kiểm tra lần lượt log của Ingest, hàng đợi SQS và log của Normalizer. Trong phần này, bạn sẽ cấu hình CloudWatch để theo dõi các bước đó, sau đó dùng Amazon SNS để nhận email khi Normalizer gặp lỗi hoặc có tin trong DLQ.
+
 ### 1. Tạo năm Log Group cho Lambda {#lambda-log-groups}
 
-Trong phần này, bạn sẽ tạo năm Log Group CloudWatch cho các hàm Lambda lõi của OmniInbox và đặt thời hạn lưu bảy ngày.
+Tại **Asia Pacific (Sydney)** (`ap-southeast-2`), bạn sẽ tạo một Log Group cho mỗi hàm Lambda và đặt **Retention** là **1 week**. Mỗi Log Group lưu log của một hàm để bạn tra cứu riêng từng bước xử lý tin nhắn.
 
 #### Mở Amazon CloudWatch
 
@@ -40,6 +42,8 @@ Trong phần này, bạn sẽ tạo năm Log Group CloudWatch cho các hàm Lamb
 | <code data-copy>omni-outbound-sender</code> | <code data-copy>/aws/lambda/omni-outbound-sender</code> | **1 week** |
 | <code data-copy>omni-webhook-ingest</code> | <code data-copy>/aws/lambda/omni-webhook-ingest</code> | **1 week** |
 | <code data-copy>omni-ws-handler</code> | <code data-copy>/aws/lambda/omni-ws-handler</code> | **1 week** |
+
+Trong **Log Management**, tìm từng tên trong bảng. Nếu Log Group đã có, mở Log Group và kiểm tra **Retention**. Nếu cần, chọn **Edit retention setting**, đặt **1 week** rồi lưu. Chỉ chọn **Create log group** cho những tên chưa có.
 
 #### Tạo Log Group omni-webhook-ingest {#log-group-webhook-ingest}
 
@@ -183,7 +187,7 @@ Trong phần này, bạn sẽ tạo năm Log Group CloudWatch cho các hàm Lamb
 
 ### 2. Tạo Topic và Subscription trong Amazon SNS {#sns-alerts}
 
-Tạo một Topic để chuyển thông báo từ CloudWatch Alarm đến email nhận cảnh báo của nhóm. Hai Alarm ở phần sau dùng chung Topic này.
+Tạo một SNS Topic để nhận thông báo từ cả hai CloudWatch Alarm. Dùng địa chỉ email bạn có thể mở để xác nhận Subscription.
 
 #### Mở Amazon SNS
 
@@ -229,7 +233,7 @@ Tạo một Topic để chuyển thông báo từ CloudWatch Alarm đến email 
 
 ### 3. Tạo CloudWatch Alarm cho DLQ {#dlq-alarm}
 
-Alarm theo dõi hàng đợi <code data-copy>omni-inbound-dlq</code> đã tạo ở mục **5.3.2**. CloudWatch gửi thông báo qua SNS khi giá trị lớn nhất của metric trong một phút đạt ít nhất một message.
+Alarm này theo dõi `omni-inbound-dlq` đã tạo ở [mục 5.3.2](../2-dynamodb-sqs-dlq/). Khi giá trị **Maximum** của `ApproximateNumberOfMessagesVisible` đạt ít nhất 1 trong một phút, Alarm chuyển sang `ALARM` và gửi thông báo qua SNS.
 
 #### Chọn metric của DLQ
 
@@ -369,7 +373,7 @@ Alarm dùng tổng số log event khớp Metric Filter trong mỗi chu kỳ năm
 
 ### 6. Bật Access logging cho REST API {#rest-access-logging}
 
-Dùng stage `prod` của REST API ở mục **5.3.3** để ghi lại method, resource path, HTTP status và latency của từng request.
+Mở stage `prod` của REST API ở [mục 5.3.3](../3-lambda-rest-api/). Access log cho biết phương thức HTTP, đường dẫn, mã phản hồi và thời gian xử lý của từng yêu cầu.
 
 #### Tạo Log Group đích
 
@@ -431,7 +435,7 @@ Dùng stage `prod` của REST API ở mục **5.3.3** để ghi lại method, re
 
 ### 7. Bật Custom access logging cho WebSocket API {#websocket-access-logging}
 
-Dùng stage `prod` của WebSocket API ở mục **5.3.4** để đưa metadata của các sự kiện WebSocket vào CloudWatch Logs.
+Dùng stage `prod` của WebSocket API ở [mục 5.3.4](../4-telegram-websocket/) để ghi thông tin kết nối vào CloudWatch Logs. Cuối bước này, bạn sẽ kiểm tra một sự kiện `CONNECT` thành công.
 
 #### Tạo Log Group đích
 

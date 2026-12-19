@@ -114,14 +114,16 @@ In **CloudWatch → Metrics**, align UTC windows for Lambda Errors, Throttles, D
 
 **Check monitoring.** Use `[NORMALIZER_FAILURE]` for the alarm filter and `NORMALIZER_RECORD_FAILED` to correlate attempts. Both lines can describe one failure. For the DLQ check Maximum ≥ 1 over one minute, 1 of 1, with missing data treated as `notBreaching`. To verify notification, match the retry timeline to DLQ arrival, an ALARM transition and a sanitized SNS email. An OK state alone cannot establish delivery.
 
-**Match SNS email to CloudWatch.** Open the two AWS Notifications emails dated 14 December 2026 for `OmniInbox-Normalizer-Failures-Alarm` in Sydney. Compare **State Change** and **Timestamp** with the Alarm’s **History** tab. Gmail shows local time to the minute in Vietnam. The message body uses UTC.
+#### Match SNS emails to CloudWatch {#sns-history}
+
+In the screenshot below, read **State Change** and **Timestamp** in the two AWS Notifications emails dated 14 December 2026. Match each timestamp to the **History** tab of `OmniInbox-Normalizer-Failures-Alarm` in Sydney. The email body uses UTC, while Gmail displays local time in Vietnam to the minute.
 
 | Run | OK → ALARM in email (UTC) | Gmail (UTC+7) | Return to OK in History (UTC+7) |
 | --- | --- | --- | --- |
 | A | 14:21:47 | 21:21 | 21:28:47 |
 | B | 15:29:47 | 22:29 | 22:36:47 |
 
-Both emails match the Normalizer Alarm history. The team created the DLQ Alarm on 17 December 2026. Its transition and email delivery still require separate verification.
+Both emails match the Normalizer alarm’s transitions from `OK` to `ALARM`. The DLQ alarm was created on 17 December 2026. As of 16:26 on 19 December (UTC+7), its history showed only a transition from `INSUFFICIENT_DATA` to `OK`. Email delivery when the DLQ alarm enters `ALARM` remains unverified.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-3/543-07-normalizer-sns-email-received.png" alt="Two SNS emails showing the Normalizer Alarm changing from OK to ALARM in Sydney" >}}
 

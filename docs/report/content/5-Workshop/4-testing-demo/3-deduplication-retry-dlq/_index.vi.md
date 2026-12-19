@@ -114,14 +114,16 @@ Trong **CloudWatch → Metrics**, chọn cùng khoảng UTC cho Lambda Errors, T
 
 **Kiểm tra giám sát.** Tìm `[NORMALIZER_FAILURE]` cho bộ lọc cảnh báo và `NORMALIZER_RECORD_FAILED` để đối chiếu lượt nhận. Hai dòng có thể cùng mô tả một lỗi. Với DLQ, kiểm tra Maximum ≥ 1 trong 1 phút, 1/1, dữ liệu thiếu được xử lý là `notBreaching`. Muốn xác minh thông báo, đối chiếu thời điểm retry, tin xuất hiện ở DLQ, lịch sử chuyển ALARM và email SNS đã che. Trạng thái OK hiện tại không xác nhận email đã tới.
 
-**Đối chiếu email SNS với CloudWatch.** Mở hai thư AWS Notifications ngày 14/12/2026 và tìm `OmniInbox-Normalizer-Failures-Alarm` tại Sydney. So sánh **State Change** và **Timestamp** trong từng thư với tab **History** của Alarm. Gmail hiển thị giờ Việt Nam đến phút, còn nội dung thư ghi giờ UTC.
+#### Đối chiếu email SNS với CloudWatch {#sns-history}
+
+Trong ảnh dưới đây, đọc **State Change** và **Timestamp** của hai email AWS Notifications ngày 14/12/2026. So sánh từng mốc với tab **History** của `OmniInbox-Normalizer-Failures-Alarm` tại Sydney. Nội dung thư ghi giờ UTC, còn Gmail hiển thị giờ Việt Nam đến phút.
 
 | Lượt | OK → ALARM trong thư (UTC) | Gmail (UTC+7) | Về OK theo History (UTC+7) |
 | --- | --- | --- | --- |
 | A | 14:21:47 | 21:21 | 21:28:47 |
 | B | 15:29:47 | 22:29 | 22:36:47 |
 
-Cả hai thư đều khớp với lịch sử Normalizer Alarm. Nhóm tạo DLQ Alarm ngày 17/12/2026 nên vẫn cần xác minh riêng lần kích hoạt và email của Alarm này.
+Cả hai email đều khớp với thời điểm Normalizer Alarm chuyển từ `OK` sang `ALARM`. DLQ Alarm được tạo ngày 17/12/2026. Đến 16:26 ngày 19/12 (UTC+7), lịch sử của DLQ Alarm chỉ ghi nhận lần chuyển từ `INSUFFICIENT_DATA` sang `OK`. Chưa xác minh được việc gửi email khi DLQ Alarm chuyển sang `ALARM`.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-3/543-07-normalizer-sns-email-received.png" alt="Hai email SNS khi Normalizer Alarm chuyển từ OK sang ALARM tại Sydney" >}}
 

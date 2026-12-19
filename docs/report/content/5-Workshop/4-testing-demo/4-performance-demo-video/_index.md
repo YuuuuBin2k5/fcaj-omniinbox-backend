@@ -1,5 +1,5 @@
 ---
-title: "Metrics & Demo"
+title: "WebChat performance"
 date: 2026-12-18
 weight: 4
 chapter: false
@@ -96,7 +96,7 @@ For each REST group, check **Total = Successful + Errors + Timeouts + Pending**.
 
 Each run produced 20 sends, 20 HTTP 200 `QUEUED` responses and 20 unique `NEW_MESSAGE` events in A. All 20 pairs matched by channel and `clientSentAtMs` with no errors, timeouts or pending requests. Exclude B’s background WS events in both runs and one history GET in R1809. The table shows latency in milliseconds (ms). Compute percentiles separately for each run, keeping all 20 browser samples.
 
-| Run · metric | Min | p50 | p95 | Max |
+| Run · metric | Min (ms) | p50 (ms) | p95 (ms) | Max (ms) |
 | --- | --- | --- | --- | --- |
 | **R1810 · REST** | 186.1 | 232.8 | 641.8 | 1,607.6 |
 | **R1810 · WS** | 296 | 331 | 1,505 | 3,003 |
@@ -126,11 +126,11 @@ R1809 had 40 warm samples. R1810 had 37 warm samples and three cold samples. The
 | Normalizer (1) | 794.95 | 448.43 |
 | Normalizer (2) | 793.41 | 395.13 |
 
-### Check the second message in R1810
+### Why is the R1810 p95 1,505 ms?
 
-1. Find `seq = 2` in `5-4-4-manual-2026-12-18-R1810-matched.csv`. Simulator finished reading the HTTP 200 response after **210.5 ms**. Portal received the message **1,505 ms** after the send timestamp.
+1. Find `seq = 2` in [R1810 matched results (CSV)](../../../evidence/5-4-4-manual-2026-12-18-R1810-matched.csv). Measured from the send timestamp, Simulator finished reading the HTTP 200 response after **210.5 ms** and the Portal received the WebSocket event after **1,505 ms**. Both measurements start at the same instant, so adding them would double-count part of the interval.
 2. Find the two rows with the same `clientSentAtMs` in the R1810 Lambda CSV. Ingest recorded a `Duration` of 25.98 ms (warm). Normalizer recorded a `Duration` of 793.41 ms and an `Init Duration` of 395.13 ms (cold).
-3. Sort the 20 `Portal_WS_ms` values in ascending order. The second message ranks 19th, so its latency is the **p95**. The first message took 3,003 ms and ranks 20th.
+3. Sort the 20 `Portal_WS_ms` values in ascending order. Using the method in part 4, p95 is the **19th** value (20 × 0.95). The second message occupies that position at **1,505 ms**. The first message took 3,003 ms and ranks last.
 
 ### Verify R1810 in CloudWatch
 
@@ -188,21 +188,11 @@ Match `clientSentAtMs` to history to retrieve the `createdAt` timestamp set by I
 - **R1810.** Start each interval at one `createdAt` and end it immediately before the next. The last interval ends at the query boundary. Each interval contained one Ingest `REPORT` and one estimated Normalizer start. No records were reused.
 - **R1809.** Each function had 23 `REPORT` entries from 07:56:13.673 to 07:56:43.610 UTC. Exclude the first three per function, which preceded the first measured message. Each `createdAt` matched one Ingest `REPORT` 8–56 ms later and one Normalizer start within the next 150 ms after that report. Request IDs confirmed 20 batches with one successful record each. These thresholds apply only to R1809. At inspection time for R1809, both functions used `$LATEST`, Node.js 22.x, arm64, 256 MB and a five-second timeout.
 
-Store sanitized CSV files by run ID in `docs/report/evidence/`. Each run has three files ending in `sender.csv`, `receiver.csv` and `lambda.csv`. R1810 also has a per-message `matched.csv` file. Record sources and settings in the internal evidence index. Keep CDK results separate.
+## 6. Verify the results from CSV files
 
-## 6. Demo video
+Download the files for one run. Filter the sender’s `operation` column to `POST /simulator/webhook/webchat` and the receiver’s to `NEW_MESSAGE webchat`. Match the rows by `clientSentAtMs` and verify that all 20 messages have a match before calculating percentiles.
 
-**Video link, duration and actual playback timestamps pending.** Plan a 3–5 minute recording at 1080p using the verified AWS release. The times below are estimates. Record the demo separately to keep presentation activity out of the measurements. After editing, update them to match the final recording and verify link access in both language editions.
-
-| Planned time | What to show |
-| --- | --- |
-| 00:00–00:45 | Show the architecture, CloudFront and Portal after Cognito sign-in. Identify Telegram as live and point out the **Mô phỏng** (simulated) labels on WebChat, Shopee and Zalo. |
-| 00:45–02:15 | Show Portal beside the test channels. Receive, filter, assign, change status and reply in both directions. Include Telegram only with a confirmed test chat. |
-| 02:15–02:35 | Compare the [duplicate send](../3-deduplication-retry-dlq/) with the saved history and corresponding logs. |
-| 02:35–02:49 | Show R1810 figures 01–02. Point to the POST row in B, then NEW_MESSAGE in A. Report REST p95 of 641.8 ms and send-to-Portal p95 of 1,505 ms. |
-| 02:49–03:08 | Show figures 03–05. Separate the 40 REPORT records into 37 warm and three cold invocations. Use the Init column to identify one Ingest cold start and two Normalizer cold starts. |
-| 03:08–03:15 | Show figure 06. Confirm 20/20 successful batches. Give the R1809 send-to-Portal baseline p95 of 700 ms. |
-| 03:15–04:15 | Use evidence of retries, the DLQ, alarms and SNS from an approved case. Label any edited waiting period with the actual elapsed time. |
-| 04:15–04:45 | Present the [access checks](../2-auth-access-security/) for missing REST authentication or a missing WebSocket ticket. Identify anything still unverified. |
-
-Use test data only. Redact passwords, JWTs, tickets, URL query strings, identifiers and customer content from images, logs and video. Keep video files outside Git. Draw performance conclusions only after reviewing the raw samples, discrepancies and deployed configuration.
+| Run | Simulator | Portal | Lambda | Per-message comparison |
+|---|---|---|---|---|
+| R1810 | [sender.csv](../../../evidence/5-4-4-manual-2026-12-18-R1810-sender.csv) | [receiver.csv](../../../evidence/5-4-4-manual-2026-12-18-R1810-receiver.csv) | [lambda.csv](../../../evidence/5-4-4-manual-2026-12-18-R1810-lambda.csv) | [matched.csv](../../../evidence/5-4-4-manual-2026-12-18-R1810-matched.csv) |
+| R1809 | [sender.csv](../../../evidence/5-4-4-manual-2026-12-18-R1809-sender.csv) | [receiver.csv](../../../evidence/5-4-4-manual-2026-12-18-R1809-receiver.csv) | [lambda.csv](../../../evidence/5-4-4-manual-2026-12-18-R1809-lambda.csv) | Match by `clientSentAtMs` |

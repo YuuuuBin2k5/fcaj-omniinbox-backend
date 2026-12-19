@@ -1,5 +1,5 @@
 ---
-title: "Hiệu năng & Video"
+title: "Đo hiệu năng WebChat"
 date: 2026-12-18
 weight: 4
 chapter: false
@@ -96,7 +96,7 @@ Với mỗi nhóm REST, kiểm tra **Tổng = Thành công + Lỗi + Timeout + �
 
 Mỗi lượt có 20 lần gửi, 20 phản hồi HTTP 200 `QUEUED` và 20 sự kiện `NEW_MESSAGE` duy nhất ở A. Ghép đủ 20 cặp theo kênh và `clientSentAtMs`, không có lỗi, timeout hay yêu cầu đang chờ. Loại WS nền của B ở cả hai lượt và một GET lịch sử ở R1809. Bảng ghi độ trễ theo mili giây (ms). Tính phân vị riêng từng lượt, giữ cả 20 mẫu phía trình duyệt.
 
-| Lượt · phép đo | Min | p50 | p95 | Max |
+| Lượt · phép đo | Min (ms) | p50 (ms) | p95 (ms) | Max (ms) |
 | --- | --- | --- | --- | --- |
 | **R1810 · REST** | 186,1 | 232,8 | 641,8 | 1.607,6 |
 | **R1810 · WS** | 296 | 331 | 1.505 | 3.003 |
@@ -126,11 +126,11 @@ R1809 có 40 mẫu warm. R1810 có 37 mẫu warm và 3 mẫu cold. Bảng sau li
 | Normalizer (1) | 794,95 | 448,43 |
 | Normalizer (2) | 793,41 | 395,13 |
 
-### Đối chiếu tin thứ hai của R1810
+### Vì sao p95 của R1810 là 1.505 ms?
 
-1. Trong tệp `5-4-4-manual-2026-12-18-R1810-matched.csv`, tìm dòng `seq = 2`. Simulator đọc xong phản hồi HTTP 200 sau **210,5 ms**. Portal nhận tin sau **1.505 ms** tính từ lúc gửi.
+1. Tìm `seq = 2` trong tệp [đối chiếu R1810 (CSV)](../../../../evidence/5-4-4-manual-2026-12-18-R1810-matched.csv). Tính từ thời điểm gửi, Simulator đọc xong phản hồi HTTP 200 sau **210,5 ms** và Portal nhận tin qua WebSocket sau **1.505 ms**. Hai phép đo dùng chung mốc bắt đầu nên không cộng hai thời lượng này.
 2. Dùng cùng `clientSentAtMs` để tìm hai dòng trong tệp Lambda của R1810. Ingest có `Duration` 25,98 ms (warm). Normalizer có `Duration` 793,41 ms và `Init Duration` 395,13 ms (cold).
-3. Sắp xếp 20 giá trị `Portal_WS_ms` từ nhỏ đến lớn. Tin thứ hai đứng ở vị trí 19, nên độ trễ của tin này chính là **p95**. Tin đầu tiên mất 3.003 ms và đứng ở vị trí 20.
+3. Sắp xếp 20 giá trị `Portal_WS_ms` từ nhỏ đến lớn. Theo cách tính ở phần 4, p95 nằm ở vị trí **19** (20 × 0,95). Tin thứ hai có độ trễ **1.505 ms** ở đúng vị trí này. Tin đầu tiên mất 3.003 ms và đứng cuối danh sách.
 
 ### Kiểm tra R1810 trên CloudWatch
 
@@ -188,21 +188,11 @@ Ghép `clientSentAtMs` với lịch sử để lấy `createdAt` do Ingest ghi. 
 - **R1810.** Xét từ mỗi `createdAt` đến trước `createdAt` kế tiếp. Khoảng cuối kết thúc ở cuối truy vấn. Mỗi khoảng có đúng một `REPORT` Ingest và một mốc bắt đầu xử lý Normalizer ước tính. Không dùng lại dòng nào.
 - **R1809.** Từ 07:56:13.673 đến 07:56:43.610 UTC, mỗi hàm có 23 dòng `REPORT`. Loại ba dòng trước tin đầu của mỗi hàm. Mỗi `createdAt` khớp với một `REPORT` Ingest sau 8–56 ms và một lần xử lý Normalizer bắt đầu trong vòng 150 ms kể từ `REPORT` Ingest. Đối chiếu mã yêu cầu xác nhận 20 lô, mỗi lô thành công một bản ghi. Các ngưỡng này chỉ áp dụng cho R1809. Khi kiểm tra R1809, cả hai hàm dùng `$LATEST`, Node.js 22.x, arm64, 256 MB và timeout 5 giây.
 
-Lưu CSV đã làm sạch tại `docs/report/evidence/` theo mã lượt đo. Mỗi lượt có ba tệp kết thúc bằng `sender.csv`, `receiver.csv` và `lambda.csv`. R1810 có thêm `matched.csv` để kiểm tra từng tin. Ghi nguồn và cấu hình vào bảng minh chứng nội bộ. Tách riêng kết quả CDK.
+## 6. Kiểm tra lại kết quả từ CSV
 
-## 6. Video demo
+Tải các tệp của cùng một lượt đo. Ở phía gửi, lọc `operation` theo `POST /simulator/webhook/webchat`. Ở phía nhận, chọn `NEW_MESSAGE webchat`. Ghép từng cặp theo `clientSentAtMs` để kiểm tra đủ 20 tin trước khi tính phân vị.
 
-**Liên kết video, thời lượng và mốc phát thực tế đang chờ bổ sung.** Lên kế hoạch quay 3–5 phút ở 1080p bằng bản AWS đã xác minh. Các mốc dưới đây là dự kiến. Quay riêng phần demo để thao tác trình diễn không làm thay đổi số đo. Sau khi dựng, cập nhật mốc theo video cuối và kiểm tra quyền xem liên kết trên cả hai bản ngôn ngữ.
-
-| Mốc dự kiến | Nội dung cần cho thấy |
-| --- | --- |
-| 00:00–00:45 | Sơ đồ, CloudFront và Portal sau đăng nhập Cognito. Phân biệt Telegram thật với WebChat, Shopee và Zalo có nhãn **Mô phỏng**. |
-| 00:45–02:15 | Đặt Portal cạnh các kênh thử. Nhận tin, lọc, phân công, đổi trạng thái và trả lời hai chiều. Chỉ minh họa Telegram khi đã xác nhận chat thử. |
-| 02:15–02:35 | Đối chiếu [tin gửi trùng](../3-deduplication-retry-dlq/) với lịch sử và log tương ứng. |
-| 02:35–02:49 | Chiếu ảnh 01–02 của R1810. Chỉ vào dòng POST ở B, rồi dòng NEW_MESSAGE ở A. Nêu p95 REST 641,8 ms và p95 đến Portal 1.505 ms. |
-| 02:49–03:08 | Chiếu ảnh 03–05. Đếm 40 REPORT, tách 37 mẫu warm và 3 mẫu cold. Dùng cột Init để nhận diện một lần khởi động lạnh của Ingest và hai lần của Normalizer. |
-| 03:08–03:15 | Chiếu ảnh 06. Xác nhận 20/20 lô thành công. Nhắc lại p95 đến Portal của lượt đối chiếu R1809 là 700 ms. |
-| 03:15–04:15 | Dùng minh chứng retry, DLQ, cảnh báo và SNS từ ca đã duyệt. Chú thích khoảng chờ đã cắt theo thời gian thực tế. |
-| 04:15–04:45 | Trình bày [kiểm tra truy cập](../2-auth-access-security/) khi thiếu xác thực REST hoặc vé WebSocket. Nêu các phần chưa xác minh. |
-
-Chỉ dùng dữ liệu thử. Che mật khẩu, JWT, vé, chuỗi truy vấn URL, định danh và nội dung khách hàng ở cả ảnh, log và video. Giữ video ngoài Git. Chỉ kết luận về hiệu năng sau khi đối chiếu mẫu thô, sai lệch và cấu hình thật.
+| Lượt đo | Simulator | Portal | Lambda | Đối chiếu từng tin |
+|---|---|---|---|---|
+| R1810 | [sender.csv](../../../../evidence/5-4-4-manual-2026-12-18-R1810-sender.csv) | [receiver.csv](../../../../evidence/5-4-4-manual-2026-12-18-R1810-receiver.csv) | [lambda.csv](../../../../evidence/5-4-4-manual-2026-12-18-R1810-lambda.csv) | [matched.csv](../../../../evidence/5-4-4-manual-2026-12-18-R1810-matched.csv) |
+| R1809 | [sender.csv](../../../../evidence/5-4-4-manual-2026-12-18-R1809-sender.csv) | [receiver.csv](../../../../evidence/5-4-4-manual-2026-12-18-R1809-receiver.csv) | [lambda.csv](../../../../evidence/5-4-4-manual-2026-12-18-R1809-lambda.csv) | Ghép theo `clientSentAtMs` |
