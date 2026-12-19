@@ -1,11 +1,12 @@
 ---
 title: "Message Flow"
-date: 2026-12-18
+date: 2026-12-19
 weight: 1
 chapter: false
 pre: " <b> 5.4.1 </b> "
 draft: true
 params:
+  screenshot_revision: "e4e9a52a60c4"
   owner: "Nhật Anh"
   contributors: ["Duy","Trung Nam"]
   report_section: "5.4.1"
@@ -14,6 +15,8 @@ params:
 <!-- Owner: Nhật Anh. Contributors: Duy, Trung Nam. Keep this page in draft while the team reviews both languages and the evidence. -->
 
 Follow one test message from submission to the recipient's screen, then reload the page and check the stored history. **HTTP 200 with `QUEUED` only confirms that Ingest placed the request on the queue.** To verify delivery, match the WebSocket event with the message on screen and the saved history.
+
+> **Frontend #15 in Sydney, 19 December 2026.** The two MF-11 WebChat tests for `SENDING` and `UNKNOWN` passed **2/2** on CloudFront `ccd188e`. The `UNKNOWN` warning now names WebChat correctly. This run covered only those two states.
 
 > **Frontend #14 in Sydney.** On 18 December 2026, R1812 passed **17/17 Playwright tests** on CloudFront `7c272ab`, covering MF-01 through MF-11. The order of the two Lambda writes in MF-10 (GAP C) still requires separate verification.
 
@@ -35,7 +38,7 @@ If the Telegram webhook returns 403, record MF-01 and MF-02 as blocked. You can 
 ## 1. Prepare two independent sessions
 
 1. Verify the [frontend build on CloudFront](../../3-manual-deployment/5-frontend/), deployed Lambda versions and E01–E05 results with the deployment team. See the [CloudFront and WAF configuration](../../3-manual-deployment/6-s3-cloudfront-waf/). Use two separate browser profiles on the same machine. Sign in to Cognito with two test accounts, A and B. Open `#inbox` in A and `#simulator` in B. Use only the confirmed Telegram test bot and test chat.
-2. At handoff, Ingest had `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. For Simulator, confirm the Cognito route `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. Ask the Ingest owner to confirm `ALLOW_SIMULATOR=true` during the approved test window. Record the original setting for restoration. Telegram uses a separate `POST /prod/webhook/telegram` endpoint.
+2. At handoff, Ingest had `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. Only for tests that generate messages through Simulator, confirm the Cognito route `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. For those tests, record the original settings and coordinate with the Ingest owner to enable `ALLOW_SIMULATOR=true` only during the approved window. Telegram uses a separate `POST /prod/webhook/telegram` endpoint.
 3. Open **Developer Tools → Network** before connecting. Label each socket locally using the `clientType` from `POST /prod/ws-ticket` and its corresponding WebSocket connection. Portal can stay active in the background while Simulator is visible. Inspect **Messages** on the correct WebSocket. Never save the ticket or its URL.
 4. Use a distinct test marker for each run, such as `MF03-WEB-01`. Record the time, channel, session and consistent aliases for conversation and message IDs. If a message appears only after a history GET, record it as recovered through synchronization and leave real-time delivery unverified.
 
@@ -47,11 +50,11 @@ If the Telegram webhook returns 403, record MF-01 and MF-02 as blocked. You can 
 
 ### Run Playwright on AWS during an approved test window
 
-You can also follow the MF steps below manually. For [Playwright on Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md), first verify the deployed build as described in Section 5.3.5. The suite opens two independent Cognito sessions. Signing in can change read state, and sending messages or issuing PATCH requests writes live data.
+You can also follow the MF steps below manually. For [Playwright on Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md), first verify the deployed build as described in Section 5.3.5. The suite opens two independent Cognito sessions. Signing in can change read state, and sending messages or issuing PATCH requests writes live data.
 
-1. Point `OMNI_MANIFEST` to the `build-manifest.json` that matches the deployed release. The suite checks the hashes and sizes of files loaded by the browser. Verify all 14 URLs, cache settings, OAC and Lambda revisions separately.
+1. Point `OMNI_MANIFEST` to the `build-manifest.json` that matches the deployed release. The suite checks the hashes and sizes of files loaded by the browser. Verify all 14 URLs, cache settings, OAC and Lambda revisions separately. For the 19 December MF-11 run, use the #15 manifest (`ccd188e`) and the #16 Playwright suite (`005e715`).
 2. Load `OMNI_A_USER`, `OMNI_A_PASSWORD`, `OMNI_B_USER` and `OMNI_B_PASSWORD` from secure storage into the process environment. Use distinct test accounts that have completed the initial password change. Keep values out of command lines, `VITE_*`, Git and screenshots.
-3. Only during the approved window, choose one case with `OMNI_AWS_CASE` and set `OMNI_AWS_CONFIRM` to `SYDNEY_PROD_HN19`. Start with `MF-03` after checking the Ingest flags. This command selects WebChat only.
+3. Only during the approved window, choose one case with `OMNI_AWS_CASE` and set `OMNI_AWS_CONFIRM` to `SYDNEY_PROD_HN19`. For a full run, start with `MF-03` after checking the Ingest flags. This command selects WebChat only.For the two MF-11 status checks alone, skip this command and use the filter in the MF-11 section.
 
 ```bash
 npm run test:e2e:aws -- --grep webchat
@@ -61,7 +64,7 @@ Keep one worker and the supplied reporter. Leave tracing, video, automatic scree
 
 ### Prepare the test data
 
-For tests that require existing WebChat data, select separate QA conversations on the first page of 50. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md). Leave existing conversations unchanged when preparing test states.
+For tests that require existing WebChat data, select separate QA conversations on the first page of 50. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md). Leave existing conversations unchanged when preparing test states.
 
 **Preparing the last three R1812 tests.** One authorized operator used the R3 QA toolkit to create three WebChat conversations in a single conditional transaction. Each had one inbound and one outbound message. The team matched all nine records to the plan and found all three conversations in the latest 50 entries of `gsi-all-by-time` and on the first Portal page. Run `SENDING` and `UNKNOWN` separately, then run `FAILED` after saving the initial evidence. These tests use existing records and require no change to the Ingest Simulator flag.
 
@@ -268,25 +271,54 @@ Two `NEW_MESSAGE` events with the same version but different `messageId` values 
 
 ### MF-11. Pending sends
 
-For `SENDING` or `UNKNOWN`, refresh history and check the message ID before deciding what to do next. [Both Playwright tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/flows.spec.js#L289-L310) recorded an additional history GET, one reply bubble and **zero POST requests** to `/prod/messages/reply`. Neither case showed a retry button.
-
-**Ownership change.** If the API returns `409 CONVERSATION_ASSIGNED_TO_OTHER` before recording the reply, preserve the draft, refresh the owner and stop sending. In R1812, Portal kept the draft in the locked editor and reloaded history contained no outbound message.
+**Separate test on #14 · Ownership change.** If the API returns `409 CONVERSATION_ASSIGNED_TO_OTHER` before recording the reply, preserve the draft, refresh the owner and stop sending. In R1812, Portal kept the draft in the locked editor and reloaded history contained no outbound message.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/11-owner-conflict.png" alt="Locked editor retaining the draft after reassignment" >}}
 
-**SENDING.** Reload Portal and reopen the conversation. In R1812, history still contained one outbound message with the same ID and status `SENDING`. Wait for the result without sending another reply.
+**Check only the two WebChat states.** During the approved window, keep `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. Set `OMNI_AWS_CASE` to `MF-11` and supply `OMNI_SENDING` and `OMNI_UNKNOWN` for two existing QA conversations in the first 50 results. Use this filter to exclude the ownership change test.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-sending.png" alt="A single WebChat reply being sent to the simulated channel with no retry button" >}}
+```bash
+npm run test:e2e:aws -- --grep "MF-11 (SENDING|UNKNOWN)"
+```
 
-**UNKNOWN.** Select **Tải lại trạng thái** (reload status). A separate read after the R1812 test found the same message still marked `UNKNOWN`. The test passed because Portal refreshed history without resending. Delivery remains unconfirmed.
+[Both tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/flows.spec.js#L289-L330) must run and pass. Before and after refreshing history, verify `channel=webchat`, the expected status, the same outbound `messageId` and a single reply bubble. Portal must hide **Thử lại tin này** (retry this message). Confirm an additional history GET with HTTP 200 and **zero POST requests** to `/prod/messages/reply` from Portal A.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-unknown.png" alt="WebChat shows a delivery warning and a button to refresh the message status" >}}
+**SENDING on #15.** Reload Portal and reopen the conversation. The channel badge still reads **WebChat · Mô phỏng** and the reply still shows “Đang gửi tới kênh mô phỏng…” (sending to the simulated channel). There is no **Tải lại trạng thái** (reload status) button in this state. Wait for the result without sending another reply.
 
-> **Wording in #14.** The `UNKNOWN` warning mentions Telegram even for WebChat. The channel badge and `channel=webchat` in history identify the channel in this screenshot.
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-sending-ccd188e.png" alt="Portal #15 shows one WebChat reply being sent to the simulated channel with no retry button" >}}
+
+**UNKNOWN on #15.** Select **Tải lại trạng thái** (reload status). The warning still reads **WebChat (mô phỏng)**, correcting the Telegram label seen on #14. The original message remains `UNKNOWN`. Portal refreshed history without resending. Delivery remains unconfirmed.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-unknown-ccd188e.png" alt="Portal #15 names WebChat (mô phỏng) in the unconfirmed delivery warning and shows the reload status button" >}}
+
+> The two #15 screenshots came from a separate Portal session at 08:40:47 and 08:40:50 (UTC+7) on 19 December. The browser simulated a hidden tab to avoid automatic mark-read. The capture session recorded zero PATCH requests and zero reply POSTs. The results table uses the earlier Playwright network checks.
 
 ## 5. Record results and hand off evidence
 
 Use each row for actual AWS observations on the deployed release. Include the time and time zone, frontend and backend revisions, test marker and any deviation. Separate results by channel and subtest. Record blocked and skipped tests with reasons. Mark a case as passed only when the supporting evidence is available.
+
+### Telegram after E03 {#telegram-waf}
+
+On 19 December 2026, after the [two-rule E03 check](../../3-manual-deployment/5-frontend/#e03-query), the team tested both directions on frontend #15 (`ccd188e`) using an existing `IN_PROGRESS` QA bot conversation. The owner stayed the same. This check did not exercise the new assignment step in MF-02.
+
+| Step | Result on AWS Sydney |
+| --- | --- |
+| Telegram to Portal | Minh received `NEW_MESSAGE` over WebSocket for the expected Telegram conversation. The message ID matched history. |
+| Portal reply | A single reply POST returned 200. Portal received `OUTBOUND_MESSAGE` with `SENT` and `deliveredVia=telegram`. Telegram Desktop displayed one reply. |
+| Reload | After reopening the conversation, both original IDs remained, with statuses `RECEIVED` and `SENT`. Each message appeared once. |
+
+Record this check separately. The 17/17 result belongs to R1812 on #14.
+
+### MF-11 recheck on frontend #15
+
+On 19 December 2026 from 08:37:44 to 08:38:13 (UTC+7), Playwright `005e715` checked two R3 WebChat cases on release `ccd188e` in Sydney. The run used one worker and zero retries. **2 PASS, 0 FAIL, 0 SKIPPED**. The ownership change test and MF-06 were outside this run.
+
+| Test | Full test duration | Reply POSTs from Portal A | Result after refresh |
+| --- | ---: | ---: | --- |
+| MF-11 · SENDING | 15 739 ms | 0 | GET 200, same message ID, one pending bubble. |
+| MF-11 · UNKNOWN | 11 017 ms | 0 | GET 200, same message ID, one bubble, correct WebChat warning. |
+
+Durations include sign-in and browser actions. See [Section 5.4.4](../4-performance-demo-video/) for separate REST and WebSocket latency measurements.
 
 ### R1812 on frontend #14
 
@@ -302,7 +334,7 @@ Simulator opened at 20:55:56 with authentication required throughout. It closed 
 | MF-11 · UNKNOWN | 23:46:05 | 11 777 ms | 0 | Status refreshed without resending. MF-11 passed 3/3. |
 | MF-06 · FAILED | 23:57:21 | 14 766 ms | 1 | The same message changed to SENT. MF-06 passed 1/1. |
 
-The team captured the three R3 cases in separate read-only sessions. POST counts come from Playwright assertions. Test durations include login and UI actions. Use R1810 for [latency in Section 5.4.4](../4-performance-demo-video/). GAP C still requires evidence of server write order on AWS.
+The team captured the three R3 cases on #14 in separate read-only sessions. POST counts come from Playwright assertions. Test durations include login and UI actions. Use R1810 for [latency in Section 5.4.4](../4-performance-demo-video/). GAP C still requires evidence of server write order on AWS.
 
 ### Earlier results on frontend #11
 
@@ -342,7 +374,7 @@ Duy recorded these three steps in a separate run from 06:02 to 06:05 on 18 Decem
 
 No functional issues occurred during the real two-way Telegram and WebSocket verification on 18 December 2026.
 
-### Measure latency and save CSV files for Section 5.4.4
+### Latency and CSV export for Section 5.4.4 {#measure-latency-and-save-csv-files-for-section-544}
 
 Use the [PR #11 measurement guide](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) for a separate run without induced failures, duplicates or delayed responses. Keep the MF-03 roles on the same machine. **A receives in Portal and B sends from Simulator**. The measurement guide labels the tabs in the opposite order. Select each file by the role of the tab.
 

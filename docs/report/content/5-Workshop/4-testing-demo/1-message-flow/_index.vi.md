@@ -1,11 +1,12 @@
 ---
 title: "Luồng tin nhắn"
-date: 2026-12-18
+date: 2026-12-19
 weight: 1
 chapter: false
 pre: " <b> 5.4.1 </b> "
 draft: true
 params:
+  screenshot_revision: "e4e9a52a60c4"
   owner: "Nhật Anh"
   contributors: ["Duy","Trung Nam"]
   report_section: "5.4.1"
@@ -14,6 +15,8 @@ params:
 <!-- Chủ trì: Nhật Anh. Phối hợp: Duy, Trung Nam. Giữ bản nháp trong lúc nhóm rà soát hai ngôn ngữ và minh chứng. -->
 
 Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận nhìn thấy, rồi kiểm tra lại sau khi tải trang. **HTTP 200 với `QUEUED` chỉ xác nhận Ingest đã đưa yêu cầu vào hàng đợi.** Để kết luận tin đã đến, cần đối chiếu sự kiện WebSocket, nội dung hiển thị và lịch sử đã lưu.
+
+> **Frontend #15 tại Sydney, ngày 19/12/2026.** Hai bài MF-11 cho WebChat `SENDING` và `UNKNOWN` đạt **2/2** trên CloudFront `ccd188e`. Cảnh báo `UNKNOWN` đã hiển thị đúng kênh WebChat. Lượt này chỉ kiểm tra lại hai trạng thái đó.
 
 > **Frontend #14 tại Sydney.** Ngày 18/12/2026, R1812 đạt **17/17 bài Playwright** trên CloudFront `7c272ab`. Kết quả bao phủ 11 kịch bản MF-01 đến MF-11. Thứ tự ghi của hai Lambda trong MF-10 (GAP C) vẫn cần xác minh riêng.
 
@@ -35,7 +38,7 @@ Nếu webhook Telegram trả 403, ghi MF-01 và MF-02 là bị chặn. Có thể
 ## 1. Chuẩn bị hai phiên độc lập
 
 1. Đối chiếu [bản frontend trên CloudFront](../../3-manual-deployment/5-frontend/), phiên bản Lambda thực tế và kết quả E01–E05 cùng nhóm triển khai. Xem [cấu hình CloudFront và WAF](../../3-manual-deployment/6-s3-cloudfront-waf/). Dùng hai hồ sơ trình duyệt độc lập trên cùng máy. Đăng nhập Cognito bằng hai tài khoản thử, gọi là A và B. Mở `#inbox` ở A, `#simulator` ở B. Chỉ dùng bot và cuộc trò chuyện Telegram thử đã xác nhận.
-2. Khi bàn giao, Ingest có `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`. Với Simulator, xác nhận route Cognito `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` và `REQUIRE_SIMULATOR_AUTH=true`. Nhờ người phụ trách Ingest xác nhận `ALLOW_SIMULATOR=true` trong thời gian thử đã duyệt. Ghi lại giá trị ban đầu để khôi phục. Telegram có webhook riêng tại `POST /prod/webhook/telegram`.
+2. Khi bàn giao, Ingest có `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`. Chỉ với bài cần tạo tin qua Simulator, xác nhận route Cognito `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` và `REQUIRE_SIMULATOR_AUTH=true`. Với các bài đó, ghi lại cờ ban đầu và phối hợp với người phụ trách Ingest để chỉ bật `ALLOW_SIMULATOR=true` trong thời gian thử đã duyệt. Telegram có webhook riêng tại `POST /prod/webhook/telegram`.
 3. Mở **Developer Tools → Network** trước khi kết nối. Ghi mã cục bộ cho từng kết nối theo `clientType` của `POST /prod/ws-ticket` và lần mở WebSocket tương ứng. Portal có thể vẫn chạy nền khi người dùng xem Simulator. Kiểm tra đúng kết nối ở thẻ **Messages** của WebSocket. Không lưu vé hoặc URL chứa vé.
 4. Mỗi lần thử dùng một mã riêng, ví dụ `MF03-WEB-01`. Ghi giờ, kênh, phiên, mã hội thoại và mã tin đã thay thế bằng bí danh nhất quán. Nếu chỉ thấy tin sau khi GET lịch sử, ghi nhận đồng bộ bù và để phần thời gian thực chờ kiểm chứng.
 
@@ -47,11 +50,11 @@ Nếu webhook Telegram trả 403, ghi MF-01 và MF-02 là bị chặn. Có thể
 
 ### Chạy Playwright trên AWS trong đợt thử đã duyệt
 
-Các bước MF bên dưới cũng có thể thực hiện thủ công. Nếu dùng [Playwright cho Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md), kiểm tra đúng bản đã phát hành theo mục 5.3.5 trước khi chạy. Bộ test mở hai phiên Cognito độc lập. Đăng nhập có thể làm thay đổi dấu đã đọc, còn gửi tin và PATCH sẽ ghi dữ liệu thật.
+Các bước MF bên dưới cũng có thể thực hiện thủ công. Nếu dùng [Playwright cho Sydney](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md), kiểm tra đúng bản đã phát hành theo mục 5.3.5 trước khi chạy. Bộ test mở hai phiên Cognito độc lập. Đăng nhập có thể làm thay đổi dấu đã đọc, còn gửi tin và PATCH sẽ ghi dữ liệu thật.
 
-1. Đặt `OMNI_MANIFEST` trỏ tới `build-manifest.json` khớp với bản đã triển khai. Bộ test kiểm tra hash và kích thước những tệp trình duyệt tải. Vẫn phải kiểm tra riêng 14 URL, cache, OAC và phiên bản Lambda.
+1. Đặt `OMNI_MANIFEST` trỏ tới `build-manifest.json` khớp với bản đã triển khai. Bộ test kiểm tra hash và kích thước những tệp trình duyệt tải. Vẫn phải kiểm tra riêng 14 URL, cache, OAC và phiên bản Lambda. Với lượt MF-11 ngày 19/12, dùng manifest #15 (`ccd188e`) và mã Playwright #16 (`005e715`).
 2. Nạp `OMNI_A_USER`, `OMNI_A_PASSWORD`, `OMNI_B_USER` và `OMNI_B_PASSWORD` vào môi trường tiến trình từ nơi lưu bí mật. Hai tài khoản thử phải khác nhau và đã hoàn tất đổi mật khẩu lần đầu. Không đưa giá trị vào câu lệnh, `VITE_*`, Git hoặc ảnh chụp.
-3. Chỉ trong cửa sổ được duyệt, chọn một mã bằng `OMNI_AWS_CASE` và đặt `OMNI_AWS_CONFIRM` thành `SYDNEY_PROD_HN19`. Bắt đầu với `MF-03` sau khi xác nhận cờ Ingest. Lệnh sau chỉ chọn WebChat.
+3. Chỉ trong cửa sổ được duyệt, chọn một mã bằng `OMNI_AWS_CASE` và đặt `OMNI_AWS_CONFIRM` thành `SYDNEY_PROD_HN19`. Nếu chạy toàn bộ kịch bản, bắt đầu với `MF-03` sau khi xác nhận cờ Ingest. Lệnh sau chỉ chọn WebChat. Khi chỉ kiểm tra hai trạng thái MF-11, bỏ qua lệnh này và dùng bộ lọc ở phần MF-11.
 
 ```bash
 npm run test:e2e:aws -- --grep webchat
@@ -61,7 +64,7 @@ Giữ một worker, không bật trace, video, ảnh chụp tự động, debug,
 
 ### Dữ liệu cần chuẩn bị
 
-Với các ca WebChat cần dữ liệu có sẵn, chọn hội thoại QA riêng trong 50 hội thoại đầu. Dùng `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$` và tên hiển thị `QA <customerId>`. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/README.md). Không sửa hội thoại hiện có để ép trạng thái.
+Với các ca WebChat cần dữ liệu có sẵn, chọn hội thoại QA riêng trong 50 hội thoại đầu. Dùng `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$` và tên hiển thị `QA <customerId>`. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md). Không sửa hội thoại hiện có để ép trạng thái.
 
 **Chuẩn bị ba ca cuối của R1812.** Một người được phân quyền đã dùng bộ QA R3 để tạo ba hội thoại WebChat mới bằng một giao dịch có điều kiện, mỗi ca gồm một tin đến và một tin đi. Nhóm đối chiếu cả 9 bản ghi với kế hoạch, kiểm tra 50 hội thoại mới nhất trên chỉ mục `gsi-all-by-time` và tìm đủ ba ca ở trang đầu Portal. Chạy riêng `SENDING`, `UNKNOWN`, rồi mới đến `FAILED` sau khi lưu minh chứng ban đầu. Ba bài này dùng dữ liệu có sẵn, không cần bật Ingest cho Simulator.
 
@@ -268,25 +271,54 @@ Nếu hai `NEW_MESSAGE` cùng version nhưng khác `messageId`, giữ cả hai t
 
 ### MF-11. Kết quả gửi chưa xác định
 
-Khi gặp `SENDING` hoặc `UNKNOWN`, đồng bộ lịch sử và kiểm tra mã tin trước khi quyết định bước tiếp theo. [Hai bài Playwright](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/7c272abbc822b615d032222dd658bf69f4382d75/e2e-aws/flows.spec.js#L289-L310) đều ghi nhận thêm GET lịch sử, một bong bóng phản hồi và **0 POST** tới `/prod/messages/reply`. Portal không hiện nút thử lại ở cả hai ca.
-
-**Đổi người phụ trách.** Nếu API trả `409 CONVERSATION_ASSIGNED_TO_OTHER` trước khi ghi tin, giữ bản nháp, đồng bộ người phụ trách và dừng gửi. Trong R1812, Portal giữ nháp trong ô đã khóa và lịch sử sau khi tải lại không có tin đi.
+**Ca riêng trên #14 · Đổi người phụ trách.** Nếu API trả `409 CONVERSATION_ASSIGNED_TO_OTHER` trước khi ghi tin, giữ bản nháp, đồng bộ người phụ trách và dừng gửi. Trong R1812, Portal giữ nháp trong ô đã khóa và lịch sử sau khi tải lại không có tin đi.
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-1/11-owner-conflict.png" alt="Ô phản hồi bị khóa và giữ nháp sau khi đổi người phụ trách" >}}
 
-**SENDING.** Tải lại Portal rồi mở đúng hội thoại. Trong R1812, lịch sử vẫn có một tin đi cùng mã, trạng thái `SENDING`. Không bấm gửi thêm trong lúc chờ kết quả.
+**Chỉ kiểm tra hai trạng thái WebChat.** Trong đợt thử đã duyệt, giữ `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`. Đặt `OMNI_AWS_CASE` thành `MF-11`, cung cấp `OMNI_SENDING` và `OMNI_UNKNOWN` cho hai ca QA riêng đã có trong 50 hội thoại đầu. Dùng bộ lọc sau để loại ca đổi người phụ trách.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-sending.png" alt="Một phản hồi WebChat đang gửi tới kênh mô phỏng, không có nút thử lại" >}}
+```bash
+npm run test:e2e:aws -- --grep "MF-11 (SENDING|UNKNOWN)"
+```
 
-**UNKNOWN.** Chọn **Tải lại trạng thái**. Trong R1812, lần đọc lại sau bài thử vẫn ghi nhận đúng tin gốc ở trạng thái `UNKNOWN`. Bài đạt vì Portal đồng bộ mà không gửi trùng. Kết quả giao tin vẫn chưa xác định.
+[Cả hai bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/flows.spec.js#L289-L330) phải chạy và đạt. Trước và sau khi đồng bộ, đối chiếu `channel=webchat`, trạng thái, cùng `messageId` của tin đi và đúng một bong bóng phản hồi. Portal không được hiện nút **Thử lại tin này**. Xác nhận có thêm GET lịch sử trả HTTP 200 và **0 POST** tới `/prod/messages/reply` trên Portal A.
 
-{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-unknown.png" alt="Cảnh báo chưa xác nhận được kết quả gửi trên WebChat và nút Tải lại trạng thái" >}}
+**SENDING trên #15.** Tải lại Portal và mở lại hội thoại. Nhãn kênh vẫn là **WebChat · Mô phỏng** và tin đi vẫn hiện “Đang gửi tới kênh mô phỏng…”. Trạng thái này không có nút **Tải lại trạng thái**. Chờ kết quả, tránh gửi thêm.
 
-> **Lưu ý trên #14.** Cảnh báo `UNKNOWN` ghi “Telegram” cả khi thử WebChat. Nhãn kênh và trường `channel=webchat` trong lịch sử xác nhận đúng kênh của ảnh này.
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-sending-ccd188e.png" alt="Portal #15 hiển thị một phản hồi WebChat đang gửi tới kênh mô phỏng, không có nút thử lại" >}}
+
+**UNKNOWN trên #15.** Chọn **Tải lại trạng thái**. Cảnh báo vẫn ghi **WebChat (mô phỏng)**, đã sửa lỗi ghi nhầm Telegram trên #14. Tin gốc vẫn ở trạng thái `UNKNOWN`. Portal đã đồng bộ mà không gửi lại. Kết quả giao tin vẫn chưa xác định.
+
+{{< workshop-screenshot src="images/5-Workshop/5-4-1/11-unknown-ccd188e.png" alt="Portal #15 ghi đúng WebChat (mô phỏng) trong cảnh báo chưa xác nhận giao tin và hiển thị nút Tải lại trạng thái" >}}
+
+> Hai ảnh #15 được chụp ở phiên Portal riêng lúc 08:40:47 và 08:40:50 (UTC+7) ngày 19/12. Trình duyệt mô phỏng tab ẩn để tránh tự đánh dấu đã đọc. Phiên chụp ghi nhận 0 PATCH và 0 POST phản hồi. Số POST trong bảng kết quả lấy từ lượt Playwright trước đó.
 
 ## 5. Ghi kết quả và bàn giao
 
 Mỗi dòng dành cho kết quả AWS thật của bản đã triển khai. Ghi thời gian kèm múi giờ, phiên bản FE/BE, mã thử và sai lệch quan sát được. Tách kết quả theo kênh và từng bài con. Ghi riêng các bài bị chặn hoặc bỏ qua cùng lý do. Chỉ đánh dấu đạt khi có bằng chứng phù hợp.
+
+### Telegram sau E03 {#telegram-waf}
+
+Ngày 19/12/2026, sau [lượt E03 với hai rule](../../3-manual-deployment/5-frontend/#e03-query), nhóm kiểm tra hai chiều trên frontend #15 (`ccd188e`) bằng chat bot QA đang ở trạng thái `IN_PROGRESS`. Nhóm giữ nguyên người phụ trách. Hội thoại này đã có chủ nên lượt kiểm tra không bao phủ thao tác nhận ca mới của MF-02.
+
+| Bước | Kết quả trên AWS Sydney |
+| --- | --- |
+| Telegram vào Portal | Minh nhận `NEW_MESSAGE` qua WebSocket trên đúng hội thoại Telegram. Mã tin khớp lịch sử. |
+| Portal trả lời | Một POST phản hồi trả 200. Portal nhận `OUTBOUND_MESSAGE` với `SENT` và `deliveredVia=telegram`. Telegram Desktop hiển thị một phản hồi. |
+| Tải lại | Mở lại đúng hội thoại. Hai tin giữ mã gốc, trạng thái `RECEIVED` và `SENT`. Mỗi tin có một bong bóng. |
+
+Ghi riêng kết quả kiểm tra này. Mốc 17/17 vẫn thuộc R1812 trên #14.
+
+### Kiểm tra lại MF-11 trên frontend #15
+
+Ngày 19/12/2026, từ 08:37:44 đến 08:38:13 (UTC+7), Playwright `005e715` kiểm tra hai ca WebChat R3 trên bản `ccd188e` tại Sydney. Dùng một worker, không tự chạy lại. **2 PASS, 0 FAIL, 0 SKIPPED**. Ca đổi người phụ trách và MF-06 nằm ngoài phạm vi lượt này.
+
+| Bài | Thời lượng cả bài | POST phản hồi từ Portal A | Kết quả sau đồng bộ |
+| --- | ---: | ---: | --- |
+| MF-11 · SENDING | 15 739 ms | 0 | GET 200, giữ cùng mã tin, một bong bóng đang gửi. |
+| MF-11 · UNKNOWN | 11 017 ms | 0 | GET 200, giữ cùng mã tin, một bong bóng, cảnh báo đúng WebChat. |
+
+Thời lượng gồm đăng nhập và thao tác trình duyệt. Giữ riêng số liệu đo độ trễ REST và WebSocket ở [mục 5.4.4](../4-performance-demo-video/).
 
 ### R1812 trên frontend #14
 
@@ -302,7 +334,7 @@ Simulator bật lúc 20:55:56, luôn yêu cầu xác thực và tắt lúc 21:00
 | MF-11 · UNKNOWN | 23:46:05 | 11 777 ms | 0 | Tải lại trạng thái, không gửi trùng. MF-11 đạt 3/3. |
 | MF-06 · FAILED | 23:57:21 | 14 766 ms | 1 | Cùng mã tin chuyển sang SENT. MF-06 đạt 1/1. |
 
-Ảnh của ba ca QA R3 được chụp trong các phiên chỉ đọc riêng. Số POST lấy từ kiểm tra của Playwright. Thời lượng cả bài bao gồm đăng nhập và thao tác giao diện. Dùng lượt R1810 cho [độ trễ tại mục 5.4.4](../4-performance-demo-video/). GAP C vẫn cần minh chứng thứ tự ghi trên AWS.
+Ảnh của ba ca QA R3 trên #14 được chụp trong các phiên chỉ đọc riêng. Số POST lấy từ kiểm tra của Playwright. Thời lượng cả bài bao gồm đăng nhập và thao tác giao diện. Dùng lượt R1810 cho [độ trễ tại mục 5.4.4](../4-performance-demo-video/). GAP C vẫn cần minh chứng thứ tự ghi trên AWS.
 
 ### Kết quả trước đó trên frontend #11
 

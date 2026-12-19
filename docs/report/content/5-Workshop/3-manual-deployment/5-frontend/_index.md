@@ -1,11 +1,12 @@
 ---
 title: "Frontend UI"
-date: 2026-12-18
+date: 2026-12-19
 weight: 5
 chapter: false
 pre: " <b> 5.3.5 </b> "
 draft: true
 params:
+  screenshot_revision: "c2779d104ab3"
   owner: "Nhật Anh"
   contributors: ["Duy"]
   report_section: "5.3.5"
@@ -15,7 +16,9 @@ params:
 
 Run **Agent Portal** and **Customer Simulator** locally, configure Amazon Cognito sign-in, then build the frontend for Sydney (`ap-southeast-2`). Telegram is the only live channel. Shopee, Zalo and WebChat carry the **Mô phỏng** (simulated) badge even when AWS processes their messages.
 
-> **Release on 18 December 2026.** CloudFront serves [frontend #14](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/14) at `7c272ab`. Retain #11 (`976d013`) for rollback. The build and Network screenshots, account switch and two-way messaging checks below were recorded on #11 before the switch.
+> **Release on 19 December 2026.** CloudFront serves [frontend #15](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/15) (`ccd188e`). Keep #14 (`7c272ab`) for rollback. [PR #16](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/16) (`005e715`) only updates the AWS tests used to recheck MF-11.
+>
+> The build and Network screenshots, account switch and two-way messaging checks on #11 remain for reference. The E01–E05 table records the checks on #14.
 
 ## 1. Choose how to run the app
 
@@ -50,7 +53,7 @@ npx playwright install chromium
 npm run test:e2e -- --workers=1 --reporter=list
 ```
 
-The [local suite](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e/README.md) contains 23 tests on the PR #11 source tree. The mock suite includes 21 tests covering MF-01 through MF-11 and two [performance tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/e2e/performance.spec.js). The new tests check exports from two tabs, p50/p95 calculations, HTTP 409 handling and clipboard failure.
+All 34 [local Playwright tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/ccd188e65f01f2bfce17842be4352dd06643ae3c/e2e/README.md) passed on #15. These include two [performance tests](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/ccd188e65f01f2bfce17842be4352dd06643ae3c/e2e/performance.spec.js) that check exports from two tabs, p50/p95 calculations, HTTP 409 handling and clipboard failures using mock data.
 
 To rehearse the AWS acceptance procedure locally, run this separate command after the first suite finishes.
 
@@ -58,7 +61,7 @@ To rehearse the AWS acceptance procedure locally, run this separate command afte
 npm run test:e2e:aws:local
 ```
 
-This command checks the safety controls and then runs 17 tests with simulated data. Both suites start Vite on `127.0.0.1:5189` and block external requests. They require no AWS credentials. Keep the `:local` suffix for rehearsal because `npm run test:e2e:aws` can write live data.
+This command runs 9 safety checks followed by 17 tests with simulated data. Both suites start Vite on `127.0.0.1:5189` and block external requests. They require no AWS credentials. Keep the `:local` suffix for rehearsal because `npm run test:e2e:aws` can write live data.
 
 ## 3. Configure Sydney and sign in
 
@@ -88,7 +91,7 @@ When the team authorizes access to the live AWS environment, run `npm run dev:aw
 
 ## 4. Build and hand off the frontend
 
-Use a clean source directory. Keep previous build copies outside it so Tailwind cannot pick them up and change the CSS. On your workstation, keep the public IDs and URLs from Step 3 in `.env.local` and create `.env.production.local` alongside it. Check for `VITE_*` shell variables that could override the files. Set these two production flags.
+To reproduce #15, use a clean source directory at [`ccd188e`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/commit/ccd188e65f01f2bfce17842be4352dd06643ae3c). Keep previous build copies outside it so Tailwind cannot pick them up and change the CSS. The team built #15 from a Git archive with the 9 public inputs in the manifest, without loading `.env.local`. To practice with environment files, keep the public IDs and URLs from Step 3 in `.env.local` and create `.env.production.local` alongside it. Check for `VITE_*` shell variables that could override the files. Set these two production flags.
 
 ```dotenv
 VITE_USE_MOCK=false
@@ -109,7 +112,7 @@ The `prebuild` hook runs `scripts/check-env.mjs`. It checks mock mode, required 
 
 {{< workshop-screenshot src="images/5-Workshop/5-3-5/02-production-build-check-env.png" alt="Terminal for 976d013 showing the Simulator route warning, check-env OK, Vite output and 13 of 13 dist files matching the manifest" >}}
 
-**If bundle names differ from the manifest**, check empty variables too. When the team omitted `VITE_AUTH_HEADER_PREFIX=`, several JavaScript filenames changed even though `check-env` passed. Keep the empty assignment in the environment file and use the release’s exact set of variables. PR #11 used the default agent list with no additional `VITE_AGENT_LIST` setting.
+**If bundle names differ from the manifest**, check empty variables too. When the team omitted `VITE_AUTH_HEADER_PREFIX=`, several JavaScript filenames changed even though `check-env` passed. Keep the empty assignment in the environment file and use the release’s exact set of variables. PR #15 used the default agent list with no additional `VITE_AGENT_LIST` setting.
 
 ### Identify the release and rollback packages
 
@@ -117,26 +120,57 @@ Zip the **contents** of `dist/` with `index.html` at the archive root and 12 fil
 
 | Purpose | Web archive | Manifest | ZIP SHA-256 | HTML SHA-256 |
 | --- | --- | --- | --- | --- |
-| Released #14 | `frontend-7c272ab.zip` | `build-manifest.json` | `ea63ee189b09` | `3571f4936bc7` |
-| Rollback #11 | `rollback-976d013.zip` | `rollback-manifest.json` | `bd057c91c61f` | `d80c8a90c3d8` |
+| Released #15 | `frontend-ccd188e.zip` | `build-manifest.json` | `8ee06e053ab4` | `c21669e53ce5` |
+| Rollback #14 | `rollback-7c272ab.zip` | `rollback-manifest.json` | `ea63ee189b09` | `3571f4936bc7` |
 
-The table shows the first 12 characters of each digest to identify the 18 December packages. Verify the full SHA-256 values in the manifest for your build. If you have the `HN19-main-7c272ab` handoff, run these commands with Python 3.10 or later from the directory containing `verify.py`. Both commands read local files only.
+The table shows the first 12 characters of each digest to identify the 19 December packages. Verify the full SHA-256 values in the manifest for your build. If you have the `HN19-main-ccd188e` handoff, run these commands with Python 3.10 or later from the directory containing `verify.py`. Both commands read local files only.
 
 ```bash
 python verify.py candidate
 python verify.py baseline
 ```
 
-Release #14 passed 102/102 unit tests. Two clean builds produced identical web archives. Before switching releases, verify all 13 files of #11 on S3 and keep a private backup with object metadata. The web ZIP contains only static files.
+Release #15 passed 102/102 unit tests. All 13 files matched in size and SHA-256 across two clean builds. Before switching, the team verified all 13 files of #14 on S3 and saved a separate backup with object metadata. The rollback ZIP contains only static files.
 
 ### Coordinate the switch with the CloudFront owner
 
 1. Before the approved release window, save the S3 object versions or backups, including `Content-Type`, `Cache-Control` and encryption settings. Verify that the rollback package still matches the live site. Stop and establish a new baseline if they differ. Save drafts, pause writes and close old tabs.
-2. Retain the previous assets. For #14, upload the 7 new filenames and verify all 12 assets, including the 5 shared with #11. Use `application/javascript` for JS and `text/css` for CSS. Set `public,max-age=31536000,immutable` for hashed assets. Check metadata on shared objects as well.
+2. Retain the previous assets. For #15, upload the 7 new filenames and verify all 12 assets, including the 5 shared with #14. Use `application/javascript` for JS and `text/css` for CSS. Set `public,max-age=31536000,immutable` for hashed assets. Check metadata on shared objects as well.
 3. Confirm that API Handler, Normalizer and Outbound all handle `version`. Upload `index.html` **last**, with `text/html; charset=utf-8` and `no-cache,max-age=0,must-revalidate`. In [CloudFront](../6-s3-cloudfront-waf/), invalidate `/` and `/index.html`. Include the shared asset path if its headers need refreshing. Wait for **Completed**, then start a fresh session.
-4. If a critical regression occurs, stop write tests and agree on rollback. Verify the 12 assets from #11. Restore its HTML last with the original metadata, invalidate the HTML paths and verify against `rollback-manifest.json`. Release #11 may display replies out of order when device clocks differ. A frontend rollback leaves stored data intact. Build the CDK version separately from the test environment outputs.
+4. If a critical regression occurs, stop write tests and agree on rollback. Verify the 12 assets from #14, restore its `index.html` last with the saved metadata, invalidate the HTML paths and check `rollback-manifest.json`. On #14 the WebChat `UNKNOWN` warning can name Telegram in error. A frontend rollback leaves stored data intact. Build the CDK version separately from the test environment outputs.
 
 ## 5. Verify the CloudFront deployment
+
+### Release #15 on 19 December 2026
+
+From `HN19-main-ccd188e`, run `python verify.py baseline --live` while #14 is still served or after restoring it. Run `python verify.py candidate --live` after switching to #15. Verify HTTP 200, MIME types, byte counts, SHA-256 after decompression and cache headers. Stop write tests on any mismatch.
+
+At 07:57 (UTC+7), after CloudFront completed invalidation for `/` and `/index.html`, `SGN50-P4` and `SYD3-P3` each passed **28/28** checks. Each location served `/`, `/index.html` and 12 assets with both `identity` and `gzip` requested. All cache headers matched. S3 retained all 12 assets from #14.
+
+Chromium loaded the sign-in page in a new session and again on reload with no JavaScript errors. The team then checked [two MF-11 WebChat states](../../4-testing-demo/1-message-flow/) on #15.
+
+### E03 on #15 {#e03-query}
+
+On 19 December the team used [`SizeRestrictions_QUERYSTRING`](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-baseline.html) to check WAF before and after removing the custom Telegram rule. This rule in `AWSManagedRulesCommonRuleSet` blocks query strings longer than 2,048 bytes.
+
+During an approved test window, send two GET requests to `/index.html` through CloudFront. Keep the same `User-Agent` and `Accept-Encoding: identity`. Use `e03=` followed by 8 or 2,045 ASCII `a` characters. The queries total 12 and 2,049 bytes respectively, excluding the `?`. Compare the HTTP results with [CloudWatch](https://docs.aws.amazon.com/waf/latest/developerguide/waf-metrics.html) in `us-east-1`. Select `AWS/WAFV2`, `BlockedRequests` and Sum over 60 seconds.
+
+| Time on 19 December 2026 (UTC+7) | Web ACL | CloudFront edge | Short / long GET | Blocks by this rule |
+| --- | --- | --- | --- | --- |
+| 09:26 | 3 rules | `SYD3-P3` | 200 / 403 | 1 |
+| 09:30 | 2 rules | `SGN50-P4` | 200 / 403 | 1 |
+
+**Both images show the 09:26 check before removal.** The HTML SHA-256 starts with `c21669e53ce5`, matching the #15 manifest. The four bars at 02:26 UTC describe one blocked request at the ACL, group, rule and label levels. Do not add them together.
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/06-e03-query-http.png" alt="CloudShell in Sydney shows HTTP 200 for a 12-byte query and HTTP 403 for a 2,049-byte query" >}}
+
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/07-e03-query-cloudwatch.png" alt="CloudWatch at 02:26 UTC shows one block across the ACL, group, rule and SizeRestrictions_QueryString label" >}}
+
+**09:30 check after removal.** CloudWatch recorded one block under the same rule and the `SizeRestrictions_QueryString` label at 02:30 UTC. The team verified these values during the session without a separate screenshot. The web ACL retained the limit of 1,000 requests per IP over 300 seconds and the Core rule set. With `NoUserAgent_HEADER` still on Count, a missing User-Agent alone no longer warrants expecting HTTP 403. See the [Telegram check](../../4-testing-demo/1-message-flow/#telegram-waf).
+
+The CloudFront console enabled the Free option. The distribution stayed on pay-as-you-go. Runtime behaviour and savings under Free remain unverified.
+
+### Earlier checks
 
 On 17 December 2026 at about 20:17 (UTC+7), the team checked `/`, `/index.html` and 12 assets at `SGN50-P4`. All 14 URLs matched **#7** in two uncompressed runs and one run requesting gzip. This observation applies only to that edge location and time. The `/prod/*` behavior used `Managed-CachingDisabled` and `Default (*)` used `Managed-CachingOptimized`.
 
@@ -146,11 +180,9 @@ On 17 December 2026 at about 20:17 (UTC+7), the team checked `/`, `/index.html` 
 
 **Post-test check for R1809.** CloudFront continued to serve #11. The team used the test suite at `d81e307` (PR #13) to check a 51-message history and the #11 metrics panel to measure [20 simulated WebChat messages](../../4-testing-demo/4-performance-demo-video/). At 14:56:41 (UTC+7), the team confirmed that Ingest was back to `ALLOW_SIMULATOR=false` with `REQUIRE_SIMULATOR_AUTH=true` throughout. Keep `VITE_SIMULATOR_WEBHOOK_AUTH=true` in the build. This flag tells the browser to authenticate Simulator requests. Ingest controls whether it accepts them.
 
-**Switch to #14 on 18 December 2026.** From `HN19-main-7c272ab`, run `python verify.py baseline --live` before the switch or after restoring #11. Run `python verify.py candidate --live` after releasing #14. Verify HTTP 200, MIME types, byte counts, SHA-256 after decompression and cache headers. Stop write tests on any mismatch.
+**Switch to #14 on 18 December 2026.** CloudFront completed invalidation of `/` and `/index.html` at 20:44 (UTC+7). Both `SGN50-P4` and `SYD3-P3` passed 28/28 checks (14 URLs × 2 modes) with no cache policy mismatches. S3 retained all 12 previous assets. Both an existing tab and a new browser session loaded the sign-in page. Open **Developer Tools → Network** before signing in to check API traffic.
 
-CloudFront completed invalidation of `/` and `/index.html` at 20:44 (UTC+7). Both `SGN50-P4` and `SYD3-P3` passed 28/28 checks (14 URLs × 2 modes) with no cache policy mismatches. S3 retained all 12 previous assets. Both an existing tab and a new browser session loaded the sign-in page. Open **Developer Tools → Network** before signing in to check API traffic.
-
-### E01–E05 on frontend #14
+### E01–E05 on #14 {#e01e05-on-frontend-14}
 
 On the evening of 18 December 2026 (UTC+7), the team repeated the checks after releasing #14. Simulator remained disabled. Build `7c272ab` passed all 28 static file checks at SGN50-P4.
 
@@ -164,7 +196,7 @@ On the evening of 18 December 2026 (UTC+7), the team repeated the checks after r
 
 {{< workshop-screenshot src="images/5-Workshop/5-3-5/04-e01-e03-powershell.png" alt="PowerShell checks S3, REST and CloudFront GET requests with and without a User-Agent at 14:11 UTC" >}}
 
-**Reading E03 on the current configuration.** Section 5.3.6 describes the initial setup. Here, `NoUserAgent_HEADER` counts and labels the request. The rule `block-no-user-agent-except-telegram-webhook` blocks labelled requests except POST to the exact path `/prod/webhook/telegram`. In CloudWatch, select Sum over one minute in `us-east-1`. At 14:11 UTC, the left axis shows one block and the right axis shows one count. Both metrics refer to the same check.
+**Reading E03 on #14.** Section 5.3.6 describes the initial setup. Here, `NoUserAgent_HEADER` counts and labels the request. The rule `block-no-user-agent-except-telegram-webhook` blocks labelled requests except POST to the exact path `/prod/webhook/telegram`. In CloudWatch, select Sum over one minute in `us-east-1`. At 14:11 UTC, the left axis shows one block and the right axis shows one count. Both metrics refer to the same check.
 
 {{< workshop-screenshot src="images/5-Workshop/5-3-5/05-e03-cloudwatch.png" alt="AWS WAF in CloudWatch shows one BlockedRequests event for the custom rule and one CountedRequests event for NoUserAgent_HEADER" >}}
 
