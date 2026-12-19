@@ -152,7 +152,7 @@ The Telegram webhook was restored at 19:48:37 with `pending_update_count = 0`. B
 
 {{< workshop-screenshot src="images/5-Workshop/5-4-3/annotated/en/543-dlq-03.png" alt="Restored webhook and empty queues" >}}
 
-[View the UTC event timeline](../../../../evidence/5-4-3-dlq-20261219.csv).
+[View the UTC event timeline](../../../evidence/5-4-3-dlq-20261219.csv).
 
 **Read each series separately.** In Graphed metrics, choose a one-minute period. Use Sum for sent and deleted counts and Maximum for visible, in-flight and delayed counts. Two series showing 1 at 09:57 UTC do not mean two messages were in the DLQ. The stacked height cannot tell you the retry count.
 
