@@ -1,0 +1,9 @@
+observedAtUTC,source,observation,expectedVersion,http,version,owner,status,unread,messages,bubbles
+2026-12-18T14:54:26Z,DynamoDB,before,,,absent,unassigned,OPEN,1,1,
+2026-12-18T14:54:58.038Z,Portal A REST,pre,,,0,unassigned,OPEN,1,1,
+2026-12-18T14:54:59.689Z,Portal A PATCH,claim,0,,,A,,,,
+2026-12-18T14:55:00.557Z,Portal A REST,result,,200,1,A,OPEN,1,,
+2026-12-18T14:55:00.577Z,Portal B WebSocket,peer_ws,,,1,A,OPEN,1,,
+2026-12-18T14:55:03.428Z,Portal A REST and UI,reloadA,,,1,A,OPEN,1,1,1
+2026-12-18T14:55:07.777Z,Portal B REST and UI,reloadB,,,1,A,OPEN,1,1,1
+2026-12-18T14:56:03Z,DynamoDB,after,,,1,assigned,OPEN,1,1,

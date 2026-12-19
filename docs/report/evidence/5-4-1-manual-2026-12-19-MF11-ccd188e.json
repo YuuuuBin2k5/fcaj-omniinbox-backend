@@ -1,0 +1,84 @@
+{
+  "environment": "manual-demo",
+  "region": "ap-southeast-2",
+  "frontend": "ccd188e65f01f2bfce17842be4352dd06643ae3c",
+  "suite": "005e715b912940b152e98f67d6fb0e9e7d4e47ce",
+  "source": "https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/flows.spec.js#L289-L330",
+  "scopeNote": "MF-11 WebChat R3 only. Excludes ownership change and MF-06. The 17/17 result remains on #14 (R1812).",
+  "playwright": {
+    "startedUTC": "2026-12-19T01:37:44.6349882Z",
+    "endedUTC": "2026-12-19T01:38:13.8185164Z",
+    "workers": 1,
+    "retries": 0,
+    "exitCode": 0,
+    "skipped": 0,
+    "results": [
+      {
+        "status": "SENDING",
+        "action": "Reload Portal and reopen conversation",
+        "result": "PASS",
+        "durationMs": 15739,
+        "replyPostPortalA": 0
+      },
+      {
+        "status": "UNKNOWN",
+        "action": "Refresh status",
+        "result": "PASS",
+        "durationMs": 11017,
+        "replyPostPortalA": 0
+      }
+    ],
+    "checks": "History GET 200 after refresh, same outbound messageId and state, channel webchat, one bubble and no retry button. UNKNOWN names WebChat, excludes Telegram. POST counts are browser assertions on /prod/messages/reply. Durations include sign-in and UI actions."
+  },
+  "capture": {
+    "source": "Separate live Portal capture, WebChat R3",
+    "viewport": "1680x1000",
+    "cases": [
+      {
+        "status": "SENDING",
+        "atUTC": "2026-12-19T01:40:47.803Z",
+        "rank": 3,
+        "channel": "WebChat",
+        "state": "OPEN",
+        "unreadCount": 1,
+        "version": 1,
+        "historyHTTP": [
+          200,
+          200
+        ],
+        "outboundMatchesOriginal": true,
+        "oneBubble": true,
+        "noRetry": true,
+        "correctChannel": true,
+        "refreshVisible": false,
+        "filename": "images/5-Workshop/5-4-1/11-sending-ccd188e.png",
+        "sha256": "3fdfee93ec396c57db5b10f5fc19d65334cf642861644d30d75cb40b3a73b62b"
+      },
+      {
+        "status": "UNKNOWN",
+        "atUTC": "2026-12-19T01:40:50.698Z",
+        "rank": 2,
+        "channel": "WebChat",
+        "state": "OPEN",
+        "unreadCount": 1,
+        "version": 1,
+        "historyHTTP": [
+          200,
+          200
+        ],
+        "outboundMatchesOriginal": true,
+        "oneBubble": true,
+        "noRetry": true,
+        "correctChannel": true,
+        "refreshVisible": true,
+        "filename": "images/5-Workshop/5-4-1/11-unknown-ccd188e.png",
+        "sha256": "2e42141756a5e51c2ef1f7ca017e2d151396a142ce749e767f8f315af54dd3ff"
+      }
+    ],
+    "replyPOST": 0,
+    "patch": 0,
+    "blockedWrites": 0,
+    "jsErrors": 0,
+    "note": "Separate Portal session with simulated hidden tab. Image paths are relative to static/. POST and PATCH totals here cover this capture only."
+  }
+}
