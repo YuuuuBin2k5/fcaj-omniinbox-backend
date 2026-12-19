@@ -13,7 +13,6 @@ params:
 
 <!-- Chủ trì: Vi. Phối hợp: Trung Nam, Hoài Nam, Duy.
 Đã cập nhật kết quả kiểm thử thực tế ngày 17/12/2026 của Duy (E01, E02, E04, E05 và WebSocket ticket) cùng E03 từ mục 5.3.6.
-Phần kiểm thử Cognito/phân công/rà soát bí mật còn lại do Vi, Hoài Nam và Trung Nam bổ sung.
 Ảnh: static/images/5-Workshop/5-4-2/ (tính từ docs/report).
 -->
 
@@ -35,7 +34,15 @@ Xác minh các lớp bảo mật biên và xác thực của OmniInbox trên mô
 | **WS-03 – Dùng lại ticket đã tiêu thụ** | Kết nối lần 2 bằng chính `<t1>` | Bị từ chối `401` (vé chỉ dùng 1 lần) | **Đạt:** `error: Unexpected server response: 401` | `5-4-2/05-websocket-ticket-valid-reuse-expired.png` |
 | **WS-04 – Ticket quá hạn 60 giây** | Lấy ticket mới `<t2>`, chờ 65 giây rồi kết nối `wss://.../prod?ticket=<t2>` | Bị từ chối `401` (kiểm tra hạn trong Lambda) | **Đạt:** `error: Unexpected server response: 401` | `5-4-2/05-websocket-ticket-valid-reuse-expired.png` |
 | **WH-01 – Telegram Webhook thiếu / sai secret** | `POST https://dm57eupshw0mv.cloudfront.net/prod/webhook/telegram` thiếu header và sai giá trị `X-Telegram-Bot-Api-Secret-Token` | Bị `omni-webhook-ingest` từ chối `403 Forbidden`, `application/json`, `Cache-Control: no-store` | **Đạt (18/12/2026):** Cả hai trường hợp trả `HTTP/2 403`, `content-type: application/json`, `cache-control: no-store`, body `{"ok":false,"error":"Forbidden"}` | `5-4-2/06-telegram-webhook-invalid-secret-403.png` |
-| **Cognito / Phân công / Rà soát secret** | TODO (Vi, Hoài Nam, Trung Nam bổ sung) | TODO | Chưa bổ sung | TODO |
+| **CloudWatch Logs** | Rà soát 5 Log Group Lambda, 2 Access Log và 2 Execution Log của API Gateway tại Sydney. | Log không chứa giá trị xác thực hoặc toàn bộ event. | Không có sự kiện nào trong 32.294 sự kiện khớp với các mẫu đã kiểm tra. | [Thống kê theo Log Group](../../../../evidence/5-4-2-cloudwatch-2026-12-19.csv) |
+
+**Quyền nhận ca và gửi phản hồi.** Sau khi đăng nhập, hai nhân viên có thể cùng thao tác trên một hội thoại. Xem [MF-05](../1-message-flow/#mf-05-hai-nhân-viên-cùng-nhận-ca) ở mục 5.4.1 để đối chiếu hai yêu cầu nhận ca đồng thời và [MF-11](../1-message-flow/#mf-11-kết-quả-gửi-chưa-xác-định) để kiểm tra cách Portal xử lý bản nháp khi hội thoại đổi người phụ trách.
+
+**Phạm vi rà soát log.** Từ 16:10:39 ngày 12/12 đến trước 16:10:39 ngày 19/12/2026 (UTC+7), 9 Log Group ghi nhận 9.236 sự kiện Lambda, 2.623 sự kiện Access Log và 20.435 sự kiện Execution Log. Các mẫu tìm kiếm bao gồm JWT, token, secret, ticket, khóa truy cập, cấu trúc event đầy đủ và nội dung yêu cầu hoặc phản hồi.
+
+Tại thời điểm kiểm tra, cả hai API ở stage `prod` đều tắt Data tracing. API Handler, WebSocket Handler và Outbound Sender chỉ có log do Lambda tự sinh trong khoảng đo. Kết quả chỉ áp dụng cho các sự kiện còn lưu và các mẫu đã dùng.
+
+**Thời hạn lưu.** Tám Log Group lưu log trong 7 ngày, bao gồm Access Log của WebSocket. Riêng Execution Log của WebSocket chưa đặt thời hạn xóa tự động.
 
 ## Minh chứng và kết luận
 

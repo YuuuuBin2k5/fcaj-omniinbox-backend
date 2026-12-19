@@ -13,7 +13,6 @@ params:
 
 <!-- Owner: Vi. Contributors: Trung Nam, Hoài Nam, Duy.
 Updated with Duy's verified test results from 17 December 2026 (E01, E02, E04, E05, and WebSocket ticket tests) alongside E03 from section 5.3.6.
-Remaining Cognito/assignment/secret-audit tests to be added by Vi, Hoài Nam, and Trung Nam.
 Images: static/images/5-Workshop/5-4-2/ (relative to docs/report).
 -->
 
@@ -35,7 +34,15 @@ Verify edge security and authentication controls for OmniInbox in the `manual-de
 | **WS-03 – Reused ticket rejection** | Connect a second time using the same `<t1>` | Rejected with `401` (one-time ticket) | **Pass:** `error: Unexpected server response: 401` | `5-4-2/05-websocket-ticket-valid-reuse-expired.png` |
 | **WS-04 – Expired ticket (>60s)** | Request a fresh `<t2>`, wait 65 seconds, then connect to `wss://.../prod?ticket=<t2>` | Rejected with `401` (Lambda expiry check) | **Pass:** `error: Unexpected server response: 401` | `5-4-2/05-websocket-ticket-valid-reuse-expired.png` |
 | **WH-01 – Telegram Webhook missing / wrong secret** | `POST https://dm57eupshw0mv.cloudfront.net/prod/webhook/telegram` without and with an invalid `X-Telegram-Bot-Api-Secret-Token` header | Rejected by `omni-webhook-ingest` with `403 Forbidden`, `application/json`, `Cache-Control: no-store` | **Pass (18 Dec 2026):** Both cases returned `HTTP/2 403`, `content-type: application/json`, `cache-control: no-store`, body `{"ok":false,"error":"Forbidden"}` | `5-4-2/06-telegram-webhook-invalid-secret-403.png` |
-| **Cognito / Assignment / Secret audit** | TODO (to be added by Vi, Hoài Nam, Trung Nam) | TODO | Pending | TODO |
+| **CloudWatch Logs** | Review five Lambda log groups, two API Gateway access log groups and two execution log groups in Sydney. | Logs should exclude credential values and full events. | None of the 32,294 events matched the patterns tested. | [Counts by log group](../../../evidence/5-4-2-cloudwatch-2026-12-19.csv) |
+
+**Claiming conversations and sending replies.** Two signed-in agents can act on the same conversation. See [MF-05](../1-message-flow/#mf-05-two-agents-claim-one-conversation) in section 5.4.1 for concurrent claims and [MF-11](../1-message-flow/#mf-11-pending-sends) for how the Portal handles a draft when ownership changes.
+
+**Log review scope.** From 16:10:39 on 12 December up to but excluding 16:10:39 on 19 December 2026 (UTC+7), the nine log groups recorded 9,236 Lambda events, 2,623 access log events and 20,435 execution log events. The search covered patterns for JWTs, tokens, secrets, tickets, access keys, full event structures and request or response bodies.
+
+Data tracing was off on both `prod` stages at review time. The API Handler, WebSocket Handler and Outbound Sender groups contained only Lambda runtime logs during this period. The findings apply only to retained events and the patterns checked.
+
+**Retention.** Eight log groups had seven-day retention, including the WebSocket access log group. The WebSocket execution log group had no expiry.
 
 ## Evidence and conclusion
 
