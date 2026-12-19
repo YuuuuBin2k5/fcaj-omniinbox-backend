@@ -1,0 +1,14 @@
+time_utc,actor,operation,result,version,unread_count,attempt,consistent_read
+2026-12-19T02:57:47.021Z,NORMALIZER,GetCommand,OK,,,,True
+2026-12-19T02:57:47.060Z,NORMALIZER,TransactWriteCommand,OK,,,,
+2026-12-19T02:57:47.066Z,NORMALIZER,GetCommand,OK,1,1,,True
+2026-12-19T02:57:47.076Z,OUTBOUND,GetCommand,OK,1,1,,True
+2026-12-19T02:57:47.082Z,OUTBOUND,UpdateCommand,OK,2,1,,
+2026-12-19T02:57:47.089Z,OUTBOUND,PutCommand,OK,,,,
+2026-12-19T02:57:47.096Z,NORMALIZER,GetCommand,OK,2,1,,True
+2026-12-19T02:57:47.123Z,NORMALIZER,TransactWriteCommand,OK,,,,
+2026-12-19T02:57:47.127Z,NORMALIZER,GetCommand,OK,3,2,,True
+2026-12-19T02:57:47.153Z,OUTBOUND,TransactWriteCommand,TransactionCanceledException / ConditionalCheckFailed,,,1,
+2026-12-19T02:57:47.160Z,OUTBOUND,GetCommand,OK,3,2,,True
+2026-12-19T02:57:47.182Z,OUTBOUND,TransactWriteCommand,OK,,,2,
+2026-12-19T02:57:47.183Z,OUTBOUND,HTTP_RESPONSE,200,4,2,,

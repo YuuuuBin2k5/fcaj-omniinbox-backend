@@ -15,7 +15,7 @@ Follow a message from the sender to the WebSocket event in Portal, reload its hi
 
 ## 1. AWS test results
 
-On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (`7c272ab`) through CloudFront. The 17 Playwright tests recorded **17 PASS, 0 FAIL and 0 BLOCKED**. Performance measurements and security checks are reported separately.
+On 18 December 2026, the R1812 suite passed **17/17 Playwright tests** on frontend #14 (`7c272ab`) through CloudFront. The suite covers 11 message flow scenarios, MF-01 through MF-11. Performance and security checks are evaluated separately.
 
 | Section | Expected outcome | Observed result |
 | --- | --- | --- |
@@ -58,7 +58,11 @@ On 18 December 2026, the team ran the R1812 message flow suite on frontend #14 (
 
 **Lesson learned.** Reload the conversation and check message count, order and delivery status separately. A test that only checks for two messages and a `SENT` reply would miss this regression.
 
-## 4. Remaining checks
+## 4. What the results establish
 
-- **MF-10 · GAP C (PARTIAL).** The UI test passed. The 18 December DynamoDB read showed two inbound messages, one outbound message, `version=4` and `unreadCount=1`. The two reported processing timestamps were 627 ms apart, but no direct correlation key links both executions to the same conversation. The history screenshot and final state cannot establish whether the inbound write occurred between the Outbound read and write. Hoài Nam and Duy are investigating separately from MF-06.
-- **Handoff.** Complete the Cognito, assignment and sensitive data review evidence in section 5.4.2. Add the DLQ Alarm email in section 5.4.3 and the final demo video link in section 5.4.4.
+- **MF-10 in the Portal, 18 December.** After synchronization, the history showed two inbound messages and one outbound message. The conversation had `version=4` and `unreadCount=1`. This run verified the displayed history. The two processing timestamps, 627 ms apart, were insufficient to establish the backend write order.
+- **GAP C on DynamoDB, 19 December — Passed.** In a separate WebChat conversation in Sydney, the test harness disabled WebSocket broadcasts and injected a second inbound message after Outbound read version 2 and reserved the reply as `SENDING`. Normalizer stored the new message, bringing the conversation to version 3 with two unread messages. DynamoDB rejected the first Outbound transaction because the version condition no longer held. Outbound read the conversation again and committed on the second attempt.
+
+  The conversation moved to `IN_PROGRESS` at `version=4`, retaining `unreadCount=2` and the preview of the second inbound message. History contained two inbound messages and exactly one outbound message marked `SENT`. Both idempotency records were `DONE`. [View the transaction timeline in UTC](../../evidence/5-4-gap-c-sydney-2026-12-19.csv). This isolated check is separate from the 17 Playwright tests in R1812.
+- **Email notifications.** Both emails on 14 December match the Normalizer Alarm history. The DLQ Alarm was created on 17 December, after both tests. These emails only verify Normalizer failure notifications.
+- **Authentication and authorization.** [Section 5.4.2](2-auth-access-security/) reports each security check separately. The 17 message flow tests alone cannot establish complete coverage of Cognito configuration, assignment permissions or sensitive data in logs.
