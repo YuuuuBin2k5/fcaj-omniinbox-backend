@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 3
 chapter: false
 pre: " <b> 5.3.3 </b> "
-draft: true
+draft: false
 params:
   owner: "Hoài Nam"
   contributors: ["Vi"]
@@ -26,7 +26,7 @@ node --test diagnostics/hn19-reproduction.test.mjs
 npm run package:core
 ```
 
-**Kiểm tra trước khi tải lên.** Chỉ dùng năm tệp `dist/core/<tên-hàm>.zip` vừa tạo. Mở từng ZIP và kiểm tra `index.mjs`, `package.json`, `package-lock.json` ở gốc cùng `node_modules/@aws-sdk/`. Ingest, API và Outbound phải có thêm `origin-guard.mjs` ở gốc. `scripts/verify-lambdas.mjs` lần theo tệp chuyển tiếp trong thư mục hàm đến `shared/security/origin-guard.mjs`. `scripts/package-lambdas.mjs` đóng gói phần triển khai thật. Dừng nếu ZIP chỉ có entry point, còn tham chiếu `../../shared/`, chứa `.env` hoặc thiếu SDK. Không tải thẳng thư mục hàm lên.
+**Kiểm tra trước khi tải lên.** Chỉ dùng năm tệp `dist/core/<tên-hàm>.zip` vừa tạo. Mở từng ZIP và kiểm tra `index.mjs`, `package.json`, `package-lock.json` ở gốc cùng `node_modules/@aws-sdk/`. Ingest, API và Outbound phải có thêm `origin-guard.mjs` ở gốc. `scripts/verify-lambdas.mjs` lần theo tệp chuyển tiếp trong thư mục hàm đến `shared/security/origin-guard.mjs`. `scripts/package-lambdas.mjs` đóng gói phần triển khai thật. Dừng nếu ZIP chỉ có entry point, còn tham chiếu `../../shared/`, chứa `.env` hoặc thiếu SDK. Không tải thẳng thư mục hàm lên. Cảnh báo `PENDING` cho `omni-ai-suggester` chỉ áp dụng cho chức năng AI tùy chọn. Không triển khai hàm đó trong bài này.
 
 Để đối chiếu với `CodeSha256` của Lambda, chạy lệnh sau cho từng tên ZIP trong bảng. So sánh chuỗi Base64 của đúng tệp đã tải lên. Ảnh minh họa là lần kiểm tra lịch sử của hai hàm.
 
@@ -40,15 +40,15 @@ node -e "const fs=require('node:fs'),c=require('node:crypto');console.log(c.crea
 
 ## 2. Tạo hàm và gán quyền
 
-Trong **Lambda → Create function → Author from scratch**, dùng Node.js 22.x, arm64 và role riêng từng hàm. Chọn **Upload from → .zip file**, đặt handler `index.handler`, bộ nhớ 256 MB, timeout theo bảng. Trong CloudWatch Logs đặt retention 7 ngày cho từng nhóm `/aws/lambda/<function>`.
+Tạo đủ năm hàm trước bước 4. Phương thức `POST /messages/reply` cần Outbound ngay khi tạo tích hợp. Bước 5.3.4 sẽ cấu hình kết nối WebSocket cho các hàm đã tạo. Trong **Lambda → Create function → Author from scratch**, dùng Node.js 22.x, arm64 và role riêng từng hàm. Chọn **Upload from → .zip file**, đặt handler `index.handler`, bộ nhớ 256 MB, timeout theo bảng. Trong CloudWatch Logs đặt retention 7 ngày cho từng nhóm `/aws/lambda/<function>`.
 
-| Lambda | Phụ trách | Giây |
+| Lambda | Cấu hình tích hợp | Giây |
 |---|---|---|
-| omni-webhook-ingest | Hoài Nam | 5 |
-| omni-message-normalizer | Hoài Nam | 5 |
-| omni-api-handler | Hoài Nam | 10 |
-| omni-outbound-sender | Duy | 15 |
-| omni-ws-handler | Duy | 10 |
+| omni-webhook-ingest | 5.3.3 | 5 |
+| omni-message-normalizer | 5.3.3 | 5 |
+| omni-api-handler | 5.3.3 | 10 |
+| omni-outbound-sender | 5.3.4 | 15 |
+| omni-ws-handler | 5.3.4 | 10 |
 
 - **omni-webhook-ingest** — `omni-ingest-role` · Xác thực và gửi SQS
 - **omni-message-normalizer** — `omni-normalizer-role` · Chuẩn hóa và ghi giao dịch
@@ -56,7 +56,7 @@ Trong **Lambda → Create function → Author from scratch**, dùng Node.js 22.x
 - **omni-outbound-sender** — `omni-outbound-role` · Gửi phản hồi
 - **omni-ws-handler** — `omni-ws-role` · Quản lý kết nối
 
-Trong **Change default execution role → Use an existing role**, chọn role ghi cạnh tên hàm. Nếu Outbound và WS đã có trong lab, kiểm tra lại cấu hình khi đến [5.3.4](../4-telegram-websocket/). Tạo nhóm log còn thiếu. Kiểm tra từng hàm đạt Active và lần cập nhật gần nhất là Successful.
+Chọn **Change default execution role → Use an existing role** và gán role tương ứng cho từng hàm. Nếu hàm đã tồn tại, đối chiếu cấu hình trước khi cập nhật. Tạo các nhóm log còn thiếu theo [5.3.7](../7-monitoring-cloudtrail/). Kiểm tra từng hàm đạt Active và lần cập nhật gần nhất là Successful.
 
 Trong **Configuration → Environment variables**, đặt các biến sau trên từng hàm. Chỉ lưu tên tham số bí mật.
 
@@ -64,14 +64,14 @@ Trong **Configuration → Environment variables**, đặt các biến sau trên 
 - Normalizer và API dùng `CONVERSATIONS_TABLE`, `MESSAGES_TABLE`, `IDEMPOTENCY_TABLE`, `WS_CONNECTIONS_TABLE`. Normalizer đặt `ENABLE_FAULT_INJECTION=false`. Cấp quyền đọc/ghi đúng bảng theo thao tác GetItem, PutItem, UpdateItem, DeleteItem và Query, kể cả quyền trên GSI cho API. Giao dịch cần quyền trên từng thao tác thành phần.
 - Outbound dùng `CONVERSATIONS_TABLE`, `MESSAGES_TABLE`, `WS_CONNECTIONS_TABLE` và `TELEGRAM_TOKEN_SSM_PATH`. WS dùng `IDEMPOTENCY_TABLE` và `WS_CONNECTIONS_TABLE`. Đặt từng biến bảng theo đúng tên tương ứng ở 5.3.2.
 - Sau 5.3.4, đặt `WS_ENDPOINT` cho Normalizer, API và Outbound bằng URL quản lý HTTPS có stage. Giới hạn `execute-api:ManageConnections` vào @connections của stage. Không dùng URL wss của trình duyệt ở đây.
-- Ingest, API và Outbound dùng `ALLOWED_ORIGIN` là origin HTTPS giao diện không có dấu / cuối, `ORIGIN_VERIFY_PARAM` trỏ tới tham số riêng. Cấp `ssm:GetParameter` theo đúng ARN, quyền giải mã nếu cần và quyền tạo luồng, ghi log theo hàm.
+- Ingest, API và Outbound dùng `ALLOWED_ORIGIN` là origin HTTPS giao diện không có dấu / cuối, `ORIGIN_VERIFY_PARAM` trỏ tới tham số riêng. Cấp `ssm:GetParameter` theo đúng ARN, quyền giải mã nếu cần và quyền tạo luồng, ghi log theo hàm. Nếu chưa có domain, hoàn tất thiết lập `ALLOWED_ORIGIN` ngay trước bước 5. Giữ Simulator tắt và chưa đăng ký webhook.
 
 **Quyền DynamoDB theo role.** Dùng tiền tố dynamodb và giới hạn resource theo từng dòng. Cho phép Lambda assume role qua lambda.amazonaws.com.
 
 - **Normalizer** — OmniIdempotency (GetItem, PutItem, UpdateItem). OmniConversations (GetItem, UpdateItem). OmniMessages (GetItem, PutItem). OmniWSConnections (DeleteItem, Scan).
 - **API** — OmniConversations (GetItem, Query, UpdateItem). gsi-all-by-time (Query). OmniMessages (Query). OmniIdempotency (PutItem). OmniWSConnections (DeleteItem, Scan).
 - **Outbound** — OmniConversations (GetItem, UpdateItem). OmniMessages (GetItem, PutItem, UpdateItem). OmniWSConnections (DeleteItem, Scan).
-- **WS** — OmniIdempotency (DeleteItem), OmniWSConnections (PutItem, DeleteItem).
+- **WS** — OmniIdempotency (DeleteItem), OmniWSConnections (PutItem, DeleteItem). Bản thủ công dùng tích hợp `$connect` để kiểm tra và tiêu thụ vé. Chỉ dùng cấu hình này với mã đã chỉ định ở bước 1.
 
 {{< workshop-screenshot src="images/5-Workshop/5-3-3/annotated/vi/533-02-normalizer-readback.png" alt="Kết quả GetFunctionConfiguration của Normalizer trong lần thiết lập ban đầu. Đối chiếu runtime, kiến trúc, handler, bộ nhớ, timeout và trạng thái." >}}
 
@@ -144,10 +144,10 @@ Webhook bên ngoài vẫn phải qua Origin Guard và Telegram cần thêm `x-te
 
 **3.** Chọn **Deploy API → New stage** và đặt tên `prod`. Đặt rate 20 yêu cầu/giây, burst 40, tắt cache và detailed metrics. Lưu hostname của Invoke URL, bỏ giao thức và phần `/prod` khi nhập Origin domain. Không trỏ Portal trực tiếp tới hostname này.
 
-**4.** Nếu vùng chưa có role ghi log, vào **API Gateway → Settings** để cấu hình ARN của `omni-apigw-cloudwatch-role` từ 5.3.1. Không ghi đè role dùng chung. Trong CloudWatch Logs tạo nhóm access log riêng, sao chép ARN. Tại **Stages → prod → Logs and tracing**, chọn Errors only, tắt Data tracing, bật Access logging, nhập ARN và dán mẫu JSON một dòng bên dưới. Giữ log 7 ngày. Đây là mẫu dành cho lab, không ghi body, token hoặc đường dẫn có ID thật.
+**4.** Nếu Region chưa có role ghi log, vào **API Gateway → Settings** để cấu hình ARN của `omni-apigw-cloudwatch-role` từ 5.3.1. Không ghi đè role dùng chung. Tạo hoặc dùng lại nhóm log `/aws/apigateway/omniinbox-rest-api-prod` và sao chép ARN. Tại **Stages → prod → Logs and tracing**, chọn **Errors and info logs**, tắt Data tracing và bật Access logging. Dùng ARN vừa sao chép và JSON bên dưới. Mục 5.3.7 kiểm tra lại cùng nhóm log. Giữ log 7 ngày. Mẫu lab không ghi body, token hoặc đường dẫn có ID thật.
 
 ```json
-{"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","method":"$context.httpMethod","resource":"$context.resourcePath","status":"$context.status","integrationStatus":"$context.integration.status","integrationLatency":"$context.integration.latency"}
+{"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","resourcePath":"$context.resourcePath","status":"$context.status","responseLatency":"$context.responseLatency","integrationLatency":"$context.integrationLatency","responseLength":"$context.responseLength"}
 ```
 
 Xem [biến access log của API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-variables-for-access-logging.html) và đối chiếu với [phần giám sát](../7-monitoring-cloudtrail/).

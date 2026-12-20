@@ -4,15 +4,13 @@ date: 2026-12-19
 weight: 1
 chapter: false
 pre: " <b> 5.4.1 </b> "
-draft: true
+draft: false
 params:
   screenshot_revision: "e4e9a52a60c4"
   owner: "Nhật Anh"
   contributors: ["Duy","Trung Nam"]
   report_section: "5.4.1"
 ---
-
-<!-- Owner: Nhật Anh. Contributors: Duy, Trung Nam. Keep this page in draft while the team reviews both languages and the evidence. -->
 
 Follow one test message from submission to the recipient's screen, then reload the page and check the stored history. **HTTP 200 with `QUEUED` only confirms that Ingest placed the request on the queue.** To verify delivery, match the WebSocket event with the message on screen and the saved history.
 
@@ -22,11 +20,11 @@ Follow one test message from submission to the recipient's screen, then reload t
 
 > **Release used for the 13 passing Sydney tests on 18 December 2026.** CloudFront served frontend PR #11 (`976d013`), matching the manifest across 14 URLs. On 17 December the team compared API Handler, Normalizer and Outbound code with [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8). The two reruns used the [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) test suite against the same application. The PR #12 pagination change was not deployed for this session.
 
-Before repeating the test, ask the deployment owner to match the SHA-256 of each deployed ZIP to its release package. Since the [packaging change in `7080dcf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/7080dcf398ca0571d50b906138bef4da1a5eedbf/docs/hn19-outbound-integration.md), API Handler, Ingest and Outbound share the Origin Guard source. Checking `index.mjs` alone can miss changes to `origin-guard.mjs`. Record the deployed revision of each function separately.
+Compare each Lambda’s `CodeSha256` with the Base64-encoded SHA-256 of its uploaded ZIP as shown in [5.3.3](../../3-manual-deployment/3-lambda-rest-api/). Record each function’s revision. For Ingest, API and Outbound, also check for `origin-guard.mjs` alongside `index.mjs`. Normalizer and WS do not package this helper.
 
 ### Rehearse before using AWS
 
-Install Chromium as described in [Section 5.3.5](../../3-manual-deployment/5-frontend/). Run the following commands one at a time from the frontend directory. The first opens the two mock MF-10 tests. The second rehearses the AWS suite locally, including safety checks and 17 Playwright tests. Both use simulated data.
+Use the frontend #16 tests (`005e715`). Install dependencies and Chromium as described in [section 5.3.5](../../3-manual-deployment/5-frontend/). The first command opens two MF-10 tests on the mock backend. The second runs nine safety checks and 17 Playwright tests with simulated data. Both commands run locally.
 
 ```bash
 npm run test:e2e -- --grep MF-10 --headed
@@ -37,8 +35,8 @@ If the Telegram webhook returns 403, record MF-01 and MF-02 as blocked. You can 
 
 ## 1. Prepare two independent sessions
 
-1. Verify the [frontend build on CloudFront](../../3-manual-deployment/5-frontend/), deployed Lambda versions and E01–E05 results with the deployment team. See the [CloudFront and WAF configuration](../../3-manual-deployment/6-s3-cloudfront-waf/). Use two separate browser profiles on the same machine. Sign in to Cognito with two test accounts, A and B. Open `#inbox` in A and `#simulator` in B. Use only the confirmed Telegram test bot and test chat.
-2. At handoff, Ingest had `ALLOW_SIMULATOR=false` and `REQUIRE_SIMULATOR_AUTH=true`. Only for tests that generate messages through Simulator, confirm the Cognito route `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. For those tests, record the original settings and coordinate with the Ingest owner to enable `ALLOW_SIMULATOR=true` only during the approved window. Telegram uses a separate `POST /prod/webhook/telegram` endpoint.
+1. Verify your [frontend build on CloudFront](../../3-manual-deployment/5-frontend/), Lambda versions and E01–E05 checks in the AWS Console. See the [CloudFront and WAF configuration](../../3-manual-deployment/6-s3-cloudfront-waf/). Use two separate browser profiles on the same machine. Sign in to Cognito with two test accounts, A and B. Open `#inbox` in A and `#simulator` in B. Use only your confirmed Telegram test bot and test chat.
+2. For tests that create messages through Simulator, first confirm the Cognito route `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` and `REQUIRE_SIMULATOR_AUTH=true`. Record the original Lambda `ALLOW_SIMULATOR` setting. In **Lambda → omni-webhook-ingest → Configuration → Environment variables**, enable `ALLOW_SIMULATOR=true` only for the approved test window, then restore the recorded value immediately afterward and verify it in the console. Telegram uses the separate `POST /prod/webhook/telegram` endpoint.
 3. Open **Developer Tools → Network** before connecting. Label each socket locally using the `clientType` from `POST /prod/ws-ticket` and its corresponding WebSocket connection. Portal can stay active in the background while Simulator is visible. Inspect **Messages** on the correct WebSocket. Never save the ticket or its URL.
 4. Use a distinct test marker for each run, such as `MF03-WEB-01`. Record the time, channel, session and consistent aliases for conversation and message IDs. If a message appears only after a history GET, record it as recovered through synchronization and leave real-time delivery unverified.
 
@@ -64,9 +62,9 @@ Keep one worker and the supplied reporter. Leave tracing, video, automatic scree
 
 ### Prepare the test data
 
-For tests that require existing WebChat data, select separate QA conversations on the first page of 50. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md). Leave existing conversations unchanged when preparing test states.
+For tests that require existing WebChat data, select separate QA conversations on the first page of 50. Use a `customerId` matching `^qa[a-z0-9_-]{6,38}$` and the display name `QA <customerId>`. Review the [case prerequisites](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md). Leave existing conversations unchanged. The fixture preparation and `Run-One.ps1` used for the team's R1812 run are not included in the workshop files; without that reviewed toolkit and its prepared data, treat `FAILED`, `SENDING`, `UNKNOWN` and legacy-missing-version cases below as historical evidence, not as steps you can reproduce by changing live records. Run only cases whose data prerequisites you can create and verify safely.
 
-**Preparing the last three R1812 tests.** One authorized operator used the R3 QA toolkit to create three WebChat conversations in a single conditional transaction. Each had one inbound and one outbound message. The team matched all nine records to the plan and found all three conversations in the latest 50 entries of `gsi-all-by-time` and on the first Portal page. Run `SENDING` and `UNKNOWN` separately, then run `FAILED` after saving the initial evidence. These tests use existing records and require no change to the Ingest Simulator flag.
+**R1812 fixture evidence.** One authorized operator used the R3 QA toolkit to create three WebChat conversations in a single conditional transaction. Each had one inbound and one outbound message. The team matched all nine records to the plan and found all three conversations in the latest 50 entries of `gsi-all-by-time` and on the first Portal page. This records the team's controlled test setup; the toolkit and fixture creation procedure are not supplied here, so these preloaded-state cases are not a self-service lab step.
 
 | Automated case | Additional requirements |
 | --- | --- |
@@ -80,7 +78,7 @@ For tests that require existing WebChat data, select separate QA conversations o
 
 ### MF-01. Receive a Telegram message in Portal
 
-Send a fresh marker from the Telegram test account to the bot. Use a new conversation and leave it unopened to avoid automatic mark-read. Work with the service owner to correlate the webhook, SQS, Normalizer and DynamoDB record. In A, look for `NEW_MESSAGE` with `direction=INBOUND`. The new conversation has status `OPEN`, an increased `unreadCount` and no **Mô phỏng** badge. Open it, reload and confirm exactly one message with the same `messageId`.
+Send a fresh marker from your Telegram test account to the bot. Use a new conversation and leave it unopened to avoid automatic mark-read. In CloudWatch, correlate the webhook request ID with the Ingest log, SQS message, Normalizer invocation and DynamoDB record. In A, look for `NEW_MESSAGE` with `direction=INBOUND`. The new conversation has status `OPEN`, an increased `unreadCount` and no **Mô phỏng** badge. Open it, reload and confirm exactly one message with the same `messageId`.
 
 **Real Telegram message in Portal.** In Duy’s MF-TG-01 run at 06:02 on 18 December 2026 (UTC+7), `TEST` appears once under **Telegram · Thật** (real Telegram). Identifying details are masked. The team checked the event and reloaded history in a separate MF-01 run at 09:27.
 
@@ -395,5 +393,5 @@ Within each file, for each `kind` and `operation` group, sort `latencyMs` for `o
 
 ### Close the test session
 
-- **Evidence.** Store sanitized measurements under `docs/report/evidence/` with the prefix `5-4-1-`. Redact JWTs, tickets, URL query strings, secrets, account information and customer content before saving. Keep local, manual AWS and CDK results separate.
-- **Close the session.** Clear the test variables from the process. Ask the owner to restore and verify the initial Simulator setting. If the Telegram webhook reports 403, record the time and correlate CloudFront, WAF, API Gateway and Ingest with [Section 5.4.2](../2-auth-access-security/). The HTTP status alone cannot identify the cause.
+- **Evidence.** Save sanitized measurements with the prefix `5-4-1-` (matching the CSV evidence files linked in this workshop). Redact JWTs, tickets, URL query strings, secrets, account information and customer content before saving. Keep local and manual AWS results separate.
+- **Close the session.** Clear the test variables from the process. Restore the original `ALLOW_SIMULATOR` value in the Ingest Lambda configuration and verify it after refreshing the console. If the Telegram webhook reports 403, record the time and correlate CloudFront, WAF, API Gateway and Ingest with [Section 5.4.2](../2-auth-access-security/). The HTTP status alone cannot identify the cause.

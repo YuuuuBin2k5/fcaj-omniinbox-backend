@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 3
 chapter: false
 pre: " <b> 5.3.3 </b> "
-draft: true
+draft: false
 params:
   owner: "Hoài Nam"
   contributors: ["Vi"]
@@ -26,7 +26,7 @@ node --test diagnostics/hn19-reproduction.test.mjs
 npm run package:core
 ```
 
-**Before uploading**, use only the five newly generated `dist/core/<function-name>.zip` files. Open each ZIP. Expect `index.mjs`, `package.json` and `package-lock.json` at the root, plus `node_modules/@aws-sdk/`. Ingest, API and Outbound also need a root-level `origin-guard.mjs`. The verifier in `scripts/verify-lambdas.mjs` follows each adapter to `shared/security/origin-guard.mjs`. The packager in `scripts/package-lambdas.mjs` embeds the implementation. Reject single-file archives, unresolved `../../shared/` imports, missing SDKs or a bundled `.env`. Never upload the function directory directly.
+**Before uploading**, use only the five newly generated `dist/core/<function-name>.zip` files. Open each ZIP. Expect `index.mjs`, `package.json` and `package-lock.json` at the root, plus `node_modules/@aws-sdk/`. Ingest, API and Outbound also need a root-level `origin-guard.mjs`. The verifier in `scripts/verify-lambdas.mjs` follows each adapter to `shared/security/origin-guard.mjs`. The packager in `scripts/package-lambdas.mjs` embeds the implementation. Reject single-file archives, unresolved `../../shared/` imports, missing SDKs or a bundled `.env`. Never upload the function directory directly. The `PENDING` warning for `omni-ai-suggester` applies only to the optional AI feature. Leave that function out of this deployment.
 
 Run this command for each ZIP in the table. Compare its Base64 digest with Lambda’s `CodeSha256` for that upload. The screenshot records an earlier two-function check.
 
@@ -40,15 +40,15 @@ node -e "const fs=require('node:fs'),c=require('node:crypto');console.log(c.crea
 
 ## 2. Create functions and assign permissions
 
-In **Lambda → Create function → Author from scratch**, choose Node.js 22.x, arm64 and a separate role for each function. Select **Upload from → .zip file**, set handler `index.handler`, memory to 256 MB and the timeouts below. In CloudWatch Logs set each `/aws/lambda/<function>` group to seven days of retention.
+Create all five functions before step 4. The `POST /messages/reply` integration requires Outbound at creation time. Section 5.3.4 connects the existing functions to WebSocket. In **Lambda → Create function → Author from scratch**, choose Node.js 22.x, arm64 and a separate role for each function. Select **Upload from → .zip file**, set handler `index.handler`, memory to 256 MB and the timeouts below. In CloudWatch Logs set each `/aws/lambda/<function>` group to seven days of retention.
 
-| Lambda | Owner | Seconds |
+| Lambda | Integration section | Seconds |
 |---|---|---|
-| omni-webhook-ingest | Hoài Nam | 5 |
-| omni-message-normalizer | Hoài Nam | 5 |
-| omni-api-handler | Hoài Nam | 10 |
-| omni-outbound-sender | Duy | 15 |
-| omni-ws-handler | Duy | 10 |
+| omni-webhook-ingest | 5.3.3 | 5 |
+| omni-message-normalizer | 5.3.3 | 5 |
+| omni-api-handler | 5.3.3 | 10 |
+| omni-outbound-sender | 5.3.4 | 15 |
+| omni-ws-handler | 5.3.4 | 10 |
 
 - **omni-webhook-ingest** — `omni-ingest-role` · Validate and enqueue
 - **omni-message-normalizer** — `omni-normalizer-role` · Normalize and persist atomically
@@ -56,7 +56,7 @@ In **Lambda → Create function → Author from scratch**, choose Node.js 22.x, 
 - **omni-outbound-sender** — `omni-outbound-role` · Send replies
 - **omni-ws-handler** — `omni-ws-role` · Manage connections
 
-Under **Change default execution role → Use an existing role**, select the role listed beside each function. If Outbound and WS already exist, check their configuration again in [5.3.4](../4-telegram-websocket/). Create any missing log groups. Confirm that each function is Active and its last update is Successful.
+Choose **Change default execution role → Use an existing role** and assign the corresponding role to each function. Check any existing functions before updating them. Create missing log groups as described in [5.3.7](../7-monitoring-cloudtrail/). Verify that each function is Active and its last update was Successful.
 
 Under **Configuration → Environment variables**, set these variables on the corresponding functions. Reference secrets by parameter name only.
 
@@ -64,14 +64,14 @@ Under **Configuration → Environment variables**, set these variables on the co
 - Set `CONVERSATIONS_TABLE`, `MESSAGES_TABLE`, `IDEMPOTENCY_TABLE` and `WS_CONNECTIONS_TABLE` on Normalizer and API. Set `ENABLE_FAULT_INJECTION=false` on Normalizer. Scope GetItem, PutItem, UpdateItem, DeleteItem and Query to the tables each operation uses. Include the GSI for API queries. Authorize each component of a transaction.
 - Outbound needs `CONVERSATIONS_TABLE`, `MESSAGES_TABLE`, `WS_CONNECTIONS_TABLE` and `TELEGRAM_TOKEN_SSM_PATH`. WS needs `IDEMPOTENCY_TABLE` and `WS_CONNECTIONS_TABLE`. Use the corresponding table names from 5.3.2.
 - After 5.3.4, set `WS_ENDPOINT` on Normalizer, API and Outbound to the HTTPS management URL including the stage. Limit `execute-api:ManageConnections` to that stage’s @connections. Keep the browser’s wss URL separate.
-- For Ingest, API and Outbound, set `ALLOWED_ORIGIN` to your HTTPS frontend origin without a trailing slash and `ORIGIN_VERIFY_PARAM` to the private parameter name. Scope `ssm:GetParameter` to the relevant ARNs, allow decryption where needed and grant per-function log stream creation and writes.
+- For Ingest, API and Outbound, set `ALLOWED_ORIGIN` to your HTTPS frontend origin without a trailing slash and `ORIGIN_VERIFY_PARAM` to the private parameter name. Scope `ssm:GetParameter` to the relevant ARNs, allow decryption where needed and grant per-function log stream creation and writes. If the domain is pending, finish setting `ALLOWED_ORIGIN` just before step 5. Keep the Simulator disabled and defer webhook registration.
 
 **DynamoDB permissions by role.** Use the dynamodb service prefix and scope resources to each line. Trust lambda.amazonaws.com to assume the execution role.
 
 - **Normalizer** — OmniIdempotency (GetItem, PutItem, UpdateItem). OmniConversations (GetItem, UpdateItem). OmniMessages (GetItem, PutItem). OmniWSConnections (DeleteItem, Scan).
 - **API** — OmniConversations (GetItem, Query, UpdateItem). gsi-all-by-time (Query). OmniMessages (Query). OmniIdempotency (PutItem). OmniWSConnections (DeleteItem, Scan).
 - **Outbound** — OmniConversations (GetItem, UpdateItem). OmniMessages (GetItem, PutItem, UpdateItem). OmniWSConnections (DeleteItem, Scan).
-- **WS** — OmniIdempotency (DeleteItem), OmniWSConnections (PutItem, DeleteItem).
+- **WS** — OmniIdempotency (DeleteItem), OmniWSConnections (PutItem, DeleteItem). The manual setup checks and consumes the ticket in the `$connect` integration. Use this setup with the revision pinned in step 1.
 
 {{< workshop-screenshot src="images/5-Workshop/5-3-3/annotated/en/533-02-normalizer-readback.png" alt="Initial GetFunctionConfiguration output for Normalizer. Check the runtime, architecture, handler, memory, timeout and update state." >}}
 
@@ -144,10 +144,10 @@ The external webhook still requires Origin Guard and Telegram also requires `x-t
 
 **3.** Choose **Deploy API → New stage** and name it `prod`. Set 20 requests per second and a burst of 40. Turn off caching and detailed metrics. Save the invoke hostname. Omit the scheme and `/prod` when filling in Origin domain. Keep the portal off the direct endpoint.
 
-**4.** If no logging role is configured for the Region, open **API Gateway → Settings** and supply the ARN of `omni-apigw-cloudwatch-role` from 5.3.1. Preserve any shared logging role. Create a dedicated access log group in CloudWatch Logs and copy its ARN. Under **Stages → prod → Logs and tracing**, select Errors only, turn Data tracing off, enable Access logging and supply the ARN and the single-line JSON format below. Retain logs for seven days. This lab example omits bodies, tokens and concrete resource IDs.
+**4.** If no logging role is configured for the Region, open **API Gateway → Settings** and supply the ARN of `omni-apigw-cloudwatch-role` from 5.3.1. Preserve any shared logging role. Create or reuse `/aws/apigateway/omniinbox-rest-api-prod` and copy its ARN. Under **Stages → prod → Logs and tracing**, select **Errors and info logs**, turn Data tracing off, and enable Access logging. Use the ARN you copied and the JSON below. Section 5.3.7 checks the same log group. Retain logs for seven days. This lab example omits bodies, tokens and concrete resource IDs.
 
 ```json
-{"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","method":"$context.httpMethod","resource":"$context.resourcePath","status":"$context.status","integrationStatus":"$context.integration.status","integrationLatency":"$context.integration.latency"}
+{"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","resourcePath":"$context.resourcePath","status":"$context.status","responseLatency":"$context.responseLatency","integrationLatency":"$context.integrationLatency","responseLength":"$context.responseLength"}
 ```
 
 See the [API Gateway access log variables](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-variables-for-access-logging.html) and compare with [monitoring](../7-monitoring-cloudtrail/).

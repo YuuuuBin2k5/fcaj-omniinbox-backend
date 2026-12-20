@@ -4,7 +4,7 @@ date: 2026-12-09
 weight: 6
 chapter: false
 pre: " <b> 5.3.6 </b> "
-draft: true
+draft: false
 params:
   owner: "Duy"
   contributors: ["Vi","Hoài Nam"]
@@ -17,15 +17,15 @@ Phục vụ frontend qua HTTPS bằng CloudFront và giữ bucket S3 riêng tư.
 
 ## S3 riêng tư tại Sydney
 
-Trên tài khoản nhóm, vào **S3 → General purpose buckets → Create bucket**. Tạo bucket `omniinbox-frontend-sydney-k7m2` tại Sydney (`ap-southeast-2`). Trong **Permissions**, kiểm tra **Block all public access** ở trạng thái **On**. Giữ chế độ website hosting tắt để CloudFront dùng endpoint bucket thông thường với Origin Access Control (OAC).
+Trong tài khoản AWS của bạn, vào **S3 → General purpose buckets → Create bucket**. Chọn tên bucket duy nhất trên toàn AWS và Region dùng cho workshop. Trong **Permissions**, kiểm tra **Block all public access** ở trạng thái **On**. Giữ chế độ website hosting tắt để CloudFront dùng endpoint bucket thông thường với Origin Access Control (OAC). `omniinbox-frontend-sydney-k7m2` tại Sydney (`ap-southeast-2`) là ví dụ của nhóm.
 
 ![Chọn Sydney khi tạo bucket frontend](/images/5-Workshop/5-3-6/29-s3-create-frontend-bucket-sydney.png)
 
 ![Bật Block all public access khi tạo bucket](/images/5-Workshop/5-3-6/30-s3-create-bucket-ownership-and-block-public-access.png)
 
-## Các bước khi REST origin sẵn sàng
+## Tạo distribution sau khi có REST API ID
 
-1. Nhận `REST_ORIGIN_URL` của API Gateway Regional từ Hoài Nam. Tạo CloudFront distribution và đặt default behavior trỏ tới S3. Dùng OAC ký yêu cầu và bucket policy giới hạn quyền đọc theo distribution. Đặt default root object là `index.html`.
+1. Lấy ID của REST API Regional ở 5.3.3. Tại Sydney, hostname là `<rest-api-id>.execute-api.ap-southeast-2.amazonaws.com`. Nếu đã có stage `prod`, đối chiếu với hostname của **Invoke URL**. Bỏ giao thức và đường dẫn stage. Trong CloudFront, tạo distribution với bucket S3 làm default origin. Với origin này, chọn **Origin access control settings (recommended)**, tạo/chọn OAC ký yêu cầu và đặt default root object là `index.html`. Sau khi tạo distribution, áp dụng bucket policy CloudFront tạo cho distribution đó; giữ Block Public Access bật và kiểm tra policy chỉ cấp `s3:GetObject` cho distribution ARN. Lưu distribution ID và domain để dùng ở các bước sau.
 
    ![Chọn gói Pay as you go](/images/5-Workshop/5-3-6/33-cloudfront-create-select-pay-as-you-go.png)
 
@@ -34,27 +34,25 @@ Trên tài khoản nhóm, vào **S3 → General purpose buckets → Create bucke
    ![Chọn S3 origin và cấp CloudFront quyền truy cập bucket riêng tư](/images/5-Workshop/5-3-6/35-cloudfront-create-private-s3-origin.png)
 
    ![Rà soát cấu hình CloudFront trước khi tạo](/images/5-Workshop/5-3-6/37-cloudfront-review-before-creation.png)
-2. Thêm REST API làm origin thứ hai. Với behavior `/prod/*`, giữ Origin path trống vì URL đã chứa stage `/prod`. Dùng HTTPS tới origin, cache policy `CachingDisabled` và origin request policy `AllViewerExceptHostHeader`. Chọn nhóm phương thức đầy đủ để hỗ trợ cả `POST`, `PATCH` và `OPTIONS`.
+2. Thêm REST API làm origin thứ hai bằng hostname ở bước 1. Với behavior `/prod/*`, để trống Origin path vì đường dẫn behavior đã gồm stage `/prod`. Dùng HTTPS tới origin, cache policy `CachingDisabled` và origin request policy `AllViewerExceptHostHeader`. Chọn nhóm phương thức đầy đủ để hỗ trợ cả `POST`, `PATCH` và `OPTIONS`.
 
    ![Chọn nhóm phương thức HTTP cho API behavior](/images/5-Workshop/5-3-6/47-cloudfront-prod-behavior-allowed-http-methods.png)
 
    ![Chọn cache policy và origin request policy cho API](/images/5-Workshop/5-3-6/48-cloudfront-prod-behavior-cache-and-origin-request-policies.png)
-3. Phối hợp Vi gắn WAF Global Web ACL cho CloudFront. Duy đã cấu hình custom header `x-omni-origin-verify` trên REST API origin của distribution `E39MR637G1IOL4` với giá trị khớp `/omniinbox/prod/origin_verify_secret` (giá trị được che trong ảnh minh chứng). Kiểm tra Lambda tương ứng xác minh header trước khi xử lý nghiệp vụ. Cognito và kết nối WebSocket đi trực tiếp theo thiết kế.
+3. Gắn Web ACL có scope CloudFront vào distribution theo các bước WAF bên dưới. Thêm custom header `x-omni-origin-verify` vào REST API origin và đặt giá trị đọc từ SecureString `/omniinbox/prod/origin_verify_secret` của bạn. Xác minh các Lambda tương ứng kiểm tra header trước khi xử lý. Cognito và WebSocket dùng endpoint riêng. Ảnh ghi nhận distribution của nhóm và giá trị đã được che.
 
    ![Cấu hình custom header x-omni-origin-verify trên REST API origin của CloudFront (đã che giá trị bí mật)](/images/5-Workshop/5-3-6/43-cloudfront-api-origin-custom-header.png)
-4. Bàn giao `PUBLIC_API_BASE_URL=https://<cloudfront-domain>/prod` cho Nhật Anh, cập nhật `ALLOWED_ORIGIN` theo domain web và tải bản build thật lên S3. Frontend dùng hash navigation. Giữ mã lỗi và nội dung lỗi API, tránh quy tắc chung đổi `403/404` thành `index.html` với HTTP `200`.
+4. Đặt `ALLOWED_ORIGIN` cho Ingest, API và Outbound thành `https://<cloudfront-domain>`, không kèm đường dẫn hay dấu gạch chéo cuối. Dùng `https://<cloudfront-domain>/prod` cho `VITE_REST_API_URL` ở 5.3.5. Portal dùng hash navigation. Giữ nguyên mã và nội dung lỗi API, tránh cấu hình chuyển mọi lỗi 403/404 thành HTTP 200 kèm `index.html`.
 
    ![S3 báo tải bản build thành công](/images/5-Workshop/5-3-6/54-s3-frontend-upload-succeeded.png)
 
    ![Kiểm tra index.html và assets ở gốc bucket](/images/5-Workshop/5-3-6/55-s3-frontend-root-index-html-and-assets.png)
 
-<!-- VI-WAF-BEGIN | Vĩ phụ trách WAF. Duy giữ S3, CloudFront và custom header. Hoài Nam và Duy kiểm tra origin guard. Dùng chung ảnh VI/EN trong static/images/5-Workshop/5-3-6/. -->
-
 ## Bảo vệ CloudFront bằng AWS WAF {#waf}
 
 Trong phần này, bạn sẽ tạo Web ACL để bảo vệ giao diện web, REST API và webhook Telegram của OmniInbox. Web ACL là tập hợp các quy tắc AWS WAF áp dụng cho những yêu cầu đi qua CloudFront.
 
-Trước khi bắt đầu, hãy kiểm tra lại distribution đã tạo ở đầu mục **5.3.6**. Các tệp giao diện ở mục **5.3.5** cần có trong bucket S3 và đường dẫn `/prod/*` cần trỏ đến REST API ở mục **5.3.3**. Các tên nút dưới đây tương ứng với giao diện AWS Console tiếng Anh.
+Kiểm tra distribution có hai origin và behavior `/prod/*` trỏ tới REST API. Bạn có thể gắn Web ACL trước khi tải giao diện. Chỉ chạy E03 ở bước 6 sau khi S3 có `index.html` và CloudFront đã cập nhật xong.
 
 ### 1. Xác định distribution cần bảo vệ
 
@@ -358,7 +356,9 @@ Yêu cầu đến API và webhook Telegram có thể chứa token trong các tr�
 
 ### 6. Kiểm tra một yêu cầu hợp lệ và một yêu cầu bị chặn (E03)
 
-Trên distribution thử nghiệm của nhóm, gửi hai yêu cầu GET tới cùng tệp với cùng `User-Agent`. Thay tên miền mẫu bằng tên miền CloudFront của bạn. Chuỗi ASCII sau dấu `?` gồm cả `q=`.
+Nếu đang tạo hạ tầng lần đầu, tạm dừng tại đây. Quay lại [bước 5 của 5.3.3](../3-lambda-rest-api/) để cấu hình CORS và triển khai REST. Hoàn tất 5.3.4 và [tải frontend ở 5.3.5](../5-frontend/) rồi mới thử hai yêu cầu dưới đây.
+
+Trên distribution thử nghiệm của bạn, gửi hai yêu cầu GET tới cùng tệp với cùng `User-Agent`. Thay tên miền mẫu bằng tên miền CloudFront của bạn. Chuỗi ASCII sau dấu `?` gồm cả `q=`.
 
 ```powershell
 $url = 'https://YOUR-DISTRIBUTION.cloudfront.net/index.html'
@@ -371,9 +371,9 @@ foreach ($size in 12, 2049) {
 
 Kỳ vọng **12 byte → HTTP 200** và **2.049 byte → HTTP 403**. Nếu khác, kiểm tra tên miền, liên kết Web ACL và hành động của `SizeRestrictions_QUERYSTRING`. Chỉ kết luận WAF chặn khi đối chiếu được rule và thời gian.
 
-Ảnh lưu từ bài thử ban đầu của Vĩ dùng yêu cầu thiếu `User-Agent`. Với cấu hình Count hiện tại, dùng độ dài query để nghiệm thu E03.
+Ảnh dưới đây ghi nhận lượt kiểm thử E03 ngày 19/12/2026 (02:26 UTC) trên AWS CloudShell, trả về HTTP 200 với chuỗi truy vấn 12 byte và HTTP 403 với chuỗi truy vấn 2.049 byte.
 
-{{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-07-e03-http.png" alt="PowerShell hiển thị 200 OK cho Normal và 403 Forbidden cho No User-Agent" >}}
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/06-e03-query-http.png" alt="CloudShell tại Sydney ghi nhận HTTP 200 với query 12 byte và HTTP 403 với query 2.049 byte" >}}
 
 #### Mở danh sách chỉ số AWS WAF trong CloudWatch
 
@@ -415,9 +415,9 @@ Nếu chưa thấy đủ hai dòng, kiểm tra vùng **N. Virginia** và kết q
 
 Ngày 19/12/2026 (UTC+7), ảnh lúc 09:26 ghi nhận Web ACL có ba rule. Lúc 09:30, sau khi bỏ rule tùy chỉnh, nhóm kiểm tra lại với hai rule và vẫn nhận 200/403 cùng một lượt chặn trong CloudWatch. Lượt sau không có ảnh riêng. [Biên bản E03 và Telegram](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/49b9341f83b828a36ffd2dec39b110954646d7e8/docs/report/evidence/5-3-5-manual-2026-12-19-E03-Telegram.md)
 
-Ảnh dưới đây minh họa cách đọc biểu đồ từ bài thử cũ của Vĩ lúc 06:55 UTC.
+Biểu đồ dưới đây ghi nhận chỉ số `BlockedRequests` tương ứng trên CloudWatch lúc 02:26 UTC ngày 19/12/2026 (trước khi bỏ rule tùy chỉnh). Bốn cột cùng phản ánh một yêu cầu bị chặn từ Web ACL đến nhóm rule, rule và nhãn; không cộng bốn cột này.
 
-{{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-cw-period.png" alt="Biểu đồ BlockedRequests có một điểm ở mức 1 gần 06:55 UTC, cả hai dòng dùng Sum và 1 minute" >}}
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/07-e03-query-cloudwatch.png" alt="CloudWatch lúc 02:26 UTC ghi nhận một lượt chặn theo Web ACL, nhóm, rule và nhãn SizeRestrictions_QueryString" >}}
 
 #### Chuẩn bị cho phần kiểm tra bảo mật ở mục 5.4.2
 
@@ -429,15 +429,14 @@ Web ACL chỉ kiểm tra các yêu cầu đi qua CloudFront. Để chuẩn bị 
 
 Tham khảo [cách tạo Web ACL](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-creating.html), [Core rule set](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-baseline.html) và [quy tắc giới hạn tần suất](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html).
 
-<!-- VI-WAF-END -->
-
 ## Kiểm tra sau triển khai
 
-Kiểm chứng giao diện tải qua HTTPS và file S3 bị từ chối khi truy cập công khai trực tiếp. Kiểm tra `/prod/*` đi đúng REST origin, API động không được cache và lỗi API giữ đúng mã. Phối hợp Vi và Hoài Nam kiểm tra WAF và xác nhận gọi trực tiếp API origin với thông tin xác thực hợp lệ vẫn bị origin guard từ chối. Ghi kết quả E01–E05 sau khi chạy.
+Xác minh website của bạn tải qua HTTPS và object S3 bị từ chối khi truy cập công khai trực tiếp. Kiểm tra `/prod/*` đi đúng REST origin, API động không được cache và lỗi API giữ đúng mã. Tự chạy kiểm tra WAF và Origin Guard ở [mục 5.4.2](../../4-testing-demo/2-auth-access-security/) trên distribution và API của bạn. Ghi kết quả E01–E05 riêng với kết quả lịch sử của nhóm.
 
 ### Phát hành bản cập nhật HN-19 (PR #11 · `976d013`) & CloudFront Invalidation
 
-Ngày 17–18/12/2026, Duy thực hiện nâng cấp giao diện từ PR #7 (`6a1d087`) lên **PR #11 (`976d013`)** qua AWS CloudShell (`ap-southeast-2`) theo đúng quy trình kiểm soát rủi ro:
+**Lịch sử phát hành của nhóm · 17–18/12/2026.** Nội dung sau ghi nhận Duy chuyển từ PR #7 (`6a1d087`) sang **PR #11 (`976d013`)** qua AWS CloudShell (`ap-southeast-2`). Tên asset, ID và kết quả thuộc release đó, không phải hướng dẫn tái tạo cho build khác. `verify.py` và `build-manifest.json` dùng trong lần bàn giao này không có trong gói Workshop.
+
 1. Xác minh bucket `omniinbox-frontend-sydney-k7m2` đang bật đủ 4 cờ Block Public Access, distribution `E39MR637G1IOL4` (`dm57eupshw0mv.cloudfront.net`) ở trạng thái `Deployed`.
 2. Backup đủ 21 object hiện có cùng metadata trước khi chuyển; ghi nhận tệp dùng chung `assets/vendor-motion-CjMwq0pQ.js` đang thiếu `CacheControl` tại S3 origin.
 3. Giữ nguyên asset cũ (không `--delete`), upload 11 asset mới trước và cập nhật `Cache-Control: public,max-age=31536000,immutable` cho `assets/vendor-motion-CjMwq0pQ.js`, đối chiếu đủ 12/12 asset trên S3 rồi mới upload `index.html` cuối cùng (`text/html; charset=utf-8`, `no-cache,max-age=0,must-revalidate`).

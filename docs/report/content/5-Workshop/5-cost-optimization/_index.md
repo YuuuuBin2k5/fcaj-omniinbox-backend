@@ -34,7 +34,7 @@ The [CloudFront Free plan](https://aws.amazon.com/cloudfront/pricing/) costs **U
 
 {{< workshop-screenshot plainfilename="true" src="images/5-Workshop/5-5/screenshot_1797655226.png" alt="OmniInbox-Manual shows the Free plan selected at USD 0 per month and the Within allowance status." >}}
 
-The screenshot shows that usage falls within the Free plan allowances (**Within allowance**). If we proceed with the switch, we will complete the update and verify that the distribution’s **Billing** field shows **Free**.
+The screenshot confirms that usage was **Within allowance** at the time of the check. Stop at the preview. Before deciding whether to switch, compare the [supported features](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html) with the active configuration, particularly the two WAF rules, logging and REST policies. The team stayed on pay-as-you-go pricing.
 
 ### Free plan trade-offs
 

@@ -4,7 +4,7 @@ date: 2026-12-18
 weight: 4
 chapter: false
 pre: " <b> 5.4. </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: []
@@ -12,6 +12,10 @@ params:
 ---
 
 Follow a message from the sender to the WebSocket event in Portal, reload its history and compare the result with CloudWatch. The team used the `manual-demo` environment in **Asia Pacific (Sydney)** (`ap-southeast-2`), stage `prod`. Telegram is live. WebChat, Shopee and Zalo are **simulated** channels.
+
+**[Watch the OmniInbox demo on YouTube](https://www.youtube.com/watch?v=oyU8aZz6aiY)** · 16:32
+
+**[Open OmniInbox on CloudFront](https://dm57eupshw0mv.cloudfront.net/)**. The Agent Portal requires an account provided by the team. You can [view the Portal screenshots and two-way messaging results](1-message-flow/) without signing in.
 
 ## 1. AWS test results
 

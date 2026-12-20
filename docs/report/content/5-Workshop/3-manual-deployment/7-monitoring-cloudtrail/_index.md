@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 7
 chapter: false
 pre: " <b> 5.3.7 </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: ["Vi"]
@@ -377,11 +377,11 @@ Open the `prod` stage of the REST API from [section 5.3.3](../3-lambda-rest-api/
 
 #### Create the destination Log Group
 
-1. In CloudWatch, open **Logs** → **Log Management**. On the **Log groups** tab, choose **Create log group**.
+1. In CloudWatch, open **Logs** → **Log Management**. On the **Log groups** tab, search for `/aws/apigateway/omniinbox-rest-api-prod`. Reuse it if present; otherwise choose **Create log group**.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00-api-create-log-group.png" alt="Create log group button in CloudWatch Log Management" >}}
 
-2. Enter <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code> for **Log group name**. Set **Retention setting** to **1 week (7 days)** and **Log class** to **Standard**.
+2. If creating the group, enter <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code> for **Log group name**, set **Retention setting** to **1 week (7 days)** and **Log class** to **Standard**. For an existing group, check and update its retention if needed.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00a-rest-log-group-settings.png" alt="Name, retention, and class of the REST Log Group" >}}
 
@@ -407,7 +407,7 @@ Open the `prod` stage of the REST API from [section 5.3.3](../3-lambda-rest-api/
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-04-rest-stage-edit.png" alt="The prod stage and Logs and tracing Edit button for the REST API" >}}
 
-5. Set **Logging level** to **Errors and info logs**, leave **Data tracing** off, and enable **Access logging**. For **Access log destination ARN**, enter the ARN of <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code>. If the ARN copied from CloudWatch ends with `:*`, remove `:*` before pasting it. Paste the single-line JSON below into **Log format**.
+5. Check **Logging level** is **Errors and info logs**, **Data tracing** is off and **Access logging** is active. These are the settings described in 5.3.3. If access logging is not yet configured, enable it and use the existing `/aws/apigateway/omniinbox-rest-api-prod` destination rather than creating another group. If its ARN ends with `:*`, remove that suffix. Use the single-line JSON below as the canonical format for both sections.
 
    ```json
    {"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","resourcePath":"$context.resourcePath","status":"$context.status","responseLatency":"$context.responseLatency","integrationLatency":"$context.integrationLatency","responseLength":"$context.responseLength"}
@@ -437,9 +437,11 @@ Open the `prod` stage of the REST API from [section 5.3.3](../3-lambda-rest-api/
 
 Use the `prod` stage of the WebSocket API from [section 5.3.4](../4-telegram-websocket/) to record connection details in CloudWatch Logs. At the end of this step, you will verify a successful `CONNECT` event.
 
+The API Gateway execution log group is separate from the custom access log group created below. In CloudWatch, find the execution group created for your WebSocket API and `prod` stage and set its retention to **1 week (7 days)** as well. The group's generated name includes your API ID and stage; do not substitute the custom access log group. This is the recommended lab setting. The [19 December audit CSV](../../../evidence/5-4-2-cloudwatch-2026-12-19.csv) records `no_expiry` for this execution log group in the demo.
+
 #### Create the destination Log Group
 
-1. In CloudWatch, open **Logs** → **Log Management**. On the **Log groups** tab, choose **Create log group**.
+1. In **CloudWatch → Logs → Log Management**, look for `/aws/apigateway/omniinbox-ws-api-prod`. If it exists from 5.3.4, check retention, copy its ARN and skip to stage configuration. Otherwise choose **Create log group**.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00-api-create-log-group.png" alt="Create log group button in CloudWatch Log Management" >}}
 
@@ -498,8 +500,6 @@ Use the `prod` stage of the WebSocket API from [section 5.3.4](../4-telegram-web
 5. In the JSON, verify <code data-copy>routeKey</code> is <code data-copy>$connect</code>, <code data-copy>eventType</code> is <code data-copy>CONNECT</code>, and <code data-copy>status</code> is <code data-copy>200</code>.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-10-ws-connect-event.png" alt="WebSocket CONNECT event with status 200" >}}
-
-<!-- VI-TRAIL-BEGIN | Vi configures CloudTrail. Trung Nam checks the event and assembles evidence. Both languages use static/images/5-Workshop/5-3-7/. -->
 
 ## Trace configuration changes with AWS CloudTrail {#cloudtrail}
 
@@ -752,5 +752,3 @@ In this part, look up `CreateWebACL` and compare it with the web ACL you created
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/trail-06-event.png" alt="CreateWebACL details showing the event time, wafv2.amazonaws.com event source and us-east-1 Region" >}}
 
 See [creating a trail in the console](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-create-a-trail-using-the-console-first-time.html), [locating log files](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/get-and-view-cloudtrail-log-files.html) and [searching Event history](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events-console.html).
-
-<!-- VI-TRAIL-END -->

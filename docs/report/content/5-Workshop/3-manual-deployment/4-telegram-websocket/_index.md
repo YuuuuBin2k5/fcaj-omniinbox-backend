@@ -4,7 +4,7 @@ date: 2026-12-18
 weight: 4
 chapter: false
 pre: " <b> 5.3.4 </b> "
-draft: true
+draft: false
 params:
   owner: "Duy"
   contributors: ["Hoài Nam","Nhật Anh"]
@@ -13,17 +13,17 @@ params:
 
 ## Objective
 
-Connect Telegram to OmniInbox in both directions and update conversations in the portal over WebSocket. The team selected Sydney (`ap-southeast-2`) for the manual demo. The screenshots show the components configured in Sydney so far. Before integration, verify Cognito, SSM, the four DynamoDB tables, SQS, and the five core Lambda functions in that Region. Reconcile the IAM ARNs and the Region documented in sections 5.1–5.2 with Vi and Hoài Nam.
+Connect Telegram to OmniInbox in both directions and update conversations in the portal over WebSocket. The team's manual demo used Sydney (`ap-southeast-2`); screenshots and fixed values below are deployment evidence. Before integrating, verify that your Cognito, SSM, four DynamoDB tables, SQS and core Lambda functions are in the same Region. Use the role ARNs and resource names created in sections 5.1–5.3.2.
 
 ## Completed steps
 
-1. **Prepare the bot.** Create the bot in BotFather and verify receiving and sending through the Telegram Bot API before integrating it with AWS. In the team account, store the token at `/omniinbox/prod/telegram_bot_token` as a Standard `SecureString`. The screenshot prepared for section 5.3.1 shows version 3 with the value hidden.
+1. **Check the bot.** Use the bot from 5.2 and the `SecureString` parameter from 5.3.1. Check the `TELEGRAM_TOKEN_SSM_PATH` path against the Outbound role’s read permissions. Use a dedicated test bot you control.
 
    ![Create the bot in BotFather](/images/5-Workshop/5-3-4/01-telegram-botfather-bot-created.png)
-2. **Create the WebSocket Lambda.** Configure `omni-ws-handler` with Node.js 22.x, arm64, 256 MB of memory, a 10-second timeout, the `index.handler` entry point, and the `omni-ws-role` execution role. Set `IDEMPOTENCY_TABLE=OmniIdempotency` for ticket consumption and `WS_CONNECTIONS_TABLE=OmniWSConnections` for connection records. After deploying the code, a direct Lambda test with a `$connect` event without a ticket returned `401 Missing ticket`.
+2. **Check the WebSocket Lambda.** Verify `omni-ws-handler` with Node.js 22.x, arm64, 256 MB of memory, a 10-second timeout, the `index.handler` entry point, and the `omni-ws-role` execution role. Set `IDEMPOTENCY_TABLE=OmniIdempotency` for ticket consumption and `WS_CONNECTIONS_TABLE=OmniWSConnections` for connection records. After deploying the code, a direct Lambda test with a `$connect` event without a ticket returned `401 Missing ticket`.
 
    ![WebSocket Lambda creation form](/images/5-Workshop/5-3-4/04-lambda-ws-handler-create-form.png)
-3. **Create the WebSocket API.** Set up `OmniInbox-WebSocket-API` in API Gateway with `$request.body.action` as the route selection expression. Attach `$connect`, `$disconnect`, and `$default` to the same Lambda. Enable two-way communication on `$default` so the client can receive responses, then redeploy the `prod` stage. Under **Stages → prod**, throttling is configured to **Rate 20 requests/second** and **Burst 40**, with **CloudWatch logs** set to `Errors and info logs`, **Data tracing** disabled (to avoid logging WebSocket tickets in query strings), and **Custom access logging** enabled in JSON format targeting `/aws/apigateway/omniinbox-ws-api-prod` (7-day retention).
+3. **Create the WebSocket API.** Set up `OmniInbox-WebSocket-API` in API Gateway with `$request.body.action` as the route selection expression. Attach `$connect`, `$disconnect`, and `$default` to the same Lambda. Enable two-way communication on `$default` so the client can receive responses, then redeploy the `prod` stage. Create or reuse the WebSocket log group in [5.3.7](../7-monitoring-cloudtrail/). Under **Stages → prod**, set throttling to **Rate 20 requests/second** and **Burst 40**, with **CloudWatch logs** set to `Errors and info logs`, **Data tracing** disabled (to avoid logging WebSocket tickets in query strings), and **Custom access logging** enabled in JSON format targeting `/aws/apigateway/omniinbox-ws-api-prod` (7-day retention).
 
    ![Configure the route selection expression](/images/5-Workshop/5-3-4/20-websocket-create-api-route-selection-expression.png)
 
@@ -34,8 +34,8 @@ Connect Telegram to OmniInbox in both directions and update conversations in the
    ![Configure CloudWatch logs and Custom access logging on stage prod](/images/5-Workshop/5-3-4/27-websocket-prod-logs-and-tracing-edit.png)
 
    ![Stage prod showing Rate 20 Burst 40 throttling and active access logging](/images/5-Workshop/5-3-4/28-websocket-prod-stage-throttling-and-logging.png)
-4. **Test and hand over.** A `wscat` connection to `wss://…/prod` without a ticket returned HTTP `401` as expected. Share the WebSocket URL with the frontend owner, the `https://…/prod` management endpoint with the backend owner, and the API ID with the IAM owner. The API Gateway test screenshot is ready for inclusion in section 5.4.2.
-5. **Prepare the outbound Lambda.** Create `omni-outbound-sender` with 256 MB of memory and a 15-second timeout, then save all seven environment variables for DynamoDB, SSM (`TELEGRAM_TOKEN_SSM_PATH`, `ORIGIN_VERIFY_PARAM`), WebSocket, and `ALLOWED_ORIGIN` matching the CloudFront domain (`https://dm57eupshw0mv.cloudfront.net`). The deployed package includes `origin-guard.mjs` (synced in PR #7 `3e995b1`) and uses `omni-outbound-role` with `execute-api:ManageConnections` scoped to `zfvwpb2tz1/prod/POST/@connections/*`. Configuration screenshots are included below.
+4. **Verify the API.** Use your API's WebSocket URL (`wss://<api-id>.execute-api.<region>.amazonaws.com/<stage>`) and management endpoint (`https://<api-id>.execute-api.<region>.amazonaws.com/<stage>`) in the relevant frontend settings and Lambda environment variables. Find the API ID and stage in API Gateway. A connection without a ticket returned HTTP `401` in the team's test; repeat the check for your deployment and record your result.
+5. **Connect the functions.** Check `omni-outbound-sender` from 5.3.3 for 256 MB of memory, a 15-second timeout, your table names, SSM paths and origin. Set `WS_ENDPOINT` on Normalizer, API and Outbound to the **HTTPS** management endpoint including the stage. Grant their three roles `execute-api:ManageConnections` as described in [5.3.1](../1-cognito-ssm-iam/) with the new API ID. Reserve the `wss://` URL for the browser.
 
    ![Outbound Lambda creation form](/images/5-Workshop/5-3-4/06-lambda-outbound-sender-create-form.png)
 
@@ -43,8 +43,9 @@ Connect Telegram to OmniInbox in both directions and update conversations in the
 
    ![ZIP file selection dialog](/images/5-Workshop/5-3-4/19-lambda-code-update-zip-dialog.png)
 
-![Outbound Lambda Node.js 22.x runtime and arm64 architecture](/images/5-Workshop/5-3-4/14-lambda-outbound-sender-runtime-node22-arm64.png)
-6. **Register the Telegram webhook through CloudFront.** From AWS CloudShell in `ap-southeast-2`, read `/omniinbox/prod/telegram_bot_token` and `/omniinbox/prod/webhook_secret` directly from Parameter Store into shell variables (without printing them) and call `setWebhook` targeting `https://dm57eupshw0mv.cloudfront.net/prod/webhook/telegram` with `allowed_updates: ["message"]`. `getWebhookInfo` confirmed the CloudFront URL, `pending_update_count: 0`, and no `last_error_message`, followed by `unset` on both sensitive variables.
+   ![Outbound Lambda Node.js 22.x runtime and arm64 architecture](/images/5-Workshop/5-3-4/14-lambda-outbound-sender-runtime-node22-arm64.png)
+
+6. **Register the Telegram webhook through CloudFront.** In AWS CloudShell in the same Region, set `TELEGRAM_TOKEN_SSM_PATH` and `WEBHOOK_SECRET_SSM_PATH` to the SecureString parameter paths configured in 5.3.1. Read each with `aws ssm get-parameter --with-decryption` into a shell variable without printing its value. Call Telegram `setWebhook` for `https://<your-cloudfront-domain>/prod/webhook/telegram`, passing `secret_token` as your webhook secret and `allowed_updates` as `["message"]`. Telegram sends this value in the `X-Telegram-Bot-Api-Secret-Token` header; the Ingest handler rejects requests without a matching header. Call `getWebhookInfo` to verify the URL and check for delivery errors, then clear the shell variables. The screenshot records the team's URL and result; use your own domain and parameter paths.
 
    ![Register the Telegram webhook through CloudFront and verify with getWebhookInfo in CloudShell](/images/5-Workshop/5-3-4/07-telegram-setwebhook-and-info.png)
 

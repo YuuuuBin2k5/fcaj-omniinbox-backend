@@ -34,7 +34,7 @@ Nhóm đề xuất chuyển **OmniInbox-Manual** từ **Pay-as-you-go** sang **C
 
 {{< workshop-screenshot plainfilename="true" src="images/5-Workshop/5-5/screenshot_1797655226.png" alt="OmniInbox-Manual hiển thị gói Free với giá 0 USD/tháng và trạng thái Within allowance." >}}
 
-Ảnh trên cho thấy mức sử dụng nằm trong hạn mức của gói Free (**Within allowance**). Khi triển khai phương án này, nhóm sẽ hoàn tất cập nhật và xác nhận mục **Billing** của distribution hiển thị **Free**.
+Ảnh xác nhận mức sử dụng nằm trong hạn mức tại thời điểm kiểm tra (**Within allowance**). Dừng tại màn hình xem trước. Trước khi quyết định chuyển gói, đối chiếu [tính năng được hỗ trợ](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html) với cấu hình đang dùng, nhất là hai quy tắc WAF, ghi log và các chính sách cho REST. Nhóm vẫn dùng Pay-as-you-go.
 
 ### Đánh đổi khi chọn gói Free
 
