@@ -139,4 +139,4 @@ Trong phần này, bạn sẽ tìm hiểu cách dọn các tài nguyên đã t�
 
 Bạn có thể kiểm tra lại sau **24 giờ** và **48 giờ**, sau đó đối chiếu hóa đơn cuối kỳ. Tổng chi phí tháng vẫn có thể bao gồm thời gian đã sử dụng dịch vụ trước khi dọn. Giữ `OmniInbox-Monthly-Budget` (10 USD/tháng) trong thời gian đối chiếu và giữ nguyên Budget dùng chung của tài khoản.
 
-Phạm vi trên chỉ gồm các tài nguyên tạo thủ công. Phần dọn dẹp các stack, tài nguyên có chính sách giữ lại và tài nguyên bootstrap như `CDKToolkit` thuộc **mục 5.7.3**.
+Phạm vi trên chỉ gồm các tài nguyên tạo thủ công.

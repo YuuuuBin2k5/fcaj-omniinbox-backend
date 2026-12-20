@@ -103,9 +103,9 @@ Ngày 19/12/2026, Vĩ bàn giao cấu hình sau cho môi trường Sydney. Tài 
 - [ ] Duy xác nhận phạm vi dùng bot và OAC, các liên kết với REST, thời điểm ngừng nguồn gửi và thứ tự bàn giao log.
 - [ ] Hoài Nam đối chiếu mã C2, C5–C8, các tác vụ đang xử lý và chính sách giữ backup cùng Vĩ.
 - [ ] Vĩ rà liên kết Amplify của Web ACL, các Role dùng chung, thời hạn audit và phần chi phí cần theo dõi tiếp.
-- [ ] Trung Nam đối chiếu hai bản VI/EN với từng quyết định, kiểm tra minh chứng đã lọc và ghi lại các mục cần xem lại trước khi chuyển sang phần CDK.
+- [ ] Trung Nam đối chiếu hai bản VI/EN với từng quyết định, kiểm tra minh chứng đã lọc và ghi lại các mục cần xem lại trước khi bàn giao báo cáo.
 
-**Phạm vi CDK.** Stack, tài nguyên giữ lại theo chính sách của stack và phần bootstrap thuộc [mục 5.7.3](report/content/5-Workshop/7-cdk-recreation/3-cleanup/_index.vi.md). Nếu có `CDKToolkit`, bucket chứa asset, ECR repository hay IAM Role dùng chung, nhóm giữ nguyên để kiểm tra phụ thuộc và chi phí riêng.
+**Phạm vi.** Chỉ đối chiếu tài nguyên của môi trường `manual-demo`. Giữ nguyên tài nguyên dùng chung và ghi rõ các dịch vụ còn phụ thuộc.
 
 ### Tiêu chí xác minh nếu có đợt dọn được duyệt sau này
 

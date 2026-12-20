@@ -139,4 +139,4 @@ This section explains how to remove the resources created in [section 5.3](../3-
 
 Consider checking again after **24 hours** and **48 hours**, then compare the final bill. The monthly total may include usage from before cleanup. Keep `OmniInbox-Monthly-Budget` (USD 10 per month) through reconciliation and leave the shared account budget unchanged.
 
-This procedure covers manually created resources only. Stacks, resources retained by stack policies and bootstrap resources such as `CDKToolkit` fall under **section 5.7.3**.
+This procedure covers manually created resources only.
