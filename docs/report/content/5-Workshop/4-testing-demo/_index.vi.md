@@ -4,7 +4,7 @@ date: 2026-12-18
 weight: 4
 chapter: false
 pre: " <b> 5.4. </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: []
@@ -12,6 +12,10 @@ params:
 ---
 
 Trong phần này, bạn sẽ theo dõi một tin nhắn từ lúc gửi đến khi Portal nhận được sự kiện WebSocket, kiểm tra lịch sử sau khi tải lại và đối chiếu kết quả với CloudWatch. Nhóm dùng môi trường `manual-demo` tại **Asia Pacific (Sydney)** (`ap-southeast-2`), stage `prod`. Telegram là kênh thật. WebChat, Shopee và Zalo là các kênh **mô phỏng**.
+
+**[Xem video demo OmniInbox trên YouTube](https://www.youtube.com/watch?v=oyU8aZz6aiY)** · 16:32
+
+**[Mở OmniInbox trên CloudFront](https://dm57eupshw0mv.cloudfront.net/)**. Để vào hộp thư nhân viên, bạn cần tài khoản do nhóm cấp. Bạn có thể xem [ảnh Portal và kết quả kiểm thử hai chiều](1-message-flow/) mà không cần đăng nhập.
 
 ## 1. Kết quả kiểm thử trên AWS
 

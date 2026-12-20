@@ -4,14 +4,12 @@ date: 2026-12-18
 weight: 4
 chapter: false
 pre: " <b> 5.4.4 </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: ["Nhật Anh"]
   report_section: "5.4.4"
 ---
-
-<!-- Trung Nam chủ trì, Nhật Anh phối hợp. Giữ draft đến khi có video và duyệt cả hai bản. -->
 
 Khi gửi một tin WebChat, bạn cần trả lời ba câu hỏi. Mất bao lâu để Simulator nhận phản hồi từ API? Khi nào Portal nhận sự kiện? Mỗi hàm Lambda chạy trong bao lâu? Trong bài này, bạn thu hai tệp CSV trên cùng máy và đối chiếu với CloudWatch tại Sydney (`ap-southeast-2`).
 
@@ -39,7 +37,7 @@ npm run test:e2e -- performance.spec.js --workers=1
 ## 2. Chuẩn bị lượt đo Sydney
 
 1. Đối chiếu bản CloudFront với `build-manifest.json` theo mục 5.3.5. Ghi phiên bản frontend và Lambda thực tế. Khi đo R1809 và R1810 trên #11, nhóm giữ #7 để khôi phục. Bản #7 thiếu bảng đo. Ngày 19/12/2026, nhóm triển khai #15 (`ccd188e`) và giữ #14 (`7c272ab`) để khôi phục. Các số đo bên dưới vẫn thuộc #11. Nhãn `http` chỉ cho biết ứng dụng dùng HTTP.
-2. Xác nhận E01–E05 và thử WebChat hai chiều theo [MF-03 ở mục 5.4.1](../1-message-flow/). Chỉ gửi dữ liệu thử trong thời gian đã duyệt. Kiểm tra `VITE_SIMULATOR_WEBHOOK_AUTH=true`, `REQUIRE_SIMULATOR_AUTH=true` và nhờ người phụ trách xác nhận `ALLOW_SIMULATOR=true` cho lượt thử. Ghi lại giá trị ban đầu.
+2. Xác nhận E01–E05 và thử WebChat hai chiều theo [MF-03 ở mục 5.4.1](../1-message-flow/). Chỉ gửi dữ liệu thử trong cửa sổ bạn đã duyệt. Kiểm tra `VITE_SIMULATOR_WEBHOOK_AUTH=true`, `REQUIRE_SIMULATOR_AUTH=true`. Ghi lại giá trị ban đầu của `ALLOW_SIMULATOR`, bật cờ này trong **Lambda → omni-webhook-ingest → Configuration → Environment variables** chỉ cho lượt thử, rồi khôi phục và xác minh giá trị cũ ngay sau đó.
 3. Dùng hai hồ sơ trình duyệt độc lập trên cùng máy để hai phiên dùng chung đồng hồ. Giữ quy ước MF-03. **A nhận ở Portal, B gửi từ Simulator**. [Hướng dẫn frontend](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/PERFORMANCE.md) gọi hai tab theo thứ tự ngược lại. Đặt tên tệp theo vai trò.
 4. Đặt mã lượt đo. Ghi giờ bắt đầu và kết thúc kèm múi giờ, môi trường, trình duyệt, mạng, số tab, số người gửi đồng thời, kênh, kích thước tin, nhịp gửi, số lần dự kiến và khoảng chờ sau tin cuối. Chọn lúc ít lưu lượng khác để nhận diện đúng các tin thử.
 
@@ -59,11 +57,11 @@ Bộ [tổng hợp kết quả của PR #12](https://github.com/YuuuuBin2k5/fcaj
 
 ## 3. Thu hai tệp CSV
 
-1. Để lặp lại R1810, bỏ qua bước làm nóng. Nếu cần làm nóng cho lượt khác, gửi tin thử trước khi đặt lại hai bộ đo. Trong Hộp thư của cả hai phiên, mở **Công cụ QA và đo độ trễ**, chọn **Phiên mới** và xác nhận xóa số liệu cũ. Kiểm tra **Hiệu năng · http** và **Đang đo**.
+1. Với R1810, dùng hội thoại QA mới và không gửi tin làm nóng để khớp lượt đã ghi nhận. Nếu tạo lượt riêng có làm nóng, gửi tin đó trước rồi đặt lại hai bộ đo. Trong Hộp thư của cả hai phiên, mở **Công cụ QA và đo độ trễ**, chọn **Phiên mới** và xác nhận xóa số liệu cũ. Kiểm tra **Hiệu năng · http** và **Đang đo**.
 2. Giữ A ở Hộp thư và kiểm tra **Trực tuyến**. Chuyển B sang Simulator trong cùng tab. Ví dụ, gửi tuần tự 20 tin WebChat đến cùng một hội thoại thử. Dùng `externalMessageId` khác nhau, cùng kích thước và nhịp gửi. Ghi số lần thực sự gửi. Tách riêng Shopee, Zalo, thử gửi trùng, gây lỗi và gửi lại.
 3. Đợi hết khoảng quan sát đã chọn. Ghi số **Đang chờ** và chọn **Dừng đo** ở A. Quay về Hộp thư ở B bằng điều hướng trong ứng dụng rồi dừng đo ở B. Dừng đo giữ nguyên các dòng đang chờ và yêu cầu vẫn có thể hoàn tất sau đó.
 4. Chọn **Tải CSV** ở từng tab, lưu riêng tệp người gửi và người nhận. **Xuất CSV** sao chép vào bộ nhớ tạm. Nếu trình duyệt từ chối, dùng **Tải CSV**. Kiểm tra tệp trước khi tải lại trang, đăng xuất hoặc mở phiên mới vì các thao tác này xóa dữ liệu đo trong tab.
-5. Chụp trọn hai bảng sau khi dừng đo. Che thông tin nhận diện trước khi chia sẻ. Ngay khi kết thúc hoặc gặp lỗi, nhờ người phụ trách khôi phục cờ Simulator và kiểm tra lại sau khi tải lại Console.
+5. Chụp trọn hai bảng sau khi dừng đo. Che thông tin nhận diện trước khi chia sẻ. Ngay khi kết thúc hoặc gặp lỗi, khôi phục giá trị Simulator ban đầu và xác minh sau khi tải lại trang cấu hình Lambda.
 
 [Bảng đo](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/976d013516cb870c92d2481560c52322f7bcf81a/src/features/inbox/PerformancePanel.jsx) vẫn ghi khi đóng bảng. Mỗi tab giữ tối đa 1.000 dòng chung cho REST và WS. Khi thấy **Đã đủ mẫu**, lưu CSV và bắt đầu lượt mới. Đánh dấu lượt bị giới hạn để tránh coi dữ liệu thiếu là kết quả đầy đủ.
 

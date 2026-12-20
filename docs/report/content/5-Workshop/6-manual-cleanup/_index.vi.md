@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 6
 chapter: false
 pre: " <b> 5.6. </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: ["Vi","Hoài Nam","Duy","Nhật Anh"]
@@ -54,7 +54,7 @@ Trong phần này, bạn sẽ tìm hiểu cách dọn các tài nguyên đã t�
 
 1. Trong **CloudFront → Distributions**, chọn `OmniInbox-Manual`. Kiểm tra hai origin gồm S3 lưu frontend và REST API phục vụ đường dẫn `/prod/*`.
 2. Khi không còn cần truy cập bản demo, chọn **Disable** và đợi CloudFront cập nhật xong. Gỡ liên kết với Web ACL của bài thực hành, đợi thay đổi có hiệu lực rồi chọn **Delete** cho distribution đã tắt. Xem [hướng dẫn xóa distribution của AWS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowToDeleteDistribution.html).
-3. Trong **AWS WAF**, kiểm tra các tài nguyên liên kết với `omniinbox-prod-web-acl`. Chỉ [xóa Web ACL](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-deleting.html) khi không còn liên kết. Trong môi trường minh họa, liên kết với Amplify chưa được xác minh nên Web ACL được giữ lại.
+3. Trong **AWS WAF**, kiểm tra các tài nguyên liên kết với `omniinbox-prod-web-acl`. Chỉ [xóa Web ACL](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-deleting.html) khi không còn liên kết. Trong tài khoản minh họa dùng chung, giữ lại Web ACL nếu chưa xác minh hết các liên kết ngoài phạm vi bài thực hành.
 4. Kiểm tra **Origin Access Control (OAC)** đã cấu hình ở [mục 5.3.6](../3-manual-deployment/6-s3-cloudfront-waf/). Chỉ xóa OAC khi không còn distribution nào sử dụng.
 5. Vào **Amazon S3 → General purpose buckets**, chọn bucket frontend `omniinbox-frontend-sydney-k7m2`. Sau khi kiểm tra bản lưu và các phiên bản object, chọn **Empty**, rồi **Delete** nếu bucket chỉ dành cho bài thực hành.
 
@@ -137,6 +137,6 @@ Trong phần này, bạn sẽ tìm hiểu cách dọn các tài nguyên đã t�
 | S3, DynamoDB và AWS Backup | Mỗi bản sao còn lưu đều có mục đích, thời hạn lưu và chi phí cần theo dõi. |
 | Billing and Cost Management | Khi dữ liệu Billing cập nhật, đối chiếu **Bills** và **Cost Explorer** nếu đã bật. Tách mức sử dụng mới khỏi các khoản phí ghi nhận muộn và phí lưu trữ còn lại. |
 
-Bạn có thể kiểm tra lại sau **24 giờ** và **48 giờ**, sau đó đối chiếu hóa đơn cuối kỳ. Tổng chi phí tháng vẫn có thể bao gồm thời gian đã sử dụng dịch vụ trước khi dọn. Giữ `OmniInbox-Monthly-Budget` (10 USD/tháng) trong thời gian đối chiếu và giữ nguyên Budget dùng chung của tài khoản.
+Bạn có thể kiểm tra lại sau **24 giờ** và **48 giờ**, sau đó đối chiếu hóa đơn cuối kỳ. Tổng chi phí tháng vẫn có thể bao gồm thời gian đã sử dụng dịch vụ trước khi dọn. Giữ ngân sách đã tạo ở mục 5.2 trong thời gian đối chiếu; `OmniInbox-Monthly-Budget` (10 USD/tháng) là ví dụ của nhóm. Giữ nguyên mọi Budget dùng chung của tài khoản.
 
-Phạm vi trên chỉ gồm các tài nguyên tạo thủ công. Phần dọn dẹp các stack, tài nguyên có chính sách giữ lại và tài nguyên bootstrap như `CDKToolkit` thuộc **mục 5.7.3**.
+Phạm vi trên chỉ gồm các tài nguyên tạo thủ công.

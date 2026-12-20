@@ -4,7 +4,7 @@ date: 2026-12-08
 weight: 7
 chapter: false
 pre: " <b> 5.3.7 </b> "
-draft: true
+draft: false
 params:
   owner: "Trung Nam"
   contributors: ["Vi"]
@@ -377,11 +377,11 @@ Mở stage `prod` của REST API ở [mục 5.3.3](../3-lambda-rest-api/). Acces
 
 #### Tạo Log Group đích
 
-1. Trong CloudWatch, mở **Logs** → **Log Management**. Tại tab **Log groups**, chọn **Create log group**.
+1. Trong CloudWatch, mở **Logs** → **Log Management**. Tại tab **Log groups**, tìm `/aws/apigateway/omniinbox-rest-api-prod`. Dùng lại nếu đã có; nếu chưa có thì chọn **Create log group**.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00-api-create-log-group.png" alt="Nút Create log group trong CloudWatch Log Management" >}}
 
-2. Nhập <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code> tại **Log group name**. Đặt **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**.
+2. Nếu tạo mới, nhập <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code> tại **Log group name**, đặt **Retention setting** là **1 week (7 days)** và **Log class** là **Standard**. Nếu đã có, kiểm tra và cập nhật retention khi cần.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00a-rest-log-group-settings.png" alt="Tên, retention và Log class của Log Group REST" >}}
 
@@ -407,7 +407,7 @@ Mở stage `prod` của REST API ở [mục 5.3.3](../3-lambda-rest-api/). Acces
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-04-rest-stage-edit.png" alt="Stage prod và nút Edit của Logs and tracing trên REST API" >}}
 
-5. Đặt **Logging level** là **Errors and info logs**, để **Data tracing** tắt và bật **Access logging**. Tại **Access log destination ARN**, nhập ARN của Log Group <code data-copy>/aws/apigateway/omniinbox-rest-api-prod</code>. Nếu ARN sao chép từ CloudWatch kết thúc bằng `:*`, bỏ phần `:*` trước khi dán. Trong **Log format**, dán JSON một dòng bên dưới.
+5. Kiểm tra **Logging level** là **Errors and info logs**, **Data tracing** tắt và **Access logging** đang bật. Đây là cấu hình đã hướng dẫn ở 5.3.3. Nếu access logging chưa có, hãy bật và dùng đích `/aws/apigateway/omniinbox-rest-api-prod` hiện có thay vì tạo nhóm thứ hai. Nếu ARN kết thúc bằng `:*`, bỏ hậu tố đó. Dùng JSON một dòng dưới đây làm định dạng thống nhất cho cả hai mục.
 
    ```json
    {"requestId":"$context.requestId","extendedRequestId":"$context.extendedRequestId","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","resourcePath":"$context.resourcePath","status":"$context.status","responseLatency":"$context.responseLatency","integrationLatency":"$context.integrationLatency","responseLength":"$context.responseLength"}
@@ -437,9 +437,11 @@ Mở stage `prod` của REST API ở [mục 5.3.3](../3-lambda-rest-api/). Acces
 
 Dùng stage `prod` của WebSocket API ở [mục 5.3.4](../4-telegram-websocket/) để ghi thông tin kết nối vào CloudWatch Logs. Cuối bước này, bạn sẽ kiểm tra một sự kiện `CONNECT` thành công.
 
+Execution Log Group do API Gateway tạo riêng, khác với Custom access Log Group tạo bên dưới. Trong CloudWatch, tìm execution group được tạo cho WebSocket API và stage `prod` của bạn rồi đặt retention **1 week (7 days)**. Tên nhóm do AWS tạo có API ID và stage; không dùng thay Log Group access tùy chỉnh. Đây là thiết lập khuyến nghị cho lab. [CSV kiểm tra ngày 19/12](../../../../evidence/5-4-2-cloudwatch-2026-12-19.csv) ghi nhận nhóm execution log này của bản demo vẫn là `no_expiry`.
+
 #### Tạo Log Group đích
 
-1. Trong CloudWatch, mở **Logs** → **Log Management**. Tại tab **Log groups**, chọn **Create log group**.
+1. Trong **CloudWatch → Logs → Log Management**, tìm `/aws/apigateway/omniinbox-ws-api-prod`. Nếu đã tạo ở 5.3.4, kiểm tra retention, sao chép ARN và chuyển tới phần cấu hình stage. Nếu chưa có, chọn **Create log group**.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/06-00-api-create-log-group.png" alt="Nút Create log group trong CloudWatch Log Management" >}}
 
@@ -498,8 +500,6 @@ Dùng stage `prod` của WebSocket API ở [mục 5.3.4](../4-telegram-websocket
 5. Trong JSON, đối chiếu <code data-copy>routeKey</code> là <code data-copy>$connect</code>, <code data-copy>eventType</code> là <code data-copy>CONNECT</code> và <code data-copy>status</code> là <code data-copy>200</code>.
 
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/07-10-ws-connect-event.png" alt="Sự kiện WebSocket CONNECT với status 200" >}}
-
-<!-- VI-TRAIL-BEGIN | Vĩ phụ trách cấu hình CloudTrail. Trung Nam đối chiếu sự kiện và tổng hợp minh chứng. Ảnh VI/EN dùng chung trong static/images/5-Workshop/5-3-7/. -->
 
 ## Theo dõi thay đổi cấu hình bằng AWS CloudTrail {#cloudtrail}
 
@@ -752,5 +752,3 @@ Trong phần này, bạn sẽ tìm sự kiện `CreateWebACL` và đối chiếu
    {{< workshop-screenshot src="images/5-Workshop/5-3-7/trail-06-event.png" alt="Khung Details của sự kiện CreateWebACL hiển thị thời gian, nguồn wafv2.amazonaws.com và vùng us-east-1" >}}
 
 Tham khảo [tạo trail bằng Console](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-create-a-trail-using-the-console-first-time.html), [tìm tệp log](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/get-and-view-cloudtrail-log-files.html) và [tra cứu Event history](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events-console.html).
-
-<!-- VI-TRAIL-END -->

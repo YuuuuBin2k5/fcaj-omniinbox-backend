@@ -4,7 +4,7 @@ date: 2026-12-09
 weight: 6
 chapter: false
 pre: " <b> 5.3.6 </b> "
-draft: true
+draft: false
 params:
   owner: "Duy"
   contributors: ["Vi","Hoài Nam"]
@@ -17,15 +17,15 @@ Serve the frontend over HTTPS through CloudFront and keep the S3 bucket private.
 
 ## Private S3 bucket in Sydney
 
-In the team account, open **S3 → General purpose buckets → Create bucket**. Create `omniinbox-frontend-sydney-k7m2` in Sydney (`ap-southeast-2`). Under **Permissions**, confirm **Block all public access** is **On**. Leave S3 website hosting disabled so CloudFront can use the regular bucket endpoint with Origin Access Control (OAC).
+In your AWS account, open **S3 → General purpose buckets → Create bucket**. Choose a globally unique bucket name and the Region used by the workshop. Under **Permissions**, confirm **Block all public access** is **On**. Leave S3 website hosting disabled so CloudFront can use the regular bucket endpoint with Origin Access Control (OAC). `omniinbox-frontend-sydney-k7m2` in Sydney (`ap-southeast-2`) is the team's example.
 
 ![Select Sydney when creating the frontend bucket](/images/5-Workshop/5-3-6/29-s3-create-frontend-bucket-sydney.png)
 
 ![Enable Block all public access when creating the bucket](/images/5-Workshop/5-3-6/30-s3-create-bucket-ownership-and-block-public-access.png)
 
-## Steps once the REST origin is ready
+## Create the distribution once you have the REST API ID
 
-1. Obtain the Regional API Gateway `REST_ORIGIN_URL` from Hoài Nam. Create a CloudFront distribution with S3 as the default behavior's origin. Use OAC to sign requests and a bucket policy scoped to the distribution. Set `index.html` as the default root object.
+1. Get the Regional REST API ID from 5.3.3. In Sydney, the hostname is `<rest-api-id>.execute-api.ap-southeast-2.amazonaws.com`. If the `prod` stage exists, compare this hostname with the **Invoke URL**. Omit the protocol and stage path. In CloudFront, create a distribution with your S3 bucket as the default origin. For that origin, choose **Origin access control settings (recommended)**, create/select an OAC that signs requests, and set `index.html` as the default root object. After creating the distribution, apply the bucket policy CloudFront generates for that distribution; keep Block Public Access on and verify the policy scopes `s3:GetObject` to the distribution ARN. Save the distribution ID and domain name for later steps.
 
    ![Select the pay-as-you-go plan](/images/5-Workshop/5-3-6/33-cloudfront-create-select-pay-as-you-go.png)
 
@@ -34,27 +34,25 @@ In the team account, open **S3 → General purpose buckets → Create bucket**. 
    ![Select the S3 origin and grant CloudFront private bucket access](/images/5-Workshop/5-3-6/35-cloudfront-create-private-s3-origin.png)
 
    ![Review CloudFront settings before creation](/images/5-Workshop/5-3-6/37-cloudfront-review-before-creation.png)
-2. Add the REST API as the second origin. For the `/prod/*` behavior, leave the origin path empty because the URL already includes the `/prod` stage. Use HTTPS to the origin, the `CachingDisabled` cache policy, and the `AllViewerExceptHostHeader` origin request policy. Select the full method group to support `POST`, `PATCH`, and `OPTIONS`.
+2. Add the REST API as the second origin using the hostname from step 1. For the `/prod/*` behavior, leave the origin path empty because the behavior path includes the `/prod` stage. Use HTTPS to the origin, the `CachingDisabled` cache policy, and the `AllViewerExceptHostHeader` origin request policy. Select the full method group to support `POST`, `PATCH`, and `OPTIONS`.
 
    ![Select the HTTP methods for the API behavior](/images/5-Workshop/5-3-6/47-cloudfront-prod-behavior-allowed-http-methods.png)
 
    ![Select the cache and origin request policies for the API](/images/5-Workshop/5-3-6/48-cloudfront-prod-behavior-cache-and-origin-request-policies.png)
-3. Coordinate with Vi to associate a global WAF Web ACL with CloudFront. Duy configured the custom header `x-omni-origin-verify` on the REST API origin of distribution `E39MR637G1IOL4` with the value matching `/omniinbox/prod/origin_verify_secret` (redacted in the screenshot). Verify that the relevant Lambda functions validate the header before processing requests. Cognito and WebSocket connections use their own endpoints.
+3. Associate a WAF Web ACL scoped for CloudFront with your distribution as described below. Add the custom header `x-omni-origin-verify` to the REST API origin and set its value from your `/omniinbox/prod/origin_verify_secret` SecureString. Verify that the relevant Lambda functions validate the header before processing requests. Cognito and WebSocket connections use their own endpoints. The screenshot records the team's distribution and redacted value.
 
    ![Configure the x-omni-origin-verify custom header on the CloudFront REST API origin with the secret value redacted](/images/5-Workshop/5-3-6/43-cloudfront-api-origin-custom-header.png)
-4. Hand over `PUBLIC_API_BASE_URL=https://<cloudfront-domain>/prod` to Nhật Anh, update `ALLOWED_ORIGIN` with the website origin, and upload the cloud build to S3. The frontend uses hash navigation. Preserve API error statuses and bodies by avoiding a distribution-wide rule that rewrites `403/404` to `index.html` with HTTP `200`.
+4. Set `ALLOWED_ORIGIN` on Ingest, API and Outbound to `https://<cloudfront-domain>` without a path or trailing slash. Use `https://<cloudfront-domain>/prod` for `VITE_REST_API_URL` in 5.3.5. The Portal uses hash navigation. Preserve API status codes and response bodies. Avoid a distribution-wide rewrite of 403/404 errors to HTTP 200 with `index.html`.
 
    ![S3 confirms the build upload](/images/5-Workshop/5-3-6/54-s3-frontend-upload-succeeded.png)
 
    ![Verify index.html and assets at the bucket root](/images/5-Workshop/5-3-6/55-s3-frontend-root-index-html-and-assets.png)
 
-<!-- VI-WAF-BEGIN | Vi owns WAF. Duy owns S3, CloudFront and the custom header. Hoài Nam and Duy verify the origin guard. VI/EN share static/images/5-Workshop/5-3-6/. -->
-
 ## Protect the CloudFront distribution with AWS WAF {#waf}
 
 In this section, you will create a web ACL to protect the OmniInbox web portal, REST API and Telegram webhook. A web ACL contains the rules that AWS WAF applies to requests passing through CloudFront.
 
-Use the distribution you created earlier in section **5.3.6**. Make sure the S3 bucket contains the website files from section **5.3.5** and that `/prod/*` routes to the REST API from section **5.3.3**. The button names below match the English-language AWS console.
+Check that the distribution has both origins and that `/prod/*` routes to the REST API. You can associate the web ACL before uploading the frontend. Wait until S3 contains `index.html` and CloudFront finishes deploying before running E03 in step 6.
 
 ### 1. Identify the distribution
 
@@ -358,6 +356,8 @@ Requests to the API and Telegram webhook can contain tokens in the `Authorizatio
 
 ### 6. Compare an allowed request and a blocked request (E03)
 
+On a first deployment, pause here. Return to [step 5 of 5.3.3](../3-lambda-rest-api/) to configure CORS and deploy REST. Complete 5.3.4 and [upload the frontend in 5.3.5](../5-frontend/) before testing the two requests below.
+
 On your test distribution, send two GET requests to the same file with the same `User-Agent`. Replace the example domain with your CloudFront domain. The ASCII query after `?` includes `q=`.
 
 ```powershell
@@ -371,9 +371,9 @@ foreach ($size in 12, 2049) {
 
 Expect **12 bytes → HTTP 200** and **2,049 bytes → HTTP 403**. If results differ, check the domain, web ACL association and `SizeRestrictions_QUERYSTRING` action. Confirm the rule and timestamp before attributing a block to WAF.
 
-Vi’s original screenshot below used a missing `User-Agent`. With the current Count override, use query length for E03.
+The screenshot below records the 19 December 2026 (02:26 UTC) E03 run on AWS CloudShell, returning HTTP 200 for a 12-byte query string and HTTP 403 for a 2,049-byte query string.
 
-{{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-07-e03-http.png" alt="PowerShell showing 200 OK for Normal and 403 Forbidden for No User-Agent" >}}
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/06-e03-query-http.png" alt="AWS CloudShell in Sydney returning HTTP 200 for a 12-byte query and HTTP 403 for a 2,049-byte query" >}}
 
 #### Find the AWS WAF metrics in CloudWatch
 
@@ -415,9 +415,9 @@ If either row is missing, check that the Region is **N. Virginia** and that Powe
 
 On 19 December 2026 (UTC+7), the 09:26 screenshots cover the three-rule web ACL. At 09:30, after removing the custom rule, the team repeated the test with two rules and again observed 200/403 and one CloudWatch block. No separate screenshots were taken for the second run. [E03 and Telegram evidence](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/49b9341f83b828a36ffd2dec39b110954646d7e8/docs/report/evidence/5-3-5-manual-2026-12-19-E03-Telegram.md)
 
-The following graph illustrates Vi’s earlier test at 06:55 UTC.
+The graph below shows the corresponding CloudWatch `BlockedRequests` result at 02:26 UTC on 19 December 2026 (before removing the custom rule). All four bars represent the same single blocked request across the web ACL, rule group, rule and label; do not sum them.
 
-{{< workshop-screenshot src="images/5-Workshop/5-3-6/waf-cw-period.png" alt="BlockedRequests at 1 around 06:55 UTC with Sum and 1 minute selected for both rows" >}}
+{{< workshop-screenshot src="images/5-Workshop/5-3-5/07-e03-query-cloudwatch.png" alt="CloudWatch at 02:26 UTC recording one blocked request across the web ACL, rule group, rule and SizeRestrictions_QueryString label" >}}
 
 #### Prepare for the security checks in section 5.4.2
 
@@ -429,15 +429,14 @@ In section **5.4.2**, you will check S3 access through OAC (E01), routing to the
 
 See [web ACL creation](https://docs.aws.amazon.com/waf/latest/developerguide/web-acl-creating.html), [Core rule set](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-baseline.html) and [rate-based rule settings](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html).
 
-<!-- VI-WAF-END -->
-
 ## Post-deployment checks
 
-Verify that the site loads over HTTPS and that direct public access to an S3 object is denied. Check that `/prod/*` reaches the REST origin, dynamic API responses are uncached, and API error statuses are preserved. Coordinate with Vi and Hoài Nam to test WAF and confirm that the origin guard rejects requests sent directly to the API origin even with valid application credentials. Record the E01–E05 results once the tests run.
+Verify that your site loads over HTTPS and direct public access to an S3 object is denied. Check that `/prod/*` reaches the REST origin, dynamic API responses are uncached, and API error statuses are preserved. Run the WAF and Origin Guard checks in [section 5.4.2](../../4-testing-demo/2-auth-access-security/) against your own distribution and API. Record E01–E05 results for your deployment separately from the team's historical results.
 
 ### HN-19 Frontend Release (PR #11 · `976d013`) & CloudFront Invalidation
 
-On 17–18 December 2026, Duy cut over the frontend from PR #7 (`6a1d087`) to **PR #11 (`976d013`)** via AWS CloudShell (`ap-southeast-2`) following the release checklist:
+**Team release record · 17–18 December 2026.** The following records Duy's cutover from PR #7 (`6a1d087`) to **PR #11 (`976d013`)** via AWS CloudShell (`ap-southeast-2`). These asset names, IDs and checksums describe that release; they are not steps to reproduce for a different build. The `verify.py` script and `build-manifest.json` used in that handoff are not included in the Workshop package.
+
 1. Verified bucket `omniinbox-frontend-sydney-k7m2` had all four Block Public Access flags enabled and distribution `E39MR637G1IOL4` (`dm57eupshw0mv.cloudfront.net`) was `Deployed`.
 2. Backed up all 21 existing S3 objects and metadata prior to cutover, confirming that the shared file `assets/vendor-motion-CjMwq0pQ.js` was missing `CacheControl` at S3 origin.
 3. Kept existing assets intact (no `--delete`), uploaded the 11 new assets first while setting `Cache-Control: public,max-age=31536000,immutable` on `assets/vendor-motion-CjMwq0pQ.js`, verified all 12/12 assets on S3, and uploaded `index.html` last (`text/html; charset=utf-8`, `no-cache,max-age=0,must-revalidate`).

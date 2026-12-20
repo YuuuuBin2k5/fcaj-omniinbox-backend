@@ -27,7 +27,7 @@ Các tài nguyên theo vùng đặt tại Sydney (ap-southeast-2), kết hợp A
 {{< workshop-screenshot src="images/5-Workshop/5-1/omniinbox-architecture.png" alt="Kiến trúc hệ thống OmniInbox" >}}
 
 1. **Tiếp nhận webhook qua tầng biên:** Telegram Bot (kênh thật) và Simulator (Shopee, Zalo, WebChat) gửi tin nhắn qua AWS WAF Global và Amazon CloudFront (nhánh REST/webhooks không cache) tới Amazon API Gateway (REST) rồi vào Lambda tiếp nhận webhook.
-2. **Đẩy tin vào hàng đợi:** Lambda tiếp nhận kiểm tra origin header và secret từ SSM Parameter Store, sau đó đẩy tin vào Amazon SQS (Inbound message queue) và trả phản hồi ngay; tin xử lý lỗi sau 5 lần nhận sẽ chuyển sang Dead-letter queue (DLQ).
+2. **Đẩy tin vào hàng đợi.** Ingest kiểm tra header xác minh origin cho cả hai đường dẫn. Telegram cần thêm webhook secret. Route Simulator yêu cầu Cognito và chỉ nhận tin khi `ALLOW_SIMULATOR=true`. Ingest xác nhận tiếp nhận sau khi gửi tin vào SQS.
 3. **Lấy tin chuẩn hóa:** Lambda chuẩn hóa tin nhắn đọc theo batch từ hàng đợi SQS để chuẩn hóa định dạng và kiểm tra điều kiện chống trùng.
 4. **Lưu tin nhắn và cập nhật hội thoại:** Lambda chuẩn hóa lấy khóa chống trùng trước khi xử lý tin nhắn. Sau đó, Lambda lưu tin nhắn và cập nhật hội thoại trong cùng một giao dịch DynamoDB. Khi ghi thành công, Lambda đánh dấu tin nhắn đã được xử lý.
 5. **Đẩy sự kiện thời gian thực:** Sau khi lưu thành công, hệ thống gửi sự kiện tin mới tới Amazon API Gateway WebSocket dựa trên danh sách kết nối lưu trong DynamoDB.
@@ -37,8 +37,8 @@ Các tài nguyên theo vùng đặt tại Sydney (ap-southeast-2), kết hợp A
 9. **Gửi phản hồi ra kênh thật:** Với hội thoại Telegram, Lambda phản hồi gọi Telegram Bot API để gửi tin tới khách hàng; với các kênh mô phỏng, hệ thống chỉ ghi nhận trạng thái đã xử lý mà không gọi ra ngoài.
 10. **Phân phối giao diện tĩnh:** CloudFront tải các tệp giao diện web từ bucket Amazon S3 riêng tư thông qua Origin Access Control (OAC).
 11. **Đăng nhập và xác thực JWT:** Nhân viên đăng nhập trực tiếp với Amazon Cognito để nhận JWT; API Gateway REST dùng Cognito Authorizer xác thực token này trước khi cho phép gọi các API nội bộ.
-12. **Ghi nhận log và chỉ số:** Các thành phần xử lý đẩy log (lưu giữ 7 ngày) và metric lỗi (lỗi chuẩn hóa, tin rơi vào DLQ) về Amazon CloudWatch; song song đó, AWS CloudTrail ghi nhận lịch sử thay đổi cấu hình quản trị.
-13. **Cảnh báo tự động:** Khi CloudWatch Alarm kích hoạt (có tin trong DLQ hoặc phát sinh lỗi chuẩn hóa), thông báo được gửi ngay qua Amazon SNS tới email quản trị.
+12. **Ghi log và theo dõi.** CloudWatch thu thập log và các chỉ số về lỗi chuẩn hóa và tin trong DLQ. Mục tiêu lưu log là 7 ngày. Trong [lần rà soát ngày 19/12](../4-testing-demo/2-auth-access-security/), 8/9 nhóm log đạt mốc này. Riêng execution log của WebSocket chưa có thời hạn xóa tự động. CloudTrail ghi nhận sự kiện quản trị.
+13. **Gửi cảnh báo.** Khi một trong hai alarm chuyển sang trạng thái `ALARM`, CloudWatch gửi thông báo đến SNS. Người nhận phải xác nhận đăng ký email để nhận được thông báo.
 
 {{% notice info %}}
 Mỗi hàm Lambda sử dụng một IAM Role riêng với các quyền tối thiểu cần thiết để thực hiện nhiệm vụ.

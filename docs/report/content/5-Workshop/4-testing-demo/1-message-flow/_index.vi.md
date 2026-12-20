@@ -4,15 +4,13 @@ date: 2026-12-19
 weight: 1
 chapter: false
 pre: " <b> 5.4.1 </b> "
-draft: true
+draft: false
 params:
   screenshot_revision: "e4e9a52a60c4"
   owner: "Nhật Anh"
   contributors: ["Duy","Trung Nam"]
   report_section: "5.4.1"
 ---
-
-<!-- Chủ trì: Nhật Anh. Phối hợp: Duy, Trung Nam. Giữ bản nháp trong lúc nhóm rà soát hai ngôn ngữ và minh chứng. -->
 
 Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận nhìn thấy, rồi kiểm tra lại sau khi tải trang. **HTTP 200 với `QUEUED` chỉ xác nhận Ingest đã đưa yêu cầu vào hàng đợi.** Để kết luận tin đã đến, cần đối chiếu sự kiện WebSocket, nội dung hiển thị và lịch sử đã lưu.
 
@@ -22,11 +20,11 @@ Mục tiêu là theo một tin thử từ lúc gửi đến khi người nhận 
 
 > **Bản dùng cho 13 bài đã đạt tại Sydney, ngày 18/12/2026.** CloudFront phục vụ frontend PR #11 (`976d013`), khớp 14 URL trong manifest. Nhóm đối chiếu mã API Handler, Normalizer và Outbound với [HN-19 `057b8cf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/commit/057b8cf257ef17a06083824b44bcbdb7913d01f8) ngày 17/12. Hai bài chạy lại dùng bộ kiểm thử [PR #13](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/pull/13) trên cùng bản ứng dụng. Phần phân trang của PR #12 chưa được triển khai trong lượt này.
 
-Trước khi chạy lại, nhờ người phụ trách đối chiếu SHA-256 của toàn bộ ZIP đang triển khai với gói phát hành tương ứng. Từ [thay đổi đóng gói `7080dcf`](https://github.com/YuuuuBin2k5/fcaj-omniinbox-backend/blob/7080dcf398ca0571d50b906138bef4da1a5eedbf/docs/hn19-outbound-integration.md), API Handler, Ingest và Outbound dùng chung mã Origin Guard. Chỉ so sánh `index.mjs` có thể bỏ sót thay đổi ở `origin-guard.mjs`. Ghi riêng phiên bản thực tế của từng hàm.
+Đối chiếu `CodeSha256` trên Lambda với SHA-256 dạng Base64 của từng ZIP đã tải lên theo [5.3.3](../../3-manual-deployment/3-lambda-rest-api/). Ghi lại phiên bản từng hàm. Với Ingest, API và Outbound, kiểm tra thêm `origin-guard.mjs` cùng cấp với `index.mjs`. Normalizer và WS không đóng gói helper này.
 
 ### Diễn tập trước khi dùng AWS
 
-Cài Chromium theo [mục 5.3.5](../../3-manual-deployment/5-frontend/). Tại thư mục frontend, chạy lần lượt hai lệnh sau. Lệnh đầu mở hai bài MF-10 trên mock. Lệnh sau diễn tập bộ kiểm thử AWS trong môi trường local, gồm các bước kiểm tra an toàn và 17 bài Playwright. Cả hai đều dùng dữ liệu giả lập.
+Dùng mã kiểm thử frontend #16 (`005e715`). Cài các thư viện và Chromium theo [mục 5.3.5](../../3-manual-deployment/5-frontend/). Lệnh đầu mở hai bài MF-10 trên mock. Lệnh sau chạy 9 bài kiểm tra an toàn và 17 bài Playwright với dữ liệu mô phỏng. Cả hai lệnh đều chạy cục bộ.
 
 ```bash
 npm run test:e2e -- --grep MF-10 --headed
@@ -37,8 +35,8 @@ Nếu webhook Telegram trả 403, ghi MF-01 và MF-02 là bị chặn. Có thể
 
 ## 1. Chuẩn bị hai phiên độc lập
 
-1. Đối chiếu [bản frontend trên CloudFront](../../3-manual-deployment/5-frontend/), phiên bản Lambda thực tế và kết quả E01–E05 cùng nhóm triển khai. Xem [cấu hình CloudFront và WAF](../../3-manual-deployment/6-s3-cloudfront-waf/). Dùng hai hồ sơ trình duyệt độc lập trên cùng máy. Đăng nhập Cognito bằng hai tài khoản thử, gọi là A và B. Mở `#inbox` ở A, `#simulator` ở B. Chỉ dùng bot và cuộc trò chuyện Telegram thử đã xác nhận.
-2. Khi bàn giao, Ingest có `ALLOW_SIMULATOR=false` và `REQUIRE_SIMULATOR_AUTH=true`. Chỉ với bài cần tạo tin qua Simulator, xác nhận route Cognito `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` và `REQUIRE_SIMULATOR_AUTH=true`. Với các bài đó, ghi lại cờ ban đầu và phối hợp với người phụ trách Ingest để chỉ bật `ALLOW_SIMULATOR=true` trong thời gian thử đã duyệt. Telegram có webhook riêng tại `POST /prod/webhook/telegram`.
+1. Đối chiếu [bản frontend trên CloudFront](../../3-manual-deployment/5-frontend/), phiên bản Lambda và kết quả E01–E05 của bạn trong AWS Console. Xem [cấu hình CloudFront và WAF](../../3-manual-deployment/6-s3-cloudfront-waf/). Dùng hai hồ sơ trình duyệt độc lập trên cùng máy. Đăng nhập Cognito bằng hai tài khoản thử, gọi là A và B. Mở `#inbox` ở A, `#simulator` ở B. Chỉ dùng bot và cuộc trò chuyện Telegram thử của bạn đã xác nhận.
+2. Với bài cần tạo tin qua Simulator, trước tiên xác nhận route Cognito `POST /prod/simulator/webhook/{channel}`, `VITE_SIMULATOR_WEBHOOK_AUTH=true` và `REQUIRE_SIMULATOR_AUTH=true`. Ghi lại giá trị ban đầu của `ALLOW_SIMULATOR`. Trong **Lambda → omni-webhook-ingest → Configuration → Environment variables**, bật `ALLOW_SIMULATOR=true` chỉ trong thời gian thử đã duyệt; sau đó khôi phục giá trị đã ghi và xác minh sau khi tải lại Console. Telegram có webhook riêng tại `POST /prod/webhook/telegram`.
 3. Mở **Developer Tools → Network** trước khi kết nối. Ghi mã cục bộ cho từng kết nối theo `clientType` của `POST /prod/ws-ticket` và lần mở WebSocket tương ứng. Portal có thể vẫn chạy nền khi người dùng xem Simulator. Kiểm tra đúng kết nối ở thẻ **Messages** của WebSocket. Không lưu vé hoặc URL chứa vé.
 4. Mỗi lần thử dùng một mã riêng, ví dụ `MF03-WEB-01`. Ghi giờ, kênh, phiên, mã hội thoại và mã tin đã thay thế bằng bí danh nhất quán. Nếu chỉ thấy tin sau khi GET lịch sử, ghi nhận đồng bộ bù và để phần thời gian thực chờ kiểm chứng.
 
@@ -64,9 +62,9 @@ Giữ một worker, không bật trace, video, ảnh chụp tự động, debug,
 
 ### Dữ liệu cần chuẩn bị
 
-Với các ca WebChat cần dữ liệu có sẵn, chọn hội thoại QA riêng trong 50 hội thoại đầu. Dùng `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$` và tên hiển thị `QA <customerId>`. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md). Không sửa hội thoại hiện có để ép trạng thái.
+Với các ca WebChat cần dữ liệu có sẵn, chọn hội thoại QA riêng trong 50 hội thoại đầu. Dùng `customerId` theo mẫu `^qa[a-z0-9_-]{6,38}$` và tên hiển thị `QA <customerId>`. Xem [điều kiện từng bài](https://github.com/YuuuuBin2k5/fcaj-omniinbox-frontend/blob/005e715b912940b152e98f67d6fb0e9e7d4e47ce/e2e-aws/README.md). Không sửa hội thoại hiện có. Bộ tạo fixture và `Run-One.ps1` dùng trong lượt R1812 không nằm trong file Workshop; nếu không có toolkit đã rà soát và dữ liệu chuẩn bị sẵn, hãy xem các ca `FAILED`, `SENDING`, `UNKNOWN` và thiếu `version` bên dưới là minh chứng lịch sử, không phải hướng dẫn tự tái tạo bằng cách sửa bản ghi thật. Chỉ chạy ca có điều kiện dữ liệu bạn có thể tạo và xác minh an toàn.
 
-**Chuẩn bị ba ca cuối của R1812.** Một người được phân quyền đã dùng bộ QA R3 để tạo ba hội thoại WebChat mới bằng một giao dịch có điều kiện, mỗi ca gồm một tin đến và một tin đi. Nhóm đối chiếu cả 9 bản ghi với kế hoạch, kiểm tra 50 hội thoại mới nhất trên chỉ mục `gsi-all-by-time` và tìm đủ ba ca ở trang đầu Portal. Chạy riêng `SENDING`, `UNKNOWN`, rồi mới đến `FAILED` sau khi lưu minh chứng ban đầu. Ba bài này dùng dữ liệu có sẵn, không cần bật Ingest cho Simulator.
+**Minh chứng fixture R1812.** Một người được phân quyền đã dùng bộ QA R3 để tạo ba hội thoại WebChat mới bằng một giao dịch có điều kiện, mỗi ca gồm một tin đến và một tin đi. Nhóm đối chiếu cả 9 bản ghi với kế hoạch, kiểm tra 50 hội thoại mới nhất trên chỉ mục `gsi-all-by-time` và tìm đủ ba ca ở trang đầu Portal. Đây là ghi nhận cách nhóm chuẩn bị lượt thử có kiểm soát; toolkit và quy trình tạo fixture không được cung cấp ở đây, nên đây không phải bước lab tự thực hiện.
 
 | Ca tự động | Điều kiện bổ sung |
 | --- | --- |
@@ -80,7 +78,7 @@ Với các ca WebChat cần dữ liệu có sẵn, chọn hội thoại QA riên
 
 ### MF-01. Telegram gửi vào Portal
 
-Từ tài khoản Telegram thử, gửi một mã mới tới bot. Dùng hội thoại mới và chưa mở để tránh tự đánh dấu đã đọc. Đối chiếu webhook, SQS, Normalizer và bản ghi DynamoDB với người phụ trách. Tại A, tìm `NEW_MESSAGE` có `direction=INBOUND`. Hội thoại mới có trạng thái `OPEN`, tăng `unreadCount` và không có nhãn **Mô phỏng**. Mở hội thoại, tải lại và kiểm tra chỉ có một tin cùng `messageId`.
+Từ tài khoản Telegram thử của bạn, gửi một mã mới tới bot. Dùng hội thoại mới và chưa mở để tránh tự đánh dấu đã đọc. Trong CloudWatch, đối chiếu request ID của webhook với log Ingest, message trong SQS, lần gọi Normalizer và bản ghi DynamoDB. Tại A, tìm `NEW_MESSAGE` có `direction=INBOUND`. Hội thoại mới có trạng thái `OPEN`, tăng `unreadCount` và không có nhãn **Mô phỏng**. Mở hội thoại, tải lại và kiểm tra chỉ có một tin cùng `messageId`.
 
 **Telegram thật trên Portal.** Trong lượt MF-TG-01 của Duy lúc 06:02 ngày 18/12/2026 (UTC+7), tin `TEST` xuất hiện một lần dưới nhãn **Telegram · Thật**. Ảnh đã che thông tin nhận diện. Nhóm kiểm tra sự kiện và lịch sử sau khi tải lại trong lượt MF-01 riêng lúc 09:27.
 
@@ -395,5 +393,5 @@ Trong từng tệp, với mỗi nhóm `kind` và `operation`, sắp `latencyMs` 
 
 ### Kết thúc lượt thử
 
-- **Minh chứng.** Lưu số liệu đã làm sạch trong `docs/report/evidence/` với tiền tố `5-4-1-`. Che JWT, vé, URL query, secret, thông tin tài khoản và nội dung khách hàng trước khi lưu. Tách kết quả local, AWS manual và CDK.
-- **Kết thúc.** Gỡ các biến thử khỏi tiến trình. Nhờ người phụ trách khôi phục cờ Simulator về trạng thái ban đầu và xác nhận lại. Nếu webhook Telegram báo 403, ghi thời điểm và đối chiếu CloudFront, WAF, API Gateway và Ingest với [mục 5.4.2](../2-auth-access-security/). Chưa kết luận nguyên nhân từ mã HTTP.
+- **Minh chứng.** Lưu số liệu đã làm sạch với tiền tố `5-4-1-` (tương ứng các tệp CSV minh chứng trong bài thực hành). Che JWT, vé, URL query, secret, thông tin tài khoản và nội dung khách hàng trước khi lưu. Tách riêng kết quả chạy local và kết quả trên AWS.
+- **Kết thúc.** Gỡ các biến thử khỏi tiến trình. Khôi phục `ALLOW_SIMULATOR` trong cấu hình Ingest về giá trị ban đầu và xác minh sau khi tải lại Console. Nếu webhook Telegram báo 403, ghi thời điểm và đối chiếu CloudFront, WAF, API Gateway và Ingest với [mục 5.4.2](../2-auth-access-security/). Chưa kết luận nguyên nhân từ mã HTTP.

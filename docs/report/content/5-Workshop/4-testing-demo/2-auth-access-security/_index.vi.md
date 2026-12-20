@@ -4,17 +4,12 @@ date: 2026-12-18
 weight: 2
 chapter: false
 pre: " <b> 5.4.2 </b> "
-draft: true
+draft: false
 params:
   owner: "Vi"
   contributors: ["Trung Nam","Hoài Nam","Duy"]
   report_section: "5.4.2"
 ---
-
-<!-- Chủ trì: Vi. Phối hợp: Trung Nam, Hoài Nam, Duy.
-Đã cập nhật kết quả kiểm thử thực tế ngày 17/12/2026 của Duy (E01, E02, E04, E05 và WebSocket ticket) cùng E03 từ mục 5.3.6.
-Ảnh: static/images/5-Workshop/5-4-2/ (tính từ docs/report).
--->
 
 ## Mục tiêu
 

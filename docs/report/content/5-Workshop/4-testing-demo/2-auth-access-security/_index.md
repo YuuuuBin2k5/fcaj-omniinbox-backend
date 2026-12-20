@@ -4,17 +4,12 @@ date: 2026-12-18
 weight: 2
 chapter: false
 pre: " <b> 5.4.2 </b> "
-draft: true
+draft: false
 params:
   owner: "Vi"
   contributors: ["Trung Nam","Hoài Nam","Duy"]
   report_section: "5.4.2"
 ---
-
-<!-- Owner: Vi. Contributors: Trung Nam, Hoài Nam, Duy.
-Updated with Duy's verified test results from 17 December 2026 (E01, E02, E04, E05, and WebSocket ticket tests) alongside E03 from section 5.3.6.
-Images: static/images/5-Workshop/5-4-2/ (relative to docs/report).
--->
 
 ## Objective
 
